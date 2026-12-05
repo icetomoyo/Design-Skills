@@ -603,3 +603,217 @@ test('v0.4 #3: surfaces.json a11y_guardrails V-07 阈值口径与 capture.mjs �
     }
   }
 });
+
+test('v0.4 #4: CHK-13 动态读取 surfaces.json、限定 styleBlocks 不误扫 <script>、并捕获 1.5px/2.5px/3px、var(--border) 与 0 5px 0 硬投影', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-chk13-'));
+  try {
+    // 1. HTML 中仅 <script> 含类似 CSS 规则串时不得误报 heavy-border-on-shadow
+    const scriptOnlyHtml = path.join(dir, 'script-only.html');
+    await fs.writeFile(scriptOnlyHtml, `<!doctype html><html lang="zh-CN"><head><style>
+      .card { border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    </style></head><body><h1>Demo</h1><script>
+      const demoSnippet = ".card { border: 2px solid #111111; box-shadow: 0 6px 14px rgba(0,0,0,0.25); }";
+      console.log(demoSnippet);
+    </script></body></html>`, 'utf8');
+    const cleanDir = path.join(dir, 'c-clean');
+    await fs.mkdir(cleanDir, { recursive: true });
+    assert.equal(runScript('contract.mjs', ['init', '--dir', cleanDir, '--palette', 'swiss-mono', '--surface', 'clean-layered']).code, 0);
+    const cleanContract = path.join(cleanDir, '.vismith', 'contract.json');
+
+    const rScript = runScript('checks.mjs', [scriptOnlyHtml, '--contract', cleanContract, '--rules', 'CHK-13', '--json']);
+    assert.equal(rScript.code, 0, rScript.stderr);
+    const scriptRules = JSON.parse(rScript.stdout).findings.filter((f) => f.id === 'CHK-13').map((f) => f.rule);
+    assert.ok(!scriptRules.includes('heavy-border-on-shadow'), '<script> 内文本不得误报 heavy-border-on-shadow：' + JSON.stringify(scriptRules));
+
+    // 2. clean-layered（allows_framed_shadow=false）下应捕获 1.5px / 2.5px / 3px、var(--border) 与 0 5px 0 硬偏移阴影
+    const cases = [
+      ['1.5px + blur shadow', '.card { border: 1.5px solid #334155; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }'],
+      ['2.5px + hard offset 0 5px 0', '.card { border: 2.5px solid #111111; box-shadow: 0 5px 0 #111111; }'],
+      ['3px + diagonal hard offset', '.card { border: 3px solid #0F172A; box-shadow: 5px 5px 0 #0F172A; }'],
+      ['var(--border) unresolved + 0 5px 0', '.card { border: 1px solid var(--border); box-shadow: 0 5px 0 #D8E2EC; }'],
+      ['var(--border-strong) solid hex + blur shadow', ':root { --border-strong: #CBD5E1; } .card { border: 1px solid var(--border-strong); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }']
+    ];
+    for (let i = 0; i < cases.length; i++) {
+      const [label, css] = cases[i];
+      const f = path.join(dir, `hit-${i}.css`);
+      await fs.writeFile(f, css, 'utf8');
+      const res = runScript('checks.mjs', [f, '--contract', cleanContract, '--rules', 'CHK-13', '--json']);
+      assert.equal(res.code, 0, res.stderr);
+      const rules = JSON.parse(res.stdout).findings.filter((x) => x.id === 'CHK-13').map((x) => x.rule);
+      assert.ok(rules.includes('heavy-border-on-shadow'), `clean-layered 下应捕获 "${label}"，实际：${JSON.stringify(rules)}`);
+    }
+
+    // 3. 1px whisper rgba 边或 0 0 0 1px 影代边不得误报
+    const safeCss = path.join(dir, 'safe.css');
+    await fs.writeFile(safeCss, `
+      :root { --border: rgba(0, 0, 0, 0.08); }
+      .whisper { border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+      .ring { border: 1px solid #CBD5E1; box-shadow: 0 0 0 1px rgba(0,0,0,0.08); }
+    `, 'utf8');
+    const rSafe = runScript('checks.mjs', [safeCss, '--contract', cleanContract, '--rules', 'CHK-13', '--json']);
+    assert.equal(rSafe.code, 0, rSafe.stderr);
+    const safeRules = JSON.parse(rSafe.stdout).findings.filter((x) => x.id === 'CHK-13').map((x) => x.rule);
+    assert.ok(!safeRules.includes('heavy-border-on-shadow'), '1px 低语 rgba 边与 0 0 0 1px 影代边不应误报：' + JSON.stringify(safeRules));
+
+    // 4. 动态对齐 surfaces.json 中全部 12 套材质的 allows_framed_shadow 标志
+    const surfaces = JSON.parse(runScript('contract.mjs', ['surfaces', '--json']).stdout);
+    const framedCss = path.join(dir, 'framed.css');
+    await fs.writeFile(framedCss, '.card { border: 2.5px solid #111111; box-shadow: 0 5px 0 #111111; }', 'utf8');
+    const tpl = JSON.parse(await fs.readFile(cleanContract, 'utf8'));
+    for (const s of surfaces) {
+      const c = structuredClone(tpl);
+      c.style.surface = s.id;
+      const cFile = path.join(dir, `contract-${s.id}.json`);
+      await fs.writeFile(cFile, JSON.stringify(c, null, 2), 'utf8');
+      const res = runScript('checks.mjs', [framedCss, '--contract', cFile, '--rules', 'CHK-13', '--json']);
+      assert.equal(res.code, 0, res.stderr);
+      const hasHit = JSON.parse(res.stdout).findings.some((x) => x.id === 'CHK-13' && x.rule === 'heavy-border-on-shadow');
+      if (s.css_recipe && s.css_recipe.allows_framed_shadow) {
+        assert.equal(hasHit, false, `${s.id}（allows_framed_shadow=true）不应报 heavy-border-on-shadow`);
+      } else {
+        assert.equal(hasHit, true, `${s.id}（allows_framed_shadow=false）应报 heavy-border-on-shadow`);
+      }
+    }
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #4: CHK-14 感知 contract.style.surface 并排除 --chart-*（playful-mint 零自触发，clean-layered 与 14b/14c 不放宽）', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-chk14-'));
+  try {
+    // 1. playful-mint + clean-layered 声明 --chart-1..4 不得触发 multi-hue-clash
+    const pmDir = path.join(dir, 'pm-clean');
+    await fs.mkdir(pmDir, { recursive: true });
+    assert.equal(runScript('contract.mjs', ['init', '--dir', pmDir, '--palette', 'playful-mint', '--surface', 'clean-layered']).code, 0);
+    const pmContract = path.join(pmDir, '.vismith', 'contract.json');
+    const chartCss = path.join(dir, 'chart.css');
+    await fs.writeFile(chartCss, `:root {
+      --chart-1: #1F7A00;
+      --chart-2: #0062CC;
+      --chart-3: #C44108;
+      --chart-4: #5E1D63;
+      --color-chart-5: #0F766E;
+    }
+    body { background: #F7F7F7; color: #222222; }`, 'utf8');
+    const rChart = runScript('checks.mjs', [chartCss, '--contract', pmContract, '--rules', 'CHK-14', '--json']);
+    assert.equal(rChart.code, 0, rChart.stderr);
+    const chartRules = JSON.parse(rChart.stdout).findings.filter((f) => f.id === 'CHK-14').map((f) => f.rule);
+    assert.deepEqual(chartRules, [], 'playful-mint 的 --chart-* 变量不得自触发 CHK-14：' + JSON.stringify(chartRules));
+
+    // 2. 非 --chart-* 多高饱和撞色 + 高彩画布在 clean-layered 下仍必须触发 14a 与 14d
+    const boldContractObj = JSON.parse(await fs.readFile(pmContract, 'utf8'));
+    boldContractObj.tokens.colors.surface_page = '#008080'; // 高彩度画布（如 90s 桌面青）
+    const cleanBoldContract = path.join(dir, 'clean-bold.json');
+    await fs.writeFile(cleanBoldContract, JSON.stringify(boldContractObj, null, 2), 'utf8');
+    const vividCss = path.join(dir, 'vivid.css');
+    await fs.writeFile(vividCss, `:root {
+      --tile-a: #1F7A00;
+      --tile-b: #0062CC;
+      --tile-c: #C44108;
+      --tile-d: #7C3AED;
+    }`, 'utf8');
+    const rCleanBold = runScript('checks.mjs', [vividCss, '--contract', cleanBoldContract, '--rules', 'CHK-14', '--json']);
+    assert.equal(rCleanBold.code, 0, rCleanBold.stderr);
+    const cleanBoldRules = new Set(JSON.parse(rCleanBold.stdout).findings.filter((f) => f.id === 'CHK-14').map((f) => f.rule));
+    assert.ok(cleanBoldRules.has('canvas-over-tinted'), 'clean-layered 下高彩画布仍应触发 CHK-14a');
+    assert.ok(cleanBoldRules.has('multi-hue-clash'), 'clean-layered 下非 chart 多高饱和变量仍应触发 CHK-14d');
+
+    // 3. 显式声明硬框/复古/高对比表面语法时放行 14a 与 14d
+    for (const surfaceId of ['retro-os', 'neobrutalism', 'candy-arcade', 'risograph-bauhaus', 'crt-synth', 'tactile-hardware']) {
+      const sc = structuredClone(boldContractObj);
+      sc.style.surface = surfaceId;
+      const scPath = path.join(dir, `chk14-${surfaceId}.json`);
+      await fs.writeFile(scPath, JSON.stringify(sc, null, 2), 'utf8');
+      const rSurf = runScript('checks.mjs', [vividCss, '--contract', scPath, '--rules', 'CHK-14', '--json']);
+      assert.equal(rSurf.code, 0, rSurf.stderr);
+      const sRules = new Set(JSON.parse(rSurf.stdout).findings.filter((f) => f.id === 'CHK-14').map((f) => f.rule));
+      assert.ok(!sRules.has('canvas-over-tinted'), `${surfaceId} 不应误报 CHK-14a canvas-over-tinted`);
+      assert.ok(!sRules.has('multi-hue-clash'), `${surfaceId} 不应误报 CHK-14d multi-hue-clash`);
+    }
+
+    // 4. 14b（暗底亮青）与 14c（紫蓝渐变）在硬框/暗色材质下仍不可放宽
+    const crtContract = structuredClone(boldContractObj);
+    crtContract.style.surface = 'crt-synth';
+    crtContract.tokens.colors.surface_page = '#0B0E0D';
+    crtContract.tokens.colors.accent = '#38BDF8';
+    const crtPath = path.join(dir, 'crt-bad.json');
+    await fs.writeFile(crtPath, JSON.stringify(crtContract, null, 2), 'utf8');
+    const gradCss = path.join(dir, 'grad.css');
+    await fs.writeFile(gradCss, '.hero { background: linear-gradient(90deg, #7c3aed, #3b82f6); }', 'utf8');
+    const rCrt = runScript('checks.mjs', [gradCss, '--contract', crtPath, '--rules', 'CHK-14', '--json']);
+    assert.equal(rCrt.code, 0, rCrt.stderr);
+    const crtRules = new Set(JSON.parse(rCrt.stdout).findings.filter((f) => f.id === 'CHK-14').map((f) => f.rule));
+    assert.ok(crtRules.has('cyan-on-dark'), 'crt-synth 下暗底亮青仍必须触发 CHK-14b');
+    assert.ok(crtRules.has('purple-blue-gradient'), '紫蓝渐变仍必须触发 CHK-14c');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #4: CHK-01 增补 text_on_accent × accent 与 neutrals × surface_page / surface_raised 对比度检查', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-chk01-'));
+  try {
+    const css = path.join(dir, 'base.css');
+    await fs.writeFile(css, '.box { padding: 16px; }', 'utf8');
+    const baseContract = {
+      version: 1,
+      meta: { product_type: 'saas-dashboard', audience: '工程团队', scenarios: [] },
+      style: { direction: '冷石建筑工作台', surface: 'clean-layered', do_not: [] },
+      tokens: {
+        colors: {
+          surface: '#FFFFFF',
+          surface_page: '#FAFAFA',
+          surface_raised: '#FFFFFF',
+          primary: '#1D4ED8',
+          text_on_primary: '#FFFFFF',
+          accent: '#0062CC',
+          text_on_accent: '#FFFFFF',
+          neutrals: ['#171717', '#525252']
+        },
+        typography: { display: 'Inter', body: 'Inter', scale: [14, 16] },
+        spacing: { base: 4, scale: [4, 8, 16] }
+      },
+      a11y: { min_contrast_normal_text: 4.5, focus_visible: 'required', keyboard: 'required' },
+      precedence: ['invariants', 'a11y_hard', 'project_constraints', 'tokens', 'style_preferences']
+    };
+
+    const runChk01 = async (name, mutate) => {
+      const c = structuredClone(baseContract);
+      mutate(c);
+      const p = path.join(dir, name);
+      await fs.writeFile(p, JSON.stringify(c, null, 2), 'utf8');
+      const r = runScript('checks.mjs', [css, '--contract', p, '--rules', 'CHK-01', '--json']);
+      assert.equal(r.code, 0, r.stderr);
+      return JSON.parse(r.stdout).findings.filter((f) => f.id === 'CHK-01');
+    };
+
+    // 1. 全部合规 -> 0 error
+    const okFindings = await runChk01('ok.json', () => {});
+    assert.equal(okFindings.filter((f) => f.severity === 'error').length, 0, JSON.stringify(okFindings));
+
+    // 2. text_on_accent 对 accent 低对比 -> floor error
+    const badAccent = await runChk01('bad-accent.json', (c) => {
+      c.tokens.colors.accent = '#FACC15';
+      c.tokens.colors.text_on_accent = '#FFFFFF';
+    });
+    const accentErr = badAccent.find((f) => f.severity === 'error' && f.confidence === 'certain' && /text_on_accent/.test(f.evidence.detail));
+    assert.ok(accentErr, '应捕获 text_on_accent 对 accent 低对比：' + JSON.stringify(badAccent));
+
+    // 3. neutrals 对 surface 通过，但对 surface_page 失败 -> floor error
+    const badPage = await runChk01('bad-page.json', (c) => {
+      c.tokens.colors.surface_page = '#9CA3AF';
+    });
+    const pageErr = badPage.find((f) => f.severity === 'error' && f.confidence === 'certain' && /surface_page/.test(f.evidence.detail));
+    assert.ok(pageErr, '应捕获 neutrals 对 surface_page 低对比：' + JSON.stringify(badPage));
+
+    // 4. neutrals 对 surface/surface_page 通过，但对 surface_raised 失败 -> floor error
+    const badRaised = await runChk01('bad-raised.json', (c) => {
+      c.tokens.colors.surface_raised = '#A1A1AA';
+    });
+    const raisedErr = badRaised.find((f) => f.severity === 'error' && f.confidence === 'certain' && /surface_raised/.test(f.evidence.detail));
+    assert.ok(raisedErr, '应捕获 neutrals 对 surface_raised 低对比：' + JSON.stringify(badRaised));
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

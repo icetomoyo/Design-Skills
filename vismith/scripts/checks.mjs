@@ -42,6 +42,22 @@ async function loadIgnores(cfgPath) {
   try { return JSON.parse(await fs.readFile(cfgPath, 'utf8')); } catch (e) { return {}; }
 }
 
+async function loadSurfaceMeta() {
+  try {
+    const data = JSON.parse(await fs.readFile(path.join(SKILL_ROOT, 'assets', 'surfaces.json'), 'utf8'));
+    const list = Array.isArray(data.surfaces) ? data.surfaces : [];
+    const framedShadow = new Set();
+    for (const s of list) {
+      if (s && s.id && s.css_recipe && s.css_recipe.allows_framed_shadow === true) {
+        framedShadow.add(String(s.id).toLowerCase());
+      }
+    }
+    return { framedShadow };
+  } catch {
+    return { framedShadow: new Set() };
+  }
+}
+
 function ignored(ruleId, rel, ignores) {
   const rule = ignores[ruleId];
   if (!rule || !Array.isArray(rule.files)) return null;
@@ -100,12 +116,21 @@ function ruleCHK01(ctx) {
   const findings = [];
   const th = 4.5;
   const c = ctx.contract && ctx.contract.tokens && ctx.contract.tokens.colors;
-  if (c && (c.neutrals || c.surface)) {
-    const surface = parseColor(c.surface || '#FFFFFF');
+  if (c && (c.neutrals || c.surface || c.surface_page || c.surface_raised || (c.text_on_primary && c.primary) || (c.text_on_accent && c.accent))) {
+    const surfaceBg = c.surface || c.surface_page || c.surface_raised || '#FFFFFF';
+    const surface = parseColor(surfaceBg);
     const pairs = [];
     const neutrals = Array.isArray(c.neutrals) ? c.neutrals : [];
-    for (const n of neutrals) pairs.push(['neutrals:' + n + ' on surface:' + (c.surface || '#FFFFFF'), n, c.surface || '#FFFFFF']);
+    const surfaceEntries = [];
+    if (c.surface) surfaceEntries.push(['surface', c.surface]);
+    else if (neutrals.length && !c.surface_page && !c.surface_raised) surfaceEntries.push(['surface', '#FFFFFF']);
+    if (c.surface_page) surfaceEntries.push(['surface_page', c.surface_page]);
+    if (c.surface_raised) surfaceEntries.push(['surface_raised', c.surface_raised]);
+    for (const [key, bg] of surfaceEntries) {
+      for (const n of neutrals) pairs.push(['neutrals:' + n + ' on ' + key + ':' + bg, n, bg]);
+    }
     if (c.text_on_primary && c.primary) pairs.push(['text_on_primary:' + c.text_on_primary + ' on primary:' + c.primary, c.text_on_primary, c.primary]);
+    if (c.text_on_accent && c.accent) pairs.push(['text_on_accent:' + c.text_on_accent + ' on accent:' + c.accent, c.text_on_accent, c.accent]);
     for (const [label, fg, bg] of pairs) {
       const a = parseColor(fg), b = parseColor(bg);
       if (!a || !b) continue;
@@ -120,7 +145,7 @@ function ruleCHK01(ctx) {
         Object.assign(shades, flattenCssThemeColors(f.text));
       }
     }
-    if (Object.keys(shades).length) {
+    if (surface && Object.keys(shades).length) {
       const textClassRe = /(?:^|[\s"'`:])(?:placeholder:)?text-([a-z][a-z0-9]*?)-(\d{2,3})\b/g;
       for (const f of ctx.files) {
         if (!MARKUP_RE.test(f.rel) || f === twFile) continue;
@@ -134,7 +159,7 @@ function ruleCHK01(ctx) {
           if (r < 4.5) bad.set(cm[1] + '-' + cm[2], Math.min(bad.get(cm[1] + '-' + cm[2]) ?? 99, r));
           if (bad.size >= 8) break;
         }
-        if (bad.size) findings.push(makeFinding('CHK-01', { severity: 'warning', confidence: 'heuristic', rule: 'contrast-class', file: f.rel, line: 0, detail: '文本色档类 ' + [...bad].map(([k, r]) => k + ' ' + fmtRatio(r)).join('；') + '（对 surface ' + (c.surface || '#FFFFFF') + ' < 4.5:1；若用于深色底可留痕豁免）', fixHint: '换更深文本档入契约，或该处确为深底/非正文场景时以具体理由豁免', verify: '重跑 checks.mjs，CHK-01 contrast-class 清零或已留痕' }));
+        if (bad.size) findings.push(makeFinding('CHK-01', { severity: 'warning', confidence: 'heuristic', rule: 'contrast-class', file: f.rel, line: 0, detail: '文本色档类 ' + [...bad].map(([k, r]) => k + ' ' + fmtRatio(r)).join('；') + '（对 surface ' + surfaceBg + ' < 4.5:1；若用于深色底可留痕豁免）', fixHint: '换更深文本档入契约，或该处确为深底/非正文场景时以具体理由豁免', verify: '重跑 checks.mjs，CHK-01 contrast-class 清零或已留痕' }));
       }
     }
     if (!findings.length && pairs.length) findings.push(makeFinding('CHK-01', { severity: 'info', confidence: 'certain', rule: 'contrast', file: '.vismith/contract.json', line: 0, detail: 'contract 颜色配对共 ' + pairs.length + ' 组，全部 >= ' + th + ':1', fixHint: '', verify: '' }));
@@ -602,11 +627,112 @@ function ruleCHK12(ctx) {
 }
 
 // ---------------- CHK-13 视觉工艺反模式（Craft Floor tells：粗彩左边框 / 编号戏服 / 重边框叠阴影）----------------
-const FRAMED_SHADOW_SURFACES = new Set(['tactile-hardware', 'neobrutalism', 'candy-arcade', 'risograph-bauhaus', 'retro-os', 'crt-synth']);
+function colorAlpha(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return 1;
+  if (s === 'transparent') return 0;
+  const rgba = /^rgba?\([^,]+,[^,]+,[^,]+,\s*([\d.]+%?)\s*\)$/.exec(s);
+  if (rgba) return rgba[1].endsWith('%') ? parseFloat(rgba[1]) / 100 : parseFloat(rgba[1]);
+  const hsla = /^hsla?\([^,]+,[^,]+,[^,]+,\s*([\d.]+%?)\s*\)$/.exec(s);
+  if (hsla) return hsla[1].endsWith('%') ? parseFloat(hsla[1]) / 100 : parseFloat(hsla[1]);
+  const slash = /\/\s*([\d.]+%?)\s*\)$/.exec(s);
+  if (slash) return slash[1].endsWith('%') ? parseFloat(slash[1]) / 100 : parseFloat(slash[1]);
+  if (s[0] === '#') {
+    const h = s.slice(1);
+    if (h.length === 4 && /^[0-9a-f]+$/.test(h)) return parseInt(h[3] + h[3], 16) / 255;
+    if (h.length === 8 && /^[0-9a-f]+$/.test(h)) return parseInt(h.slice(6, 8), 16) / 255;
+  }
+  return 1;
+}
+
+function splitTopLevelCommas(s) {
+  const out = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '(') depth++;
+    else if (ch === ')' && depth > 0) depth--;
+    else if (ch === ',' && depth === 0) { out.push(s.slice(start, i)); start = i + 1; }
+  }
+  out.push(s.slice(start));
+  return out;
+}
+
+function isHeavyBorderColor(colorExpr, width, vars) {
+  const expr = String(colorExpr || '').replace(/!important/ig, '').trim();
+  if (!expr || /^(?:none|transparent)$/i.test(expr)) return false;
+  if (/^var\(\s*--/i.test(expr)) {
+    const resolved = resolveCssRef(expr, vars);
+    if (!resolved) return true;
+    if (/^(?:none|transparent)$/i.test(resolved.raw)) return false;
+    const a = colorAlpha(resolved.raw);
+    return width > 1 ? a >= 0.2 : a >= 0.25;
+  }
+  if (/^#[0-9a-f]{3,8}$/i.test(expr)) {
+    const a = colorAlpha(expr);
+    return width > 1 ? a >= 0.2 : a >= 0.25;
+  }
+  if (/^(?:rgba?|hsla?|oklch)\(/i.test(expr)) {
+    const a = colorAlpha(expr);
+    return width > 1 ? a >= 0.25 : a >= 0.35;
+  }
+  return false;
+}
+
+function hasHeavyBorder(body, vars) {
+  const declRe = /(?:^|[;\s])border\s*:\s*([^;{}]+)/gi;
+  let m;
+  while ((m = declRe.exec(body)) !== null) {
+    let val = m[1].replace(/!important/ig, '').trim();
+    if (/^var\(\s*--[A-Za-z0-9_-]*border[A-Za-z0-9_-]*\s*(?:,[^)]*)?\)$/i.test(val)) {
+      const resolved = resolveCssRef(val, vars);
+      if (!resolved) return true;
+      val = resolved.raw.trim();
+    }
+    const sm = /^([1-9]\d*(?:\.\d+)?)px\s+solid\s+(.+)$/i.exec(val);
+    if (!sm) continue;
+    const width = parseFloat(sm[1]);
+    if (width >= 1 && isHeavyBorderColor(sm[2], width, vars)) return true;
+  }
+  return false;
+}
+
+function hasHeavyShadow(body, vars) {
+  const declRe = /(?:^|[;\s])box-shadow\s*:\s*([^;{}]+)/gi;
+  let m;
+  while ((m = declRe.exec(body)) !== null) {
+    let val = m[1].replace(/!important/ig, '').trim();
+    if (/^var\(\s*--/i.test(val)) {
+      const resolved = resolveCssRef(val, vars);
+      if (!resolved) continue;
+      val = resolved.raw.trim();
+    }
+    if (!val || /^none$/i.test(val)) continue;
+    for (const rawLayer of splitTopLevelCommas(val)) {
+      const layer = rawLayer.trim();
+      if (!layer || /\binset\b/i.test(layer)) continue;
+      const stripped = layer
+        .replace(/(?:rgba?|hsla?|oklch|var)\([^)]*\)/gi, ' ')
+        .replace(/#[0-9a-f]{3,8}\b/gi, ' ');
+      const nums = [];
+      for (const tok of stripped.split(/\s+/)) {
+        const lm = /^(-?\d+(?:\.\d+)?)(px)?$/i.exec(tok);
+        if (lm && (lm[2] || lm[1] === '0')) nums.push(parseFloat(lm[1]));
+      }
+      if (nums.length < 2) continue;
+      const maxOffset = Math.max(Math.abs(nums[0]), Math.abs(nums[1]));
+      const blur = nums.length >= 3 ? Math.abs(nums[2]) : 0;
+      if ((maxOffset >= 2 && blur >= 4) || (blur <= 3 && maxOffset >= 3)) return true;
+    }
+  }
+  return false;
+}
+
 function ruleCHK13(ctx) {
   const findings = [];
   const declaredSurface = String((ctx.contract && ctx.contract.style && ctx.contract.style.surface) || '').toLowerCase();
-  const allowsFramedShadow = FRAMED_SHADOW_SURFACES.has(declaredSurface);
+  const allowsFramedShadow = !!(ctx.surfaces && ctx.surfaces.framedShadow && ctx.surfaces.framedShadow.has(declaredSurface));
+  const vars = collectCssVars(styleBlocks(ctx.files));
   const sideStripeCssRe = /border-left\s*:\s*([3-8])px\s+solid\s+([^;{}]+)/gi;
   const sideStripeTwRe = /\bborder-l-(?:[348]|\[[3-8]px\])\b/g;
   const serialCostumeRe = />\s*(?:KPI|STAT|METRIC|CARD|SEC)-0?[1-9]\s*</g;
@@ -623,23 +749,29 @@ function ruleCHK13(ctx) {
           verify: '重跑 checks.mjs，CHK-13 side-stripe-border 清零或留痕豁免'
         }));
       }
-      // 同一 CSS 规则块内同时使用实色边框与大偏移 box-shadow（排除 0 0 0 1px 影代边、focus 环与已显式声明的硬框立体表面语法）
+      // 同一 CSS 规则块内同时使用实色边框与大偏移/硬偏移 box-shadow（仅扫 CSS 样式块，避免误扫 <script>）
       if (!allowsFramedShadow) {
-        const blockRe = /([^{}]+)\{([^{}]+)\}/g;
-        let bm;
-        while ((bm = blockRe.exec(f.text)) !== null) {
-          const sel = bm[1], body = bm[2];
-          if (/:focus/i.test(sel)) continue;
-          if (/\bborder\s*:\s*[12]px\s+solid\s+#[0-9a-fA-F]{3,6}\b/.test(body) && /\bbox-shadow\s*:\s*0\s+(?:[2-9]|[1-9]\d+)px\s+(?:[4-9]|[1-9]\d+)px/i.test(body)) {
-            findings.push(makeFinding('CHK-13', {
-              severity: 'warning', confidence: 'heuristic', rule: 'heavy-border-on-shadow',
-              file: f.rel, line: lineOfIndex(f.text, bm.index),
-              detail: `规则 "${sel.trim().slice(0, 40)}" 同时叠加实色边框与明显投影（破坏表面阶梯，易显厚重）`,
-              fixHint: '边框与投影二选一：浅底用极淡 rgba 边或 0 0 0 1px 影代边；深底用明度阶梯无投影',
-              verify: '重跑 checks.mjs，CHK-13 清零'
-            }));
-            break;
+        let hitFramed = false;
+        for (const b of styleBlocks([f])) {
+          const clean = b.text.replace(/\/\*[\s\S]*?\*\//g, (cm) => cm.replace(/[^\n]/g, ' '));
+          const blockRe = /([^{}]+)\{([^{}]+)\}/g;
+          let bm;
+          while ((bm = blockRe.exec(clean)) !== null) {
+            const sel = bm[1], body = bm[2];
+            if (/:focus/i.test(sel)) continue;
+            if (hasHeavyBorder(body, vars) && hasHeavyShadow(body, vars)) {
+              findings.push(makeFinding('CHK-13', {
+                severity: 'warning', confidence: 'heuristic', rule: 'heavy-border-on-shadow',
+                file: f.rel, line: b.startLine - 1 + lineOfIndex(clean, bm.index),
+                detail: `规则 "${sel.trim().slice(0, 40)}" 同时叠加实色边框与明显投影（破坏表面阶梯，易显厚重）`,
+                fixHint: '边框与投影二选一：浅底用极淡 rgba 边或 0 0 0 1px 影代边；深底用明度阶梯无投影',
+                verify: '重跑 checks.mjs，CHK-13 清零'
+              }));
+              hitFramed = true;
+              break;
+            }
           }
+          if (hitFramed) break;
         }
       }
     }
@@ -677,6 +809,8 @@ function ruleCHK14(ctx) {
   const findings = [];
   const dirText = String((ctx.contract && ctx.contract.style && ctx.contract.style.direction) || '');
   const isDrenched = /\bdrenched\b/i.test(dirText);
+  const declaredSurface = String((ctx.contract && ctx.contract.style && ctx.contract.style.surface) || '').toLowerCase();
+  const isExpressiveSurface = !!(ctx.surfaces && ctx.surfaces.framedShadow && ctx.surfaces.framedShadow.has(declaredSurface));
   const blocks = styleBlocks(ctx.files);
   const vars = collectCssVars(blocks);
 
@@ -697,8 +831,8 @@ function ruleCHK14(ctx) {
   const po = paperRaw ? toOklch(paperRaw) : null;
   const ao = accentRaw ? toOklch(accentRaw) : null;
 
-  // 14a: 主画布彩度上限（非 drenched 姿态下 OKLCH C > 0.020 易显彩色壁纸/业余感）
-  if (po && !isDrenched && po.C > 0.020) {
+  // 14a: 主画布彩度上限（非 drenched 姿态且非显式硬框/复古表现型表面语法下，OKLCH C > 0.020 易显彩色壁纸/业余感）
+  if (po && !isDrenched && !isExpressiveSurface && po.C > 0.020) {
     findings.push(makeFinding('CHK-14', {
       severity: 'warning', confidence: 'heuristic', rule: 'canvas-over-tinted',
       file: paperFile, line: paperLine,
@@ -741,26 +875,28 @@ function ruleCHK14(ctx) {
     }
   }
 
-  // 14d: 多高饱和色相撞车（同一页面非语义变量中同时存在 >= 4 个不同色相桶的 C >= 0.125 高饱和色）
-  const SEMANTIC_SKIP = /success|ok|green|warn|amber|yellow|danger|error|fail|red|err/i;
-  const buckets = new Set();
-  const sampleColors = [];
-  for (const [name, v] of vars) {
-    if (SEMANTIC_SKIP.test(name)) continue;
-    const o = toOklch(v.raw);
-    if (o && o.C >= 0.125) {
-      const b = Math.floor(o.H / 40);
-      if (!buckets.has(b)) { buckets.add(b); sampleColors.push(`--${name}=${v.raw}`); }
+  // 14d: 多高饱和色相撞车（同一页面非语义变量中同时存在 >= 4 个不同色相桶的 C >= 0.125 高饱和色；硬框/复古表现型表面语法放行，始终排除状态色与 --chart-* 数据色）
+  if (!isExpressiveSurface) {
+    const SEMANTIC_SKIP = /success|ok|green|warn|amber|yellow|danger|error|fail|red|err|(?:^|[-_])chart(?:[-_\d]|$)/i;
+    const buckets = new Set();
+    const sampleColors = [];
+    for (const [name, v] of vars) {
+      if (SEMANTIC_SKIP.test(name)) continue;
+      const o = toOklch(v.raw);
+      if (o && o.C >= 0.125) {
+        const b = Math.floor(o.H / 40);
+        if (!buckets.has(b)) { buckets.add(b); sampleColors.push(`--${name}=${v.raw}`); }
+      }
     }
-  }
-  if (buckets.size >= 4) {
-    findings.push(makeFinding('CHK-14', {
-      severity: 'warning', confidence: 'heuristic', rule: 'multi-hue-clash',
-      file: blocks[0] ? blocks[0].rel : paperFile, line: 0,
-      detail: `样式中同时声明了 ${buckets.size} 组高饱和不同色相（${sampleColors.slice(0, 4).join(', ')}），易产生多色抢戏`,
-      fixHint: '收束到 1 个主信号色 + 低饱和协调数据色阶（参考 contract.mjs palettes）',
-      verify: '重跑 checks.mjs，CHK-14 multi-hue-clash 清零'
-    }));
+    if (buckets.size >= 4) {
+      findings.push(makeFinding('CHK-14', {
+        severity: 'warning', confidence: 'heuristic', rule: 'multi-hue-clash',
+        file: blocks[0] ? blocks[0].rel : paperFile, line: 0,
+        detail: `样式中同时声明了 ${buckets.size} 组高饱和不同色相（${sampleColors.slice(0, 4).join(', ')}），易产生多色抢戏`,
+        fixHint: '收束到 1 个主信号色 + 低饱和协调数据色阶（参考 contract.mjs palettes）',
+        verify: '重跑 checks.mjs，CHK-14 multi-hue-clash 清零'
+      }));
+    }
   }
 
   return findings;
@@ -808,10 +944,11 @@ async function main() {
   if (opts.contract) { try { contract = JSON.parse(await fs.readFile(opts.contract, 'utf8')); } catch (e) { console.error('contract 读取失败: ' + e.message); process.exit(2); } }
   const cfgPath = opts.config || path.join(process.cwd(), '.vismith', 'rules.json');
   const ignores = await loadIgnores(cfgPath);
+  const surfaces = await loadSurfaceMeta();
   const fileInfos = await collectFiles(opts.paths);
   const files = [];
   for (const f of fileInfos) files.push({ rel: f.rel, text: await readText(f.path) });
-  const ctx = { files, contract, ignores };
+  const ctx = { files, contract, ignores, surfaces };
   const findings = [];
   const matchedIgnoreKeys = new Set();
   for (const r of RULES) {
