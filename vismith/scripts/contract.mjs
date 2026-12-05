@@ -25,7 +25,7 @@ function usage() {
     '  node scripts/contract.mjs palettes [--tone light|dark] [--posture restrained|committed] [--intent <intent>] [--product-type <type>] [--query <kw>] [--limit <N>] [--dir <project>] [--json]',
     '  node scripts/contract.mjs palette <id>',
     '  node scripts/contract.mjs surfaces [--mood clean|tactile|spatial|playful|editorial|immersive] [--product-type <type>] [--query <kw>] [--dir <project>] [--json]',
-    '  node scripts/contract.mjs surface <id>'
+    '  node scripts/contract.mjs surface <id> [--json]'
   ].join('\n');
 }
 
@@ -252,11 +252,94 @@ async function cmdSurfaces(opts) {
   return 0;
 }
 
-async function cmdSurface(id) {
+function formatSurfaceText(s) {
+  const lines = [];
+  const tones = Array.isArray(s.supported_tones) && s.supported_tones.length ? s.supported_tones.join(', ') : 'light, dark';
+  lines.push(`# Surface Grammar: ${s.id} — ${s.name}`);
+  lines.push(`Mood: ${s.mood} | Polarity: [${tones}] | Default: ${s.default_eligible ? 'yes' : 'no'}`);
+  lines.push(`Summary: ${s.summary}`);
+  if (Array.isArray(s.recommended_for) && s.recommended_for.length) lines.push(`Recommended for: ${s.recommended_for.join(', ')}`);
+  if (Array.isArray(s.recommended_palettes) && s.recommended_palettes.length) lines.push(`Recommended palettes: ${s.recommended_palettes.join(', ')}`);
+  if (Array.isArray(s.best_for) && s.best_for.length) lines.push(`Best for: ${s.best_for.join(' / ')}`);
+  if (Array.isArray(s.avoid_for) && s.avoid_for.length) lines.push(`Avoid for: ${s.avoid_for.join(' / ')}`);
+
+  if (s.css_recipe) {
+    const r = s.css_recipe.radius || {};
+    lines.push('');
+    lines.push('## CSS Recipe');
+    lines.push(`  radius: sm=${r.sm ?? '-'}px, md=${r.md ?? '-'}px, lg=${r.lg ?? '-'}px | allows_framed_shadow=${Boolean(s.css_recipe.allows_framed_shadow)}`);
+    lines.push(`  shadow: ${s.css_recipe.shadow}`);
+    if (s.css_recipe.card_surface) lines.push(`  card_surface: ${s.css_recipe.card_surface}`);
+    if (s.css_recipe.interactive_state) lines.push(`  interactive_state: ${s.css_recipe.interactive_state}`);
+  }
+
+  if (s.css_tokens && Object.keys(s.css_tokens).length) {
+    lines.push('');
+    lines.push('## CSS Tokens');
+    for (const [k, v] of Object.entries(s.css_tokens)) lines.push(`  ${k}: ${v};`);
+  }
+
+  if (s.state_css) {
+    lines.push('');
+    lines.push('## State CSS');
+    for (const key of ['card', 'button_hover', 'button_active', 'input_focus']) {
+      if (s.state_css[key]) lines.push(`  ${key}: ${s.state_css[key]}`);
+    }
+  }
+
+  if (s.motion_character) {
+    const m = s.motion_character;
+    lines.push('');
+    lines.push('## Motion Character');
+    lines.push(`  duration: ${m.duration_ms}ms | easing: ${m.easing} | press_transform: ${m.press_transform}`);
+    lines.push(`  feel: ${m.feel}`);
+  }
+
+  if (s.surface_texture) {
+    const t = s.surface_texture;
+    lines.push('');
+    lines.push('## Surface Texture');
+    lines.push(`  kind: ${t.kind} | opacity: ${t.opacity}`);
+    lines.push(`  css_background: ${t.css_background}`);
+  }
+
+  if (s.typography_voice) {
+    const tv = s.typography_voice;
+    lines.push('');
+    lines.push('## Typography Voice');
+    lines.push(`  suggested_pairing: ${tv.suggested_pairing} | numeric_style: ${tv.numeric_style}`);
+    lines.push(`  character: ${tv.character}`);
+  }
+
+  if (s.control_physics) {
+    const cp = s.control_physics;
+    lines.push('');
+    lines.push('## Control Physics');
+    lines.push(`  dial_or_hero: ${cp.dial_or_hero}`);
+    lines.push(`  slider_or_track: ${cp.slider_or_track}`);
+    lines.push(`  toggle_or_button: ${cp.toggle_or_button}`);
+  }
+
+  if (Array.isArray(s.micro_details) && s.micro_details.length) {
+    lines.push('');
+    lines.push('## Micro Details');
+    for (const item of s.micro_details) lines.push(`  - ${item}`);
+  }
+
+  if (Array.isArray(s.a11y_guardrails) && s.a11y_guardrails.length) {
+    lines.push('');
+    lines.push('## A11y Guardrails');
+    for (const g of s.a11y_guardrails) lines.push(`  - ${g}`);
+  }
+
+  return lines.join('\n');
+}
+
+async function cmdSurface(id, asJson) {
   const surfaces = await loadSurfaces();
   const s = surfaces.find((x) => x.id === id);
   if (!s) { console.error('未找到表面材质语法: ' + id); process.exit(2); }
-  console.log(JSON.stringify(s, null, 2));
+  console.log(asJson ? JSON.stringify(s, null, 2) : formatSurfaceText(s));
   return 0;
 }
 
@@ -463,7 +546,7 @@ async function main() {
   if (cmd === 'palettes') return cmdPalettes({ tone: get('--tone'), posture: get('--posture'), intent: get('--intent'), productType: get('--product-type'), query: get('--query'), limit: get('--limit'), dir: get('--dir'), json: argv.includes('--json') });
   if (cmd === 'palette' && argv[1]) return cmdPalette(argv[1]);
   if (cmd === 'surfaces') return cmdSurfaces({ mood: get('--mood'), productType: get('--product-type'), query: get('--query'), dir: get('--dir'), json: argv.includes('--json') });
-  if (cmd === 'surface' && argv[1]) return cmdSurface(argv[1]);
+  if (cmd === 'surface' && argv[1]) return cmdSurface(argv[1], argv.includes('--json'));
   console.log(usage());
   return cmd ? 2 : 0;
 }

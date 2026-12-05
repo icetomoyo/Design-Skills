@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "description": "Vismith 12 套正交表面材质语法（Surface Grammars），与 30 套 palettes.json 色彩体系解耦。日常默认稳守 clean-layered；当用户点名趣味性/立体感/玻璃/复古/硬件风，或在 creative / consumer-app 探索方向时，按需检索单套 css_recipe 与 a11y_guardrails 注入契约。",
+  "version": 2,
+  "description": "Vismith 12 套正交表面材质语法工艺库 v2（Surface Grammars），与 30 套 palettes.json 色彩体系及 typography.json 字体配对解耦。日常默认稳守 clean-layered；按需检索单套完整工艺配方（css_tokens、state_css、motion_character、surface_texture、typography_voice、control_physics、micro_details 与 a11y_guardrails）注入契约或经 export-css 直接编译。",
   "surfaces": [
     {
       "id": "clean-layered",
@@ -19,6 +19,45 @@
         "shadow": "0 1px 2px rgba(0,0,0,0.04), 0 4px 10px rgba(0,0,0,0.03)",
         "allows_framed_shadow": false
       },
+      "motion_character": {
+        "duration_ms": 150,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "press_transform": "translateY(1px)",
+        "feel": "克制干脆、零多余回弹的现代工具手感"
+      },
+      "css_tokens": {
+        "--surface-border": "1px solid var(--color-border, rgba(15, 23, 42, 0.09))",
+        "--surface-border-hover": "1px solid rgba(15, 23, 42, 0.22)",
+        "--surface-shadow": "0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 10px rgba(0, 0, 0, 0.03)",
+        "--surface-shadow-hover": "0 2px 6px rgba(0, 0, 0, 0.06), 0 8px 18px rgba(0, 0, 0, 0.04)",
+        "--surface-focus-ring": "0 0 0 3px color-mix(in srgb, var(--color-accent, #0062CC) 26%, transparent)"
+      },
+      "state_css": {
+        "card": "border: var(--surface-border); box-shadow: var(--surface-shadow);",
+        "button_hover": "border: var(--surface-border-hover); box-shadow: var(--surface-shadow-hover);",
+        "button_active": "transform: translateY(1px); box-shadow: none;",
+        "input_focus": "outline: 2px solid var(--color-accent, currentColor); outline-offset: 2px; box-shadow: var(--surface-focus-ring);"
+      },
+      "surface_texture": {
+        "kind": "none",
+        "css_background": "none",
+        "opacity": 0
+      },
+      "typography_voice": {
+        "character": "理性瑞士无衬线主导，紧凑标题字距与高信噪比正文层级",
+        "numeric_style": "tabular-nums lining-nums",
+        "suggested_pairing": "swiss-precision"
+      },
+      "control_physics": {
+        "dial_or_hero": "无多余套框的大字等宽计时主读数，配 1.5px 极细环形刻度进度轨与单信号色指示针",
+        "slider_or_track": "4px 轻凹中性色滑轨配 16px 实心圆滑块与 1px 高对比微边，直接排布于主面板",
+        "toggle_or_button": "主按钮纯实色高对比反白，次按钮 1px 清晰描边，hover 轻抬边框、active 下沉 1px"
+      },
+      "micro_details": [
+        "卡片直接落在画布明度阶梯上，严禁卡片套卡片；次级区块改用 1px 分隔线或微凹底色区分",
+        "浅底采用 1px 低语边线或 0 0 0 1px 轻影代边，深底完全零投影仅靠明度阶梯与顶部微高光边分层",
+        "核心读数与计时器采用大字 tabular-nums 配极细 1.5px 环形进度刻度，保持最高信噪比"
+      ],
       "a11y_guardrails": [
         "描边按钮保持清晰边界（V-07 >= 1.45:1），表单控件边界底线 >= 1.35:1、目标 >= 3.0:1",
         "严禁卡片套卡片与无意义实色边框叠厚重投影"
@@ -42,6 +81,46 @@
         "shadow": "-8px -8px 18px rgba(255,255,255,0.92), 8px 8px 18px rgba(163,177,198,0.62)",
         "allows_framed_shadow": false
       },
+      "motion_character": {
+        "duration_ms": 180,
+        "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "press_transform": "scale(0.985)",
+        "feel": "温润哑光阻尼感，从凸起平滑压入凹陷内影"
+      },
+      "css_tokens": {
+        "--surface-shadow": "-8px -8px 18px rgba(255, 255, 255, 0.92), 8px 8px 18px rgba(163, 177, 198, 0.62)",
+        "--surface-shadow-hover": "-10px -10px 22px rgba(255, 255, 255, 0.96), 10px 10px 22px rgba(148, 163, 184, 0.68)",
+        "--surface-inset": "inset -4px -4px 8px rgba(255, 255, 255, 0.9), inset 4px 4px 8px rgba(163, 177, 198, 0.65)",
+        "--surface-rim": "1px solid rgba(100, 116, 139, 0.32)",
+        "--surface-highlight-edge": "1px solid rgba(255, 255, 255, 0.6)"
+      },
+      "state_css": {
+        "card": "border: var(--surface-highlight-edge); box-shadow: var(--surface-shadow);",
+        "button_hover": "box-shadow: var(--surface-shadow-hover); transform: translateY(-1px);",
+        "button_active": "box-shadow: var(--surface-inset); transform: scale(0.985);",
+        "input_focus": "border: var(--surface-rim); box-shadow: var(--surface-inset); outline: 2px solid var(--color-accent, currentColor); outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "none",
+        "css_background": "none",
+        "opacity": 0
+      },
+      "typography_voice": {
+        "character": "温润柔和的现代几何无衬线，深炭高对比墨色稳住浅灰雾底",
+        "numeric_style": "tabular-nums lining-nums",
+        "suggested_pairing": "soft-rounded-ui"
+      },
+      "control_physics": {
+        "dial_or_hero": "雕刻环形凹槽表盘（carved moat）配双向内阴影，中央浮雕穹顶圆盘承载大字读数与信号色进度弧",
+        "slider_or_track": "内凹雕刻滑槽（inset 双向阴影）直接落在主面板上，配高对比信号色填充条与浮雕穹顶旋钮（dome knob）",
+        "toggle_or_button": "静止态双光凸起，按下态切为内凹阴影并微缩 1.5%；次级描边按钮补清晰冷灰微边或深色阴影轮廓"
+      },
+      "micro_details": [
+        "主计时器采用雕刻凹槽表盘（carved moat）配中央浮雕穹顶圆盘与高对比信号弧，拒绝平淡纯文字",
+        "混音滑轨直接雕入主面板表面并留足 >= 20px 区块间距，严禁卡片套卡片与阴影互相粘连",
+        "次级描边按钮与输入框必须补清晰冷灰微边（--surface-rim）或有效深色阴影轮廓，稳过 V-07 边界检查",
+        "主 CTA 与激活态切为高对比实色信号渐变，不单靠微弱灰度阴影区分选中态"
+      ],
       "a11y_guardrails": [
         "正文与数字墨阶必须 >= 7:1（深炭/深海蓝字），禁止灰字配灰底",
         "主 CTA 与激活态必须给清晰高对比信号色，不能只靠微弱阴影区隔状态",
@@ -67,6 +146,46 @@
         "shadow": "0 8px 20px rgba(24,24,20,0.14), inset 0 1px 0 rgba(255,255,255,0.85)",
         "allows_framed_shadow": true
       },
+      "motion_character": {
+        "duration_ms": 90,
+        "easing": "cubic-bezier(0.25, 1, 0.5, 1)",
+        "press_transform": "translateY(2px)",
+        "feel": "短行程机械微动开关质感，段落清晰、回弹利落"
+      },
+      "css_tokens": {
+        "--surface-border": "1px solid rgba(24, 24, 20, 0.24)",
+        "--surface-shadow": "0 8px 20px rgba(24, 24, 20, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85)",
+        "--surface-key-skirt": "0 3px 0 rgba(24, 24, 20, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.55)",
+        "--surface-key-pressed": "0 1px 0 rgba(24, 24, 20, 0.45), inset 0 2px 4px rgba(0, 0, 0, 0.24)",
+        "--surface-oled-well": "inset 0 4px 12px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.4)"
+      },
+      "state_css": {
+        "card": "border: var(--surface-border); box-shadow: var(--surface-shadow);",
+        "button_hover": "filter: brightness(1.03); box-shadow: var(--surface-key-skirt);",
+        "button_active": "transform: translateY(2px); box-shadow: var(--surface-key-pressed);",
+        "input_focus": "box-shadow: var(--surface-oled-well); outline: 2px solid var(--color-accent, currentColor); outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "grain",
+        "css_background": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)'/%3E%3C/svg%3E\")",
+        "opacity": 0.04
+      },
+      "typography_voice": {
+        "character": "迪特·拉姆斯式精密工程无衬线配清晰丝印等宽标注，全大写微标保持 >= 11px 500 字重",
+        "numeric_style": "tabular-nums slashed-zero",
+        "suggested_pairing": "industrial-mono"
+      },
+      "control_physics": {
+        "dial_or_hero": "Braun 风格 60 刻度阳极氧化金属表圈包裹下沉黑底 OLED 读数屏，叠加 45deg 极淡玻璃反光斜带（OLED sheen）",
+        "slider_or_track": "机械直槽滑道配蚀刻刻度线与带防滑棱纹的金属推子帽，直接镶嵌于主面板槽位",
+        "toggle_or_button": "实体键帽带 3px 底部厚度，:active 精准下沉 2px 并压缩底影；LED 状态灯旁必配文字微标"
+      },
+      "micro_details": [
+        "主计时器打造 Braun 风格 60 刻度精密表圈 + 下沉黑底 OLED 屏幕与斜角玻璃反光（OLED sheen）",
+        "阳极氧化磨砂铝面板叠 4% 内联 SVG 微颗粒与 1px 顶部镜面倒角高光，杜绝卡片套卡片",
+        "实体按键具备 3px 物理底厚与 2px 按下行程，每个状态 LED 旁均配 >= 11px 500 字重丝印标签",
+        "频道标号与辅助参数使用等宽丝印排版与 1px 蚀刻分隔线，强化精密仪器辨识度"
+      ],
       "a11y_guardrails": [
         "下沉黑屏内文字必须使用高明度浅白/雾绿（APCA |Lc| >= 70），小标签最低 11px 500 字重",
         "LED 状态灯必须配合文字或位置变化表达状态，不单独靠红绿辨色"
@@ -90,6 +209,46 @@
         "shadow": "0 8px 32px rgba(15,23,42,0.08), inset 0 1px 0 rgba(255,255,255,0.9)",
         "allows_framed_shadow": false
       },
+      "motion_character": {
+        "duration_ms": 220,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "press_transform": "scale(0.98)",
+        "feel": "轻盈失重液体阻尼感，柔和提亮折射边缘"
+      },
+      "css_tokens": {
+        "--surface-blur": "blur(20px) saturate(160%)",
+        "--surface-border": "1px solid rgba(255, 255, 255, 0.78)",
+        "--surface-control-border": "1px solid rgba(15, 23, 42, 0.34)",
+        "--surface-shadow": "0 8px 32px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9)",
+        "--surface-shadow-hover": "0 12px 36px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.98)"
+      },
+      "state_css": {
+        "card": "backdrop-filter: var(--surface-blur); border: var(--surface-border); box-shadow: var(--surface-shadow);",
+        "button_hover": "border: var(--surface-control-border); box-shadow: var(--surface-shadow-hover); transform: translateY(-1px);",
+        "button_active": "transform: scale(0.98); filter: brightness(0.97);",
+        "input_focus": "border: var(--surface-control-border); outline: 2px solid var(--color-accent, currentColor); outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "noise",
+        "css_background": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E\")",
+        "opacity": 0.03
+      },
+      "typography_voice": {
+        "character": "通透光学现代无衬线，中粗字重（500–600）穿透半透明玻璃层保持锐利边缘",
+        "numeric_style": "tabular-nums lining-nums",
+        "suggested_pairing": "glass-modern-sans"
+      },
+      "control_physics": {
+        "dial_or_hero": "半透明双层折射环表盘配顶部镜面高光与高对比深墨数字，背后保持低饱和大半径柔和环境光",
+        "slider_or_track": "磨砂半透明胶囊滑轨配清晰深色外微边与高对比纯白带影滑块，直接落于单层玻璃主面",
+        "toggle_or_button": "激活胶囊提亮至高不透明层配深墨字；次级描边按钮必须给清晰深色微边（--surface-control-border）防止融底"
+      },
+      "micro_details": [
+        "玻璃面板顶部叠 1px 镜面高光边与 3% 磨砂微噪点，环境光斑大半径（>= 60px）低饱和柔和晕开",
+        "次级描边按钮与输入框强制使用高对比深色微边框（rgba(15,23,42,0.34)），杜绝亮背景融边触发 V-07",
+        "混音与控制组直接排布于单层玻璃主面板内以细分隔线切分，严禁玻璃卡片套玻璃卡片导致脏雾感",
+        "主计时环采用清晰折射边线配 >= 7:1 实墨数字，任意光斑位置均保持稳定可读"
+      ],
       "a11y_guardrails": [
         "玻璃面板不透明度不得低于 0.52（浅玻璃）或 0.62（暗玻璃），保证其上所有文字在任意光斑位置均 >= 4.5:1",
         "输入框与次级按钮增加清晰的深色微边框（V-07 描边按钮 >= 1.45:1，表单底线 >= 1.35:1 / 目标 >= 3.0:1，如浅玻璃配 rgba(15,23,42,0.28–0.48)），避免白边融进亮背景"
@@ -113,6 +272,44 @@
         "shadow": "5px 5px 0 #111111",
         "allows_framed_shadow": true
       },
+      "motion_character": {
+        "duration_ms": 80,
+        "easing": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "press_transform": "translate(3px, 3px)",
+        "feel": "零缓拖硬朗印章式按压，位移与硬投影缩减像素级同步"
+      },
+      "css_tokens": {
+        "--surface-border": "2.5px solid #111111",
+        "--surface-shadow": "5px 5px 0 #111111",
+        "--surface-shadow-hover": "7px 7px 0 #111111",
+        "--surface-shadow-active": "2px 2px 0 #111111"
+      },
+      "state_css": {
+        "card": "border: var(--surface-border); box-shadow: var(--surface-shadow);",
+        "button_hover": "transform: translate(-2px, -2px); box-shadow: var(--surface-shadow-hover);",
+        "button_active": "transform: translate(3px, 3px); box-shadow: var(--surface-shadow-active);",
+        "input_focus": "border: var(--surface-border); outline: 3px solid var(--color-accent, #111111); outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "none",
+        "css_background": "none",
+        "opacity": 0
+      },
+      "typography_voice": {
+        "character": "厚重直率的新粗野无衬线（700–800 字重）配粗体数字，强调海报级冲击力",
+        "numeric_style": "tabular-nums lining-nums",
+        "suggested_pairing": "tactile-grotesk"
+      },
+      "control_physics": {
+        "dial_or_hero": "2.5px 粗黑描边几何分段圆盘配高饱和明黄/电蓝进度块与大号粗体数字，强海报张力",
+        "slider_or_track": "粗黑框实色块滑槽配矩形方块滑块与 3px 硬阴影，直接嵌入主纸面工作区",
+        "toggle_or_button": "hover 向左上抬升 2px 并放大硬影至 7px，:active 向右下压入 translate(3px,3px) 缩影至 2px"
+      },
+      "micro_details": [
+        "全站统一 2.5px 纯黑硬边 + 零模糊硬偏移投影，按压位移量与硬投影缩减量严格像素级对应",
+        "高饱和色块只集中给主 CTA、状态徽章与计时核心块，大面积工作区维持纯白/暖纸底不套叠卡片",
+        "明黄/亮色块内强制使用纯黑 #111111 粗字（>= 9:1），绝不出现黄底白字"
+      ],
       "a11y_guardrails": [
         "高饱和色块只给主钮、状态徽章与少量关键卡片，大面积工作区仍守住浅纸/纯白底避免视觉过载",
         "严格保证色块内文字 >= 4.5:1（明黄配 #111 黑字，绝不黄底白字）"
@@ -136,6 +333,45 @@
         "shadow": "0 18px 34px rgba(79,70,229,0.10), inset 0 -8px 16px rgba(199,210,254,0.42), inset 0 6px 10px rgba(255,255,255,0.95)",
         "allows_framed_shadow": false
       },
+      "motion_character": {
+        "duration_ms": 220,
+        "easing": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "press_transform": "scale(0.96)",
+        "feel": "饱满软胶微弹手感，轻压回弹富有亲和力"
+      },
+      "css_tokens": {
+        "--surface-shadow": "0 18px 34px rgba(79, 70, 229, 0.12), inset 0 -8px 16px rgba(165, 180, 252, 0.45), inset 0 6px 10px rgba(255, 255, 255, 0.96)",
+        "--surface-shadow-hover": "0 22px 40px rgba(79, 70, 229, 0.16), inset 0 -9px 18px rgba(165, 180, 252, 0.5), inset 0 7px 12px rgba(255, 255, 255, 0.98)",
+        "--surface-shadow-active": "0 6px 14px rgba(79, 70, 229, 0.12), inset 0 5px 12px rgba(129, 140, 248, 0.36), inset 0 -3px 6px rgba(255, 255, 255, 0.85)",
+        "--surface-rim": "1.5px solid rgba(55, 48, 163, 0.36)"
+      },
+      "state_css": {
+        "card": "border: 1px solid rgba(255, 255, 255, 0.72); box-shadow: var(--surface-shadow);",
+        "button_hover": "border: var(--surface-rim); box-shadow: var(--surface-shadow-hover); transform: translateY(-2px);",
+        "button_active": "border: var(--surface-rim); box-shadow: var(--surface-shadow-active); transform: scale(0.96);",
+        "input_focus": "border: var(--surface-rim); outline: 2px solid var(--color-accent, currentColor); outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "none",
+        "css_background": "none",
+        "opacity": 0
+      },
+      "typography_voice": {
+        "character": "圆润友好的几何无衬线标题配清晰人文正文，深靛墨字在粉彩软胶上保持 >= 7:1",
+        "numeric_style": "tabular-nums lining-nums",
+        "suggested_pairing": "geometric-playful"
+      },
+      "control_physics": {
+        "dial_or_hero": "充气 3D 软胶厚环表盘，顶部带柔白反光唇边与底部彩色内阴影，中央嵌饱满深靛大字读数",
+        "slider_or_track": "圆润凹槽糖霜轨道配饱满球形软胶滑钮与清晰外轮廓，直接集成在主面板内",
+        "toggle_or_button": "3D 充气胶囊主按钮按下轻弹缩放至 0.96；次级按钮与输入框必配 1.5px 柔靛实边（--surface-rim）守住 V-07"
+      },
+      "micro_details": [
+        "严格执行 24–28px 超大圆角与三层复合软胶影（外浮影 + 彩色底内影 + 顶部白高光唇边）",
+        "次级描边按钮与输入框强制叠加 1.5px 高对比柔靛实边（--surface-rim），彻底解决软胶边缘糊边触发 V-07",
+        "混音滑块直接嵌入主软胶面板，严禁多层软胶卡片套卡片造成肿胀视觉噪音",
+        "所有文字守住深靛黑高对比墨色，绝不用浅马卡龙色写小字或标签"
+      ],
       "a11y_guardrails": [
         "文字必须深沉清晰（如深靛黑 #1E1B4B），严禁用浅马卡龙色写正文",
         "次级描边按钮补 1.5px 柔色实边或有效阴影轮廓（V-07 >= 1.45:1），输入框边界底线 >= 1.35:1、目标 >= 3.0:1，弥补软胶投影边界偏柔的问题"
@@ -159,6 +395,46 @@
         "shadow": "0 4px 0 #DDD4C3, 0 12px 24px rgba(58,46,30,0.12)",
         "allows_framed_shadow": false
       },
+      "motion_character": {
+        "duration_ms": 170,
+        "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "press_transform": "translateY(3px)",
+        "feel": "干爽厚卡纸轻落桌面感，压下时收拢卡纸厚边实影"
+      },
+      "css_tokens": {
+        "--surface-paper-edge": "1.5px solid #7A6A54",
+        "--surface-border": "1px solid rgba(111, 95, 75, 0.28)",
+        "--surface-shadow": "0 4px 0 #DDD4C3, 0 12px 24px rgba(58, 46, 30, 0.12)",
+        "--surface-shadow-hover": "0 5px 0 #CFC4AF, 0 16px 28px rgba(58, 46, 30, 0.15)",
+        "--surface-shadow-active": "0 1px 0 #CFC4AF, 0 4px 10px rgba(58, 46, 30, 0.1)"
+      },
+      "state_css": {
+        "card": "border: var(--surface-border); box-shadow: var(--surface-shadow);",
+        "button_hover": "border: var(--surface-paper-edge); box-shadow: var(--surface-shadow-hover); transform: translateY(-1px);",
+        "button_active": "border: var(--surface-paper-edge); box-shadow: var(--surface-shadow-active); transform: translateY(3px);",
+        "input_focus": "border: var(--surface-paper-edge); outline: 2px solid var(--color-accent, currentColor); outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "grain",
+        "css_background": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)'/%3E%3C/svg%3E\")",
+        "opacity": 0.05
+      },
+      "typography_voice": {
+        "character": "温润人文无衬线与手账编辑感标题，深炭暖墨压住低饱和染纸底色",
+        "numeric_style": "tabular-nums lining-nums",
+        "suggested_pairing": "warm-humanist"
+      },
+      "control_physics": {
+        "dial_or_hero": "3 层错落裁切同心卡纸圆环（die-cut paper rings）逐层叠加，每层带独立实边厚度影托起中心读数",
+        "slider_or_track": "裁切窄槽纸带轨道配圆角厚卡纸滑扣，直接铺在单层暖纸面板上避免套卡",
+        "toggle_or_button": "卡纸按钮自带 4px 底边纸厚影，按下时贴合纸面下移 3px；次级按钮与输入框必配 1.5px 深卡纸实边（--surface-paper-edge）"
+      },
+      "micro_details": [
+        "暖卡纸面叠加 5% 内联 SVG 棉纸纤维微纹理，配 4px 实色卡纸厚边与漫射投影建立手作立体感",
+        "计时器表盘采用多层同心裁切卡纸环（die-cut rings）叠放，层次远胜平面文字",
+        "次级描边按钮与输入框强制使用 1.5px 深卡纸实边（#7A6A54），确保 V-07 边界对比度充裕",
+        "混音区改用柔和同系染纸条带分区，严禁卡片套卡片破坏纸雕呼吸感"
+      ],
       "a11y_guardrails": [
         "彩卡底色保持高明度低彩度（类似染纸），保证深炭墨字在每张卡纸上均 >= 7:1",
         "次级按钮给清晰纸边描线（>= 1.5px，V-07 >= 1.45:1），输入框边界底线 >= 1.35:1、目标 >= 3.0:1（深卡纸边线如 #8C7B63），保证表单可识别"
@@ -182,6 +458,46 @@
         "shadow": "0 5px 0 #D8E2EC",
         "allows_framed_shadow": true
       },
+      "motion_character": {
+        "duration_ms": 110,
+        "easing": "cubic-bezier(0.3, 1.4, 0.5, 1)",
+        "press_transform": "translateY(4px)",
+        "feel": "明快清脆的掌机实体塑胶键按压感，底影干脆压平再轻弹"
+      },
+      "css_tokens": {
+        "--surface-border": "2px solid #CBD5E1",
+        "--surface-shadow": "0 5px 0 #D8E2EC",
+        "--surface-gloss": "inset 0 2px 0 rgba(255, 255, 255, 0.45)",
+        "--surface-btn-shadow": "0 5px 0 #145E00, inset 0 2px 0 rgba(255, 255, 255, 0.45)",
+        "--surface-btn-active": "0 1px 0 #145E00, inset 0 2px 0 rgba(255, 255, 255, 0.25)"
+      },
+      "state_css": {
+        "card": "border: var(--surface-border); box-shadow: var(--surface-shadow);",
+        "button_hover": "filter: brightness(1.05); box-shadow: var(--surface-btn-shadow);",
+        "button_active": "transform: translateY(4px); box-shadow: var(--surface-btn-active);",
+        "input_focus": "border: var(--surface-border); outline: 3px solid var(--color-accent, currentColor); outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "none",
+        "css_background": "none",
+        "opacity": 0
+      },
+      "typography_voice": {
+        "character": "饱满友好的粗体圆润几何无衬线（700–800），大字清晰明快、鼓励互动",
+        "numeric_style": "tabular-nums lining-nums",
+        "suggested_pairing": "geometric-playful"
+      },
+      "control_physics": {
+        "dial_or_hero": "游戏化分段能量表盘环配顶部糖衣高光与粗圆端头进度弧，中心呈现高对比圆润大数字",
+        "slider_or_track": "厚圆角糖果能量槽（带 2px 清晰冷灰边与底部内亮边）配带高光的实体圆滑块",
+        "toggle_or_button": "顶部 2px 糖衣高光反光条 + 底部 5px 深一号厚底边，:active 下移 4px 收至 1px 底影"
+      },
+      "micro_details": [
+        "实体立体按钮顶部叠加 2px 糖衣高光反射条（--surface-gloss），底部配 5px 深一号实色底座",
+        "按下时精准 translateY(4px) 并将底影收至 0 1px 0，真实还原游戏掌机按键触感",
+        "计时器采用游戏化分段能量刻度环与圆润高亮进度弧，彩色按钮白字严格校对 >= 4.5:1",
+        "混音滑块组直接嵌入主白卡片网格内，禁止卡片套卡片堆叠多层厚底边框"
+      ],
       "a11y_guardrails": [
         "彩色按钮白字必须校对 WCAG >= 4.5:1（如绿钮用 #1B7E00 而非亮荧光绿 #58CC02 配白字，蓝钮用 #0369A1）",
         "遵循 prefers-reduced-motion，减弱按压位移动画"
@@ -205,6 +521,46 @@
         "shadow": "6px 6px 0 rgba(29,59,139,0.24)",
         "allows_framed_shadow": true
       },
+      "motion_character": {
+        "duration_ms": 100,
+        "easing": "cubic-bezier(0.2, 0.9, 0.3, 1)",
+        "press_transform": "translate(4px, 4px)",
+        "feel": "机械印刷机压印感，错位套色影干脆对齐归位"
+      },
+      "css_tokens": {
+        "--surface-border": "2px solid #161822",
+        "--surface-shadow": "6px 6px 0 rgba(29, 59, 139, 0.24)",
+        "--surface-shadow-hover": "8px 8px 0 rgba(200, 30, 30, 0.28)",
+        "--surface-shadow-active": "2px 2px 0 rgba(29, 59, 139, 0.36)",
+        "--surface-overprint-blend": "multiply"
+      },
+      "state_css": {
+        "card": "border: var(--surface-border); box-shadow: var(--surface-shadow);",
+        "button_hover": "transform: translate(-2px, -2px); box-shadow: var(--surface-shadow-hover);",
+        "button_active": "transform: translate(4px, 4px); box-shadow: var(--surface-shadow-active);",
+        "input_focus": "border: var(--surface-border); outline: 2px solid var(--color-accent, #1D3B8B); outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "halftone",
+        "css_background": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='3' cy='3' r='1.1' fill='%23161822'/%3E%3Ccircle cx='9' cy='9' r='0.9' fill='%231D3B8B'/%3E%3C/svg%3E\")",
+        "opacity": 0.12
+      },
+      "typography_voice": {
+        "character": "包豪斯几何展示大字与等宽配准标注混排，全大写印务编号增强美术馆海报秩序",
+        "numeric_style": "tabular-nums lining-nums",
+        "suggested_pairing": "bauhaus-display"
+      },
+      "control_physics": {
+        "dial_or_hero": "朱红/群青双色错位叠印几何圆（mix-blend-mode: multiply）构成主计时图腾，配四角印刷裁切十字线（crop marks）",
+        "slider_or_track": "2px 实墨标尺滑轨配几何实色方滑块与印务刻度短线，直接落在网格栏线内",
+        "toggle_or_button": "0–2px 锐角专色实块配错位叠印实影，按下时沿对角线 translate(4px,4px) 与套色影套准"
+      },
+      "micro_details": [
+        "核心计时图腾采用朱红与群青双圆 mix-blend-mode: multiply 错位叠印，真实呈现孔版套色混墨",
+        "栏框四角点缀极细印刷裁切十字线（crop marks）与等宽配准标记（如 REG 01 · 300DPI）",
+        "离线内联 SVG 网点肌理透明度严控 <= 0.12，正文容器保持纯不透明新闻纸底承托文字",
+        "用 2px 实墨包豪斯网格线直接切分区块，彻底去除卡片套卡片并限定 2–3 种印刷专色"
+      ],
       "a11y_guardrails": [
         "点阵背景保持极低透明度（<= 0.16），且文字容器内部用纯不透明纸底承托，绝不让文字直接压在重噪点上",
         "叠印专色限 2–3 色，避免沦为杂乱彩虹色"
@@ -228,6 +584,46 @@
         "shadow": "inset 2px 2px 0 #FFFFFF, inset -2px -2px 0 #808080, 4px 4px 0 rgba(0,0,0,0.38)",
         "allows_framed_shadow": true
       },
+      "motion_character": {
+        "duration_ms": 0,
+        "easing": "steps(1, end)",
+        "press_transform": "translate(1px, 1px)",
+        "feel": "零补间瞬时像素级切换，忠实还原 90 年代桌面系统即按即响应"
+      },
+      "css_tokens": {
+        "--surface-border": "2px solid #000000",
+        "--surface-bevel-out": "inset 2px 2px 0 #FFFFFF, inset -2px -2px 0 #808080",
+        "--surface-bevel-in": "inset 2px 2px 0 #808080, inset -2px -2px 0 #FFFFFF",
+        "--surface-shadow": "inset 2px 2px 0 #FFFFFF, inset -2px -2px 0 #808080, 4px 4px 0 rgba(0, 0, 0, 0.38)",
+        "--surface-titlebar-bg": "#000080"
+      },
+      "state_css": {
+        "card": "border: var(--surface-border); box-shadow: var(--surface-shadow);",
+        "button_hover": "box-shadow: var(--surface-bevel-out); outline: 1px dotted #000000; outline-offset: -4px;",
+        "button_active": "box-shadow: var(--surface-bevel-in); transform: translate(1px, 1px);",
+        "input_focus": "box-shadow: var(--surface-bevel-in); outline: 2px dotted #000000; outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "none",
+        "css_background": "none",
+        "opacity": 0
+      },
+      "typography_voice": {
+        "character": "利落紧凑的系统无衬线与等宽状态栏读数，清晰硬朗无多余装饰",
+        "numeric_style": "tabular-nums lining-nums",
+        "suggested_pairing": "retro-bitmap-sans"
+      },
+      "control_physics": {
+        "dial_or_hero": "深陷 3D 凹斜面 LCD/系统视窗槽承载等宽大号计时器与像素格进度条，顶部衔接经典深蓝窗口标题栏",
+        "slider_or_track": "凹陷 4px 凹槽轨道配 3D 凸斜面矩形竖滑块与下方像素刻度标尺，直接置于主窗口面板",
+        "toggle_or_button": "零圆角 2px 凸斜面按键按下瞬间反转成凹斜面并位移 1px；模式切换使用经典 90s 文件夹标签页（folder tabs）"
+      },
+      "micro_details": [
+        "窗口顶部配置经典 90s 深蓝 #000080 标题栏与 3D 斜面最小化/最大化/关闭标题栏按钮",
+        "预设与模式切换采用经典 90s 文件夹标签页（folder tabs），激活标签底边与内容面无缝连通",
+        "全部按钮与槽口严格保持 0px 圆角与白亮上左/暗灰下右 3D 斜面，按下态干净反转斜面",
+        "计时与混音控件直接落入单一主桌面窗口的凹槽/分组框（fieldset）内，杜绝现代圆角卡片套卡片"
+      ],
       "a11y_guardrails": [
         "正文与按钮在 #D4D0C8 灰底上使用纯黑 #111（12.5:1），深蓝标题栏配纯白字（13+:1）",
         "移动端 390px 窄屏时精简窗口冗余装饰，保持触控热区 >= 40px"
@@ -251,6 +647,46 @@
         "shadow": "none",
         "allows_framed_shadow": false
       },
+      "motion_character": {
+        "duration_ms": 0,
+        "easing": "steps(2, end)",
+        "press_transform": "none",
+        "feel": "电子墨水屏干脆反白刷新，零弹性缓动与零多余动画干扰"
+      },
+      "css_tokens": {
+        "--surface-border": "1px solid #161614",
+        "--surface-border-dashed": "1px dashed #55554E",
+        "--surface-shadow": "none",
+        "--surface-invert-bg": "#161614",
+        "--surface-invert-fg": "#F4F4EE"
+      },
+      "state_css": {
+        "card": "border: var(--surface-border); box-shadow: var(--surface-shadow);",
+        "button_hover": "background-color: var(--surface-invert-bg); color: var(--surface-invert-fg);",
+        "button_active": "background-color: var(--surface-invert-bg); color: var(--surface-invert-fg); outline: 2px solid var(--surface-invert-bg); outline-offset: 2px;",
+        "input_focus": "border-bottom: 2px solid #161614; outline: 2px solid #161614; outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "bayer",
+        "css_background": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect x='0' y='0' width='1' height='1' fill='%23161614'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23161614'/%3E%3C/svg%3E\")",
+        "opacity": 0.08
+      },
+      "typography_voice": {
+        "character": "典雅正统书籍衬线排印（book serif）配清晰等宽页码与计时数字，正文 >= 15px 舒展行高",
+        "numeric_style": "tabular-nums lining-nums",
+        "suggested_pairing": "eink-book-serif"
+      },
+      "control_physics": {
+        "dial_or_hero": "书籍章节双线墨框内嵌 Bayer 抖动点阵进度环与正统大号衬线计时读数，完全零投影零渐变",
+        "slider_or_track": "1px 实墨细轨配 Bayer 有序抖动点阵已填区与镂空方框滑标，直接排布于纸面虚线分区",
+        "toggle_or_button": "实线/虚线墨框清晰区隔交互与正文，选中与按下瞬间纯黑墨反白（#161614 底 + #F4F4EE 字）"
+      },
+      "micro_details": [
+        "进度条、滑轨填充与装饰区块采用纯离线 4×4 Bayer ordered-dither 抖动点阵肌理，彻底零投影零渐变",
+        "标题与正文使用正统书籍衬线字体（book serif）配等宽数字，1px 实线与虚线墨框交替组织版面",
+        "选中态纯黑墨反白呈现，表单输入采用手账底部单下划线样式并保留清晰焦点外框",
+        "杜绝卡片套卡片，保持珍珠灰哑光电子纸页面的安静书卷留白"
+      ],
       "a11y_guardrails": [
         "单色高对比下务必用虚实线、反白实块与字体尺度建立清晰交互区分，不让按钮和纯文本混淆",
         "保持 >= 15px 舒适正文与 1.65 行高"
@@ -274,6 +710,46 @@
         "shadow": "0 12px 28px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)",
         "allows_framed_shadow": true
       },
+      "motion_character": {
+        "duration_ms": 95,
+        "easing": "cubic-bezier(0.2, 0.9, 0.3, 1)",
+        "press_transform": "translateY(2px)",
+        "feel": "机架硬件拨动开关的干脆落位感，波形光束端头顺滑响应"
+      },
+      "css_tokens": {
+        "--surface-border": "1px solid rgba(167, 243, 208, 0.2)",
+        "--surface-shadow": "0 12px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06)",
+        "--surface-crt-well": "inset 0 4px 16px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(74, 222, 128, 0.22)",
+        "--surface-switch-shadow": "0 3px 0 #7A5812, inset 0 1px 0 rgba(255, 255, 255, 0.35)",
+        "--surface-switch-active": "0 1px 0 #7A5812, inset 0 2px 4px rgba(0, 0, 0, 0.35)"
+      },
+      "state_css": {
+        "card": "border: var(--surface-border); box-shadow: var(--surface-shadow);",
+        "button_hover": "filter: brightness(1.06); box-shadow: var(--surface-switch-shadow);",
+        "button_active": "transform: translateY(2px); box-shadow: var(--surface-switch-active);",
+        "input_focus": "box-shadow: var(--surface-crt-well); outline: 2px solid var(--color-accent, #4ADE80); outline-offset: 2px;"
+      },
+      "surface_texture": {
+        "kind": "graticule",
+        "css_background": "repeating-linear-gradient(0deg, rgba(74, 222, 128, 0.38) 0 1px, transparent 1px 4px), linear-gradient(90deg, rgba(74, 222, 128, 0.28) 1px, transparent 1px), linear-gradient(rgba(74, 222, 128, 0.28) 1px, transparent 1px)",
+        "opacity": 0.05
+      },
+      "typography_voice": {
+        "character": "精密终端等宽数字与仪器丝印无衬线，辅助标注保持 >= 500 字重与高 APCA 可读度",
+        "numeric_style": "tabular-nums slashed-zero",
+        "suggested_pairing": "crt-terminal-mono"
+      },
+      "control_physics": {
+        "dial_or_hero": "下沉 #08120E CRT 示波器屏幕配克制测量刻度网格（graticule）、<= 0.05 扫描线与磷光绿波形/圆弧光束端头（beam tip）",
+        "slider_or_track": "机架面板刻度衰减槽配磷光绿刻度指示条与深炭滚花推子帽，直接嵌入机箱面板",
+        "toggle_or_button": "哑光琥珀 #F5B942 实色硬件键（3px 底厚 + 深黑字），:active 下沉 2px 并收紧底影"
+      },
+      "micro_details": [
+        "主计时与波形视窗采用下沉 #08120E CRT 示波器屏幕，叠加克制刻度网格（graticule）、<= 0.05 扫描线与磷光绿光束端头（beam tip）",
+        "哑光深炭机箱四角点缀机架固定螺丝与 1px 磷光微边，彻底避开廉价赛博霓虹青与大面积外发光",
+        "主行动键用哑光琥珀 #F5B942 配深黑丝印字与 3px 物理底厚，与磷光绿 #4ADE80 读数明确分工",
+        "推子与通道开关直接嵌入机架刻槽，杜绝卡片套卡片，全部丝印标注维持 APCA |Lc| >= 60"
+      ],
       "a11y_guardrails": [
         "扫描线不透明度严控 <= 0.05，绝不干扰正文识别；严禁滥用大面积霓虹外发光与赛博青（CHK-14b）",
         "机箱所有辅助标注维持 APCA |Lc| >= 60（#9CB6AA 以上，font-weight >= 500）"
