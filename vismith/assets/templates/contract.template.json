@@ -34,6 +34,7 @@
     "typography": {
       "body": "Inter, system-ui, sans-serif",
       "display": "",
+      "mono": "\"Cascadia Mono\", \"SFMono-Regular\", Menlo, Consolas, monospace",
       "scale": [
         12,
         14,

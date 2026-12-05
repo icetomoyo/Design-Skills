@@ -110,6 +110,9 @@
             "display": {
               "type": "string"
             },
+            "mono": {
+              "type": "string"
+            },
             "scale": {
               "type": "array",
               "items": {

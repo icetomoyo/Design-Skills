@@ -11,12 +11,13 @@ const SCHEMA_PATH = path.join(SKILL_ROOT, 'assets', 'contract.schema.json');
 const TEMPLATE_PATH = path.join(SKILL_ROOT, 'assets', 'templates', 'contract.template.json');
 const PALETTES_PATH = path.join(SKILL_ROOT, 'assets', 'palettes.json');
 const SURFACES_PATH = path.join(SKILL_ROOT, 'assets', 'surfaces.json');
+const TYPOGRAPHY_PATH = path.join(SKILL_ROOT, 'assets', 'typography.json');
 const CANON_PRECEDENCE = ['invariants', 'a11y_hard', 'project_constraints', 'tokens', 'style_preferences'];
 
 function usage() {
   return [
     'Usage:',
-    '  node scripts/contract.mjs init --dir <project> [--palette <id>] [--surface <id>] [--force]',
+    '  node scripts/contract.mjs init --dir <project> [--palette <id>] [--surface <id>] [--typography <id>] [--force]',
     '  node scripts/contract.mjs validate <contract.json> [--dir <project>]',
     '  node scripts/contract.mjs extract --dir <project> [--design-md <DESIGN.md>] [--out draft.json]',
     '  node scripts/contract.mjs export-md <contract.json> [--out DESIGN.md]',
@@ -25,7 +26,9 @@ function usage() {
     '  node scripts/contract.mjs palettes [--tone light|dark] [--posture restrained|committed] [--intent <intent>] [--product-type <type>] [--query <kw>] [--limit <N>] [--dir <project>] [--json]',
     '  node scripts/contract.mjs palette <id>',
     '  node scripts/contract.mjs surfaces [--mood clean|tactile|spatial|playful|editorial|immersive] [--product-type <type>] [--query <kw>] [--dir <project>] [--json]',
-    '  node scripts/contract.mjs surface <id> [--json]'
+    '  node scripts/contract.mjs surface <id> [--json]',
+    '  node scripts/contract.mjs type-pairings [--product-type <type>] [--surface <id>] [--query <kw>] [--json]',
+    '  node scripts/contract.mjs type-pairing <id> [--json]'
   ].join('\n');
 }
 
@@ -37,6 +40,11 @@ async function loadPalettes() {
 async function loadSurfaces() {
   const raw = JSON.parse(await fs.readFile(SURFACES_PATH, 'utf8'));
   return Array.isArray(raw.surfaces) ? raw.surfaces : [];
+}
+
+async function loadTypography() {
+  const raw = JSON.parse(await fs.readFile(TYPOGRAPHY_PATH, 'utf8'));
+  return Array.isArray(raw.pairings) ? raw.pairings : [];
 }
 
 async function recentBuildIds(dir, field) {
@@ -117,9 +125,10 @@ async function cmdValidate(file, projectDir) {
   return 0;
 }
 
-async function cmdInit(dir, force, paletteId, surfaceId) {
+async function cmdInit(dir, force, paletteId, surfaceId, typographyId) {
   let appliedPalette = null;
   let appliedSurface = null;
+  let appliedTypography = null;
   if (paletteId) {
     const palettes = await loadPalettes();
     const p = palettes.find((x) => x.id === paletteId);
@@ -131,6 +140,12 @@ async function cmdInit(dir, force, paletteId, surfaceId) {
     const s = surfaces.find((x) => x.id === surfaceId);
     if (!s) { console.error('未找到表面语法 id: ' + surfaceId + '（运行 contract.mjs surfaces 查看可用表面材质）'); process.exit(2); }
     appliedSurface = s;
+  }
+  if (typographyId) {
+    const pairings = await loadTypography();
+    const t = pairings.find((x) => x.id === typographyId);
+    if (!t) { console.error('未找到字体配对 id: ' + typographyId + '（运行 contract.mjs type-pairings 查看可用字体配对）'); process.exit(2); }
+    appliedTypography = t;
   }
   if (appliedPalette && appliedSurface) {
     const supported = Array.isArray(appliedSurface.supported_tones) && appliedSurface.supported_tones.length
@@ -177,15 +192,24 @@ async function cmdInit(dir, force, paletteId, surfaceId) {
       tpl.constraints.project = [...new Set([...(tpl.constraints.project || []), ...appliedSurface.a11y_guardrails])];
     }
   }
+  if (appliedTypography) {
+    tpl.tokens.typography = Object.assign({}, tpl.tokens.typography, {
+      display: appliedTypography.display,
+      body: appliedTypography.body,
+      mono: appliedTypography.mono,
+      scale: [...appliedTypography.scale]
+    });
+  }
   const noteParts = [];
   if (appliedPalette) noteParts.push('palette ' + appliedPalette.id + ' (' + appliedPalette.name + ')');
   if (appliedSurface) noteParts.push('surface ' + appliedSurface.id + ' (' + appliedSurface.name + ')');
+  if (appliedTypography) noteParts.push('typography ' + appliedTypography.id + ' (' + appliedTypography.name + ')');
   if (noteParts.length) tpl.provenance.note = 'init with ' + noteParts.join(' + ');
   await fs.writeFile(target, JSON.stringify(tpl, null, 2) + '\n', 'utf8');
   await fs.writeFile(path.join(vdir, 'decisions.log.md'), '# 设计决策记录\n\n| 日期 | 决策 | 理由 | 替代方案 |\n|---|---|---|---|\n| ' + stamp + ' | 初始化 contract' + (noteParts.length ? '（' + noteParts.join(' / ') + '）' : '') + ' | Vismith init | 从零建立 |\n', 'utf8');
   await fs.writeFile(path.join(vdir, 'exceptions.md'), '# 例外与豁免\n\n<!-- 记录偏离 contract 的已批准例外：日期 / 范围 / 原因 / 复审期 -->\n', 'utf8');
   await fs.writeFile(path.join(vdir, 'rules.json'), '{}\n', 'utf8');
-  console.log('已创建 ' + target + (noteParts.length ? '（已注入 ' + noteParts.join(' + ') + '）' : '（模板草案：可用 --palette <id> / --surface <id> 直接注入）') + '。');
+  console.log('已创建 ' + target + (noteParts.length ? '（已注入 ' + noteParts.join(' + ') + '）' : '（模板草案：可用 --palette <id> / --surface <id> / --typography <id> 直接注入）') + '。');
   return 0;
 }
 
@@ -340,6 +364,62 @@ async function cmdSurface(id, asJson) {
   const s = surfaces.find((x) => x.id === id);
   if (!s) { console.error('未找到表面材质语法: ' + id); process.exit(2); }
   console.log(asJson ? JSON.stringify(s, null, 2) : formatSurfaceText(s));
+  return 0;
+}
+
+async function cmdTypePairings(opts) {
+  let list = await loadTypography();
+  if (opts.productType) {
+    const pt = opts.productType.toLowerCase();
+    list = list.filter((t) => Array.isArray(t.recommended_for) && t.recommended_for.includes(pt));
+  }
+  if (opts.surface) {
+    const sf = opts.surface.toLowerCase();
+    list = list.filter((t) => Array.isArray(t.recommended_surfaces) && t.recommended_surfaces.includes(sf));
+  }
+  if (opts.query) {
+    const q = opts.query.toLowerCase();
+    list = list.filter((t) => [
+      t.id, t.name, t.mood, t.display, t.body, t.mono, t.cjk_fallback, t.notes,
+      ...(t.recommended_for || []), ...(t.recommended_surfaces || [])
+    ].join(' ').toLowerCase().includes(q));
+  }
+  if (opts.json) { console.log(JSON.stringify(list, null, 2)); return 0; }
+  console.log(`Vismith 离线字体配对（共 ${list.length} 套；全部零 CDN 含中文字栈与 mono）：`);
+  for (const t of list) {
+    const surfs = Array.isArray(t.recommended_surfaces) ? t.recommended_surfaces.join(',') : '';
+    console.log(`- ${t.id.padEnd(19)} [${t.mood}] ${t.name} | surfaces: ${surfs}`);
+  }
+  console.log('提示：运行 contract.mjs type-pairing <id> 查看完整 display / body / mono / cjk_fallback 与 scale；init --typography <id> 一键注入。');
+  return 0;
+}
+
+function formatTypePairingText(t) {
+  const lines = [];
+  lines.push(`# Typography Pairing: ${t.id} — ${t.name}`);
+  lines.push(`Mood: ${t.mood}`);
+  if (Array.isArray(t.recommended_for) && t.recommended_for.length) lines.push(`Recommended for: ${t.recommended_for.join(', ')}`);
+  if (Array.isArray(t.recommended_surfaces) && t.recommended_surfaces.length) lines.push(`Recommended surfaces: ${t.recommended_surfaces.join(', ')}`);
+  lines.push('');
+  lines.push('## Font Stacks (Offline Safe)');
+  lines.push(`  display:      ${t.display}`);
+  lines.push(`  body:         ${t.body}`);
+  lines.push(`  mono:         ${t.mono}`);
+  lines.push(`  cjk_fallback: ${t.cjk_fallback}`);
+  lines.push(`  scale:        ${Array.isArray(t.scale) ? t.scale.join(', ') + ' px' : '-'}`);
+  if (t.notes) {
+    lines.push('');
+    lines.push('## Notes');
+    lines.push(`  ${t.notes}`);
+  }
+  return lines.join('\n');
+}
+
+async function cmdTypePairing(id, asJson) {
+  const pairings = await loadTypography();
+  const t = pairings.find((x) => x.id === id);
+  if (!t) { console.error('未找到字体配对: ' + id + '（运行 contract.mjs type-pairings 查看可用字体配对）'); process.exit(2); }
+  console.log(asJson ? JSON.stringify(t, null, 2) : formatTypePairingText(t));
   return 0;
 }
 
@@ -513,7 +593,7 @@ async function cmdMap(file, page) {
   const picked = roleKeys.filter((k) => c[k] !== undefined).map((k) => `${k}=${Array.isArray(c[k]) ? c[k].slice(0, 4).join('/') : c[k]}`);
   if (picked.length) lines.push(`Colors: ${picked.join(', ').slice(0, 260)}`);
   const ty = (data.tokens && data.tokens.typography) || {};
-  lines.push(`Type: display=${ty.display || '(empty)'} | body=${ty.body || '-'} | scale=${Array.isArray(ty.scale) ? ty.scale.join(',') : '-'}`);
+  lines.push(`Type: display=${ty.display || '(empty)'} | body=${ty.body || '-'}${ty.mono ? ` | mono=${ty.mono}` : ''} | scale=${Array.isArray(ty.scale) ? ty.scale.join(',') : '-'}`);
   const sp = (data.tokens && data.tokens.spacing) || {};
   lines.push(`Spacing: base=${sp.base || 4}px scale=${Array.isArray(sp.scale) ? sp.scale.join(',') : '-'}`);
   const a = data.a11y || {};
@@ -538,7 +618,7 @@ async function main() {
   const cmd = argv[0];
   const get = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
   if (cmd === 'validate' && argv[1]) return cmdValidate(argv[1], get('--dir'));
-  if (cmd === 'init') return cmdInit(get('--dir') || '.', argv.includes('--force'), get('--palette'), get('--surface'));
+  if (cmd === 'init') return cmdInit(get('--dir') || '.', argv.includes('--force'), get('--palette'), get('--surface'), get('--typography'));
   if (cmd === 'extract') return cmdExtract(get('--dir') || '.', get('--out'), get('--design-md'));
   if (cmd === 'export-md' && argv[1]) return cmdExportMd(argv[1], get('--out'));
   if (cmd === 'show' && argv[1]) return cmdShow(argv[1], get('--section'));
@@ -547,6 +627,8 @@ async function main() {
   if (cmd === 'palette' && argv[1]) return cmdPalette(argv[1]);
   if (cmd === 'surfaces') return cmdSurfaces({ mood: get('--mood'), productType: get('--product-type'), query: get('--query'), dir: get('--dir'), json: argv.includes('--json') });
   if (cmd === 'surface' && argv[1]) return cmdSurface(argv[1], argv.includes('--json'));
+  if (cmd === 'type-pairings') return cmdTypePairings({ productType: get('--product-type'), surface: get('--surface'), query: get('--query'), json: argv.includes('--json') });
+  if (cmd === 'type-pairing' && argv[1]) return cmdTypePairing(argv[1], argv.includes('--json'));
   console.log(usage());
   return cmd ? 2 : 0;
 }

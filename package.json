@@ -5,7 +5,7 @@
   "description": "Vismith - design-aware, self-verifying frontend skill for coding agents",
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
-    "test": "node --test tests/lib.test.mjs tests/cli.test.mjs tests/audit.test.mjs tests/direction.test.mjs tests/v03.test.mjs tests/v04-coupling.test.mjs tests/v04-surfaces.test.mjs",
+    "test": "node --test tests/lib.test.mjs tests/cli.test.mjs tests/audit.test.mjs tests/direction.test.mjs tests/v03.test.mjs tests/v04-coupling.test.mjs tests/v04-surfaces.test.mjs tests/v04-trackc.test.mjs",
     "budget": "node vismith/scripts/budget.mjs"
   }
 }

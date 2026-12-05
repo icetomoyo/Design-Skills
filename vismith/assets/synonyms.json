@@ -20,7 +20,12 @@
     "排版",
     "type",
     "font",
-    "字阶"
+    "字阶",
+    "字体配对",
+    "type-pairings",
+    "type-pairing",
+    "mono",
+    "等宽"
   ],
   "dashboard": [
     "仪表盘",
