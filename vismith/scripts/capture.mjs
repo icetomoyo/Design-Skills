@@ -322,8 +322,8 @@ async function launchBrowser(browserPath) {
   return { send, on, close };
 }
 
-// ---------------- In-page rendered DOM measurement script ----------------
-const INSPECT_EXPR = `(() => {
+// ---------------- Shared in-page DOM color & background helpers ----------------
+const DOM_COLOR_HELPERS = `
   const cv = document.createElement('canvas'); cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
   const cache = {};
@@ -344,16 +344,6 @@ const INSPECT_EXPR = `(() => {
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
   };
   const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const apcaY = ([r, g, b]) => {
-    const y = 0.2126729 * Math.pow(r / 255, 2.4) + 0.7151522 * Math.pow(g / 255, 2.4) + 0.0721750 * Math.pow(b / 255, 2.4);
-    return y > 0.022 ? y : y + Math.pow(0.022 - y, 1.414);
-  };
-  const apcaLc = (fg, bg) => {
-    const yt = apcaY(fg), yb = apcaY(bg);
-    if (Math.abs(yb - yt) < 0.0005) return 0;
-    if (yb > yt) { const s = (Math.pow(yb, 0.56) - Math.pow(yt, 0.57)) * 1.14; return s < 0.1 ? 0 : (s - 0.027) * 100; }
-    const s = (Math.pow(yb, 0.65) - Math.pow(yt, 0.62)) * 1.14; return s > -0.1 ? 0 : (s + 0.027) * 100;
-  };
   const blend = (fg, bg) => {
     const a = Math.max(0, Math.min(1, fg[3]));
     return [Math.round(fg[0] * a + bg[0] * (1 - a)), Math.round(fg[1] * a + bg[1] * (1 - a)), Math.round(fg[2] * a + bg[2] * (1 - a)), 1];
@@ -398,13 +388,48 @@ const INSPECT_EXPR = `(() => {
     return o;
   };
   const COLOR_TOKEN_RE = /rgba?\\([^)]+\\)|hsla?\\([^)]+\\)|oklch\\([^)]+\\)|oklab\\([^)]+\\)|color\\([^)]+\\)|#[0-9a-fA-F]{3,8}/g;
-  const parseGradientStops = (bgImg) => {
-    if (!bgImg || /url\\(/i.test(bgImg)) return null;
-    if (!/gradient\\(/i.test(bgImg)) return null;
-    const matches = bgImg.match(COLOR_TOKEN_RE);
-    if (!matches || !matches.length) return null;
-    const cols = matches.map(rgba);
-    return cols.length ? cols.slice(0, 24) : null;
+  const splitTopComma = (str) => {
+    const out = [];
+    let depth = 0, start = 0, quote = '';
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (quote) {
+        if (ch === '\\\\' && i + 1 < str.length) { i++; continue; }
+        if (ch === quote) quote = '';
+        continue;
+      }
+      if (ch === '"' || ch === "'") { quote = ch; continue; }
+      if (ch === '(') depth++;
+      else if (ch === ')') depth = Math.max(0, depth - 1);
+      else if (ch === ',' && depth === 0) {
+        const part = str.slice(start, i).trim();
+        if (part) out.push(part);
+        start = i + 1;
+      }
+    }
+    const tail = str.slice(start).trim();
+    if (tail) out.push(tail);
+    return out;
+  };
+  const parseBgImage = (bgImg) => {
+    if (!bgImg || bgImg === 'none') return { ok: true, stops: null };
+    const layers = splitTopComma(bgImg);
+    const stops = [];
+    for (const layer of layers) {
+      if (layer === 'none') continue;
+      if (/^url\\(/i.test(layer)) {
+        if (/data:image\\/svg\\+xml/i.test(layer)) continue; // subtle procedural SVG texture
+        return { ok: false, stops: null };
+      }
+      if (/gradient\\(/i.test(layer)) {
+        const matches = layer.match(COLOR_TOKEN_RE);
+        if (!matches || !matches.length) return { ok: false, stops: null };
+        for (const m of matches) stops.push(rgba(m));
+        continue;
+      }
+      return { ok: false, stops: null };
+    }
+    return { ok: true, stops: stops.length ? stops.slice(0, 24) : null };
   };
   const effBgStops = (el) => {
     const stack = [];
@@ -414,9 +439,9 @@ const INSPECT_EXPR = `(() => {
       if (cs.backgroundImage && cs.backgroundImage !== 'none') {
         const bh = parseFloat(cs.backgroundSize && cs.backgroundSize.split(/\\s+/)[1]);
         if (!(bh > 0 && bh <= 6)) {
-          const parsed = parseGradientStops(cs.backgroundImage);
-          if (!parsed) return null;
-          gradStops = parsed;
+          const parsed = parseBgImage(cs.backgroundImage);
+          if (!parsed.ok) return null;
+          gradStops = parsed.stops;
         }
       }
       const c = rgba(cs.backgroundColor);
@@ -445,6 +470,21 @@ const INSPECT_EXPR = `(() => {
   const effBg = (el) => {
     const stops = effBgStops(el);
     return stops && stops.length ? stops[0] : null;
+  };
+`;
+
+// ---------------- In-page rendered DOM measurement script ----------------
+const INSPECT_EXPR = `(() => {
+${DOM_COLOR_HELPERS}
+  const apcaY = ([r, g, b]) => {
+    const y = 0.2126729 * Math.pow(r / 255, 2.4) + 0.7151522 * Math.pow(g / 255, 2.4) + 0.0721750 * Math.pow(b / 255, 2.4);
+    return y > 0.022 ? y : y + Math.pow(0.022 - y, 1.414);
+  };
+  const apcaLc = (fg, bg) => {
+    const yt = apcaY(fg), yb = apcaY(bg);
+    if (Math.abs(yb - yt) < 0.0005) return 0;
+    if (yb > yt) { const s = (Math.pow(yb, 0.56) - Math.pow(yt, 0.57)) * 1.14; return s < 0.1 ? 0 : (s - 0.027) * 100; }
+    const s = (Math.pow(yb, 0.65) - Math.pow(yt, 0.62)) * 1.14; return s > -0.1 ? 0 : (s + 0.027) * 100;
   };
   const svgCache = new WeakMap();
   const getSvgShapes = (svg) => {
@@ -1065,143 +1105,10 @@ const INSPECT_EXPR = `(() => {
 
 // ---------------- V-10 Real CDP Tab keyboard focus-ring probe ----------------
 const FOCUS_PREPARE_EXPR = `(() => {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
-  const cx = cv.getContext('2d', { willReadFrequently: true });
-  const cache = {};
-  const rgba = (s) => {
-    if (!s || s === 'transparent') return [0, 0, 0, 0];
-    if (cache[s]) return cache[s];
-    cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = s; cx.fillRect(0, 0, 1, 1);
-    const d = cx.getImageData(0, 0, 1, 1).data;
-    let a = 1;
-    const inner = (/\\(([^)]*)\\)/.exec(s) || [])[1] || '';
-    const parts = inner.split(/[\\s,/]+/).filter(Boolean);
-    const raw = inner.includes('/') ? parts[parts.length - 1] : (/^(rgba|hsla)\\(/.test(s) && parts.length === 4 ? parts[3] : null);
-    if (raw) a = raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw);
-    return (cache[s] = [d[0], d[1], d[2], isNaN(a) ? 1 : a]);
-  };
-  const lum = ([r, g, b]) => {
-    const f = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-  };
-  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const blend = (fg, bg) => {
-    const a = Math.max(0, Math.min(1, fg[3]));
-    return [Math.round(fg[0] * a + bg[0] * (1 - a)), Math.round(fg[1] * a + bg[1] * (1 - a)), Math.round(fg[2] * a + bg[2] * (1 - a)), 1];
-  };
+${DOM_COLOR_HELPERS}
   const sameRgba = (a, b) =>
     Math.abs(a[0] - b[0]) <= 3 && Math.abs(a[1] - b[1]) <= 3 &&
     Math.abs(a[2] - b[2]) <= 3 && Math.abs(a[3] - b[3]) <= 0.03;
-  const classStr = (el) => {
-    if (!el) return '';
-    if (typeof el.className === 'string') return el.className;
-    if (el.className && typeof el.className.baseVal === 'string') return el.className.baseVal;
-    return '';
-  };
-  const selOf = (el) => {
-    if (!el || el.nodeType !== 1) return '?';
-    let s = el.tagName.toLowerCase();
-    if (el.id) s += '#' + el.id;
-    else {
-      const cls = classStr(el).trim();
-      if (cls) s += '.' + cls.split(/\\s+/).slice(0, 2).join('.');
-    }
-    return s;
-  };
-  const isSrOnly = (cs, rect) => (rect.width <= 2 && rect.height <= 2) || (cs.clip === 'rect(0px, 0px, 0px, 0px)') || (cs.clipPath === 'inset(50%)');
-  const isAriaHidden = (el) => {
-    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
-      if (e.getAttribute('aria-hidden') === 'true') return true;
-    }
-    return false;
-  };
-  const isDisabled = (el) => {
-    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
-      if (e.disabled || e.getAttribute('aria-disabled') === 'true') return true;
-    }
-    return false;
-  };
-  const effOpacity = (el) => {
-    let o = 1;
-    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
-      const cs = getComputedStyle(e);
-      if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
-      o *= parseFloat(cs.opacity);
-      if (o <= 0.01) return 0;
-    }
-    return o;
-  };
-  const COLOR_TOKEN_RE = /rgba?\\([^)]+\\)|hsla?\\([^)]+\\)|oklch\\([^)]+\\)|oklab\\([^)]+\\)|color\\([^)]+\\)|#[0-9a-fA-F]{3,8}/g;
-  const splitTopComma = (str) => {
-    const out = [];
-    let depth = 0, start = 0;
-    for (let i = 0; i < str.length; i++) {
-      const ch = str[i];
-      if (ch === '(') depth++;
-      else if (ch === ')') depth = Math.max(0, depth - 1);
-      else if (ch === ',' && depth === 0) {
-        const part = str.slice(start, i).trim();
-        if (part) out.push(part);
-        start = i + 1;
-      }
-    }
-    const tail = str.slice(start).trim();
-    if (tail) out.push(tail);
-    return out;
-  };
-  const parseBgImage = (bgImg) => {
-    if (!bgImg || bgImg === 'none') return { ok: true, stops: null };
-    const layers = splitTopComma(bgImg);
-    const stops = [];
-    for (const layer of layers) {
-      if (/^url\\(/i.test(layer)) {
-        if (/data:image\\/svg\\+xml/i.test(layer)) continue; // subtle procedural SVG texture
-        return { ok: false, stops: null };
-      }
-      if (/gradient\\(/i.test(layer)) {
-        const matches = layer.match(COLOR_TOKEN_RE);
-        if (!matches || !matches.length) return { ok: false, stops: null };
-        for (const m of matches) stops.push(rgba(m));
-      }
-    }
-    return { ok: true, stops: stops.length ? stops.slice(0, 24) : null };
-  };
-  const effBgStops = (el) => {
-    const stack = [];
-    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
-      const cs = getComputedStyle(e);
-      let gradStops = null;
-      if (cs.backgroundImage && cs.backgroundImage !== 'none') {
-        const bh = parseFloat(cs.backgroundSize && cs.backgroundSize.split(/\\s+/)[1]);
-        if (!(bh > 0 && bh <= 6)) {
-          const parsed = parseBgImage(cs.backgroundImage);
-          if (!parsed.ok) return null;
-          gradStops = parsed.stops;
-        }
-      }
-      const c = rgba(cs.backgroundColor);
-      if (c[3] > 0.02 || gradStops) stack.push({ color: c, gradStops });
-      if (c[3] >= 0.99 || (gradStops && gradStops.every((s) => s[3] >= 0.99))) break;
-    }
-    let out = [[255, 255, 255, 1]];
-    for (let i = stack.length - 1; i >= 0; i--) {
-      const layer = stack[i];
-      if (layer.color[3] > 0.02) out = out.map((bg) => blend(layer.color, bg));
-      if (layer.gradStops) {
-        const seen = new Set();
-        const next = [];
-        for (const bg of out) {
-          for (const st of layer.gradStops) {
-            const b = blend(st, bg);
-            const k = b[0] + ',' + b[1] + ',' + b[2];
-            if (!seen.has(k)) { seen.add(k); next.push(b); }
-          }
-        }
-        out = next.slice(0, 32);
-      }
-    }
-    return out;
-  };
   const minStopContrast = (col, bgStops) => {
     if (!bgStops || !bgStops.length) return null;
     let worst = Infinity;

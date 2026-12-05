@@ -45,4 +45,4 @@
 | craft-floor-visual | original（原则综合自 hallmark craft.md/gates.md MIT + impeccable craft-floor.md/mode-operate.md Apache-2.0） | — | KAI-FCL-1.1（原创中文归纳，无上游文本复制） | Wei Zhang (icetomoyo) | 视觉工艺底线与表面阶梯：综合上游视觉门禁与 Operate 分轨原则重写 | 2026-12-05 |
 | archetypes-modern-ui | original（数值校准参照 styles.refero.design 与 open-design Apache-2.0 公开设计系统） | — | KAI-FCL-1.1（原创中文原型，无上游文本复制） | Wei Zhang (icetomoyo) | 6 套现代产品视觉语法数值原型（表面阶梯/边线透明度/WCAG 墨阶/信号色占比） | 2026-12-05 |
 | surface-grammars | original | — | KAI-FCL-1.1（原创中文条目） | Wei Zhang (icetomoyo) | 12 套正交表面材质语法、supported_tones 极性护栏与 direction/checks 联动 | 2026-12-05 |
-| visual-check-gate | original | — | KAI-FCL-1.1（原创中文条目） | Wei Zhang (icetomoyo) | 零依赖 CDP 渲染层视觉检查门禁（V-01~V-09）与 APCA 暗底可读性规范 | 2026-12-05 |
+| visual-check-gate | original | — | KAI-FCL-1.1（原创中文条目） | Wei Zhang (icetomoyo) | 零依赖 CDP 渲染层视觉检查门禁（V-01~V-11）、APCA 暗底可读性与 --emulate-dark 规范 | 2026-12-05 |

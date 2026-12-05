@@ -566,6 +566,47 @@ test('v0.4 #9: export-css 兼容嵌套色值与缺 mono 的旧版契约、暗色
   }
 });
 
+test('v0.4 #9 回归: export-css --out globals.css（css 与 tailwind-v4）零 CHK-02/05/13 误报，同文件 .card 硬编码色仍被 CHK-02 捕获', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-globals-chk02-'));
+  try {
+    const initRes = runScript('contract.mjs', [
+      'init', '--dir', dir,
+      '--palette', 'obsidian-instrument',
+      '--surface', 'tactile-hardware',
+      '--typography', 'industrial-mono'
+    ]);
+    assert.equal(initRes.code, 0, initRes.stderr);
+    const cPath = path.join(dir, '.vismith', 'contract.json');
+
+    for (const fmt of ['css', 'tailwind-v4']) {
+      const sub = path.join(dir, fmt);
+      const globalsPath = path.join(sub, 'globals.css');
+      const expRes = runScript('contract.mjs', ['export-css', cPath, '--format', fmt, '--out', globalsPath]);
+      assert.equal(expRes.code, 0, `${fmt} export-css 失败: ${expRes.stderr}`);
+
+      // 纯 export-css 输出到非 tokens|theme|vars 文件名（globals.css）-> 0 CHK-02 / CHK-05 / CHK-13
+      const cleanChk = runScript('checks.mjs', [globalsPath, '--contract', cPath, '--json']);
+      assert.equal(cleanChk.code, 0, cleanChk.stderr);
+      const cleanFindings = JSON.parse(cleanChk.stdout).findings;
+      assert.equal(cleanFindings.filter((f) => f.id === 'CHK-02').length, 0, `${fmt} globals.css 不应误报 CHK-02: ${JSON.stringify(cleanFindings.filter((f) => f.id === 'CHK-02'))}`);
+      assert.equal(cleanFindings.filter((f) => f.id === 'CHK-05').length, 0, `${fmt} globals.css 不应误报 CHK-05`);
+      assert.equal(cleanFindings.filter((f) => f.id === 'CHK-13').length, 0, `${fmt} globals.css 不应误报 CHK-13`);
+
+      // 同文件追加真实选择器硬编码色 .card { color: #123456; } -> 必须被 CHK-02 hardcoded-color 捕获
+      const orig = await fs.readFile(globalsPath, 'utf8');
+      const dirtyLine = orig.split('\n').length + 1;
+      await fs.writeFile(globalsPath, `${orig}\n.card { color: #123456; }\n`, 'utf8');
+      const dirtyChk = runScript('checks.mjs', [globalsPath, '--contract', cPath, '--json']);
+      assert.equal(dirtyChk.code, 0, dirtyChk.stderr);
+      const dirtyChk02 = JSON.parse(dirtyChk.stdout).findings.filter((f) => f.id === 'CHK-02' && f.rule === 'hardcoded-color');
+      assert.equal(dirtyChk02.length, 1, `${fmt} globals.css 中 .card 硬编码 #123456 必须被 CHK-02 捕获: ${JSON.stringify(dirtyChk02)}`);
+      assert.equal(dirtyChk02[0].evidence.line, dirtyLine, `${fmt} globals.css 命中行号应精准指向 .card 所在行`);
+    }
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 // ==================== Ticket #10: capture.mjs V-10 真实键盘 Tab 焦点环实测 ====================
 
 test('v0.4 #10: Seam 3 — capture.mjs V-10 捕获 focus-not-visible（error/certain）与 --strict 退出码 1', async (t) => {

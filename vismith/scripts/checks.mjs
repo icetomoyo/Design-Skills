@@ -187,6 +187,80 @@ function ruleCHK01(ctx) {
   return findings;
 }
 
+// 在 :root / @theme 块内屏蔽 CSS 自定义属性（--foo: ...）声明值，避免非 tokens|theme|vars 文件名（如 globals.css）误报 CHK-02；
+// 保留换行符以维持 lineOfIndex 精确行号，块内非自定义属性与普通选择器硬编码色仍正常检出。
+function maskTokenBlockCustomProps(text) {
+  if (!text || (!/:root\b/i.test(text) && !/@theme\b/i.test(text))) return text;
+  const chars = text.split('');
+  const len = text.length;
+  const openRe = /(?:^|[}\s;{>])(?::root|@theme(?:\s+inline)?)\s*\{/gi;
+  let m;
+  while ((m = openRe.exec(text)) !== null) {
+    const before = text.slice(0, m.index);
+    if (before.lastIndexOf('/*') > before.lastIndexOf('*/')) continue;
+
+    let i = m.index + m[0].length;
+    let depth = 1;
+    let quote = '';
+    while (i < len && depth > 0) {
+      const ch = text[i];
+      if (quote) {
+        if (ch === '\\' && i + 1 < len) { i += 2; continue; }
+        if (ch === quote) quote = '';
+        i++;
+        continue;
+      }
+      if (ch === '/' && text[i + 1] === '*') {
+        const end = text.indexOf('*/', i + 2);
+        i = end >= 0 ? end + 2 : len;
+        continue;
+      }
+      if (ch === '"' || ch === "'") { quote = ch; i++; continue; }
+      if (ch === '{') { depth++; i++; continue; }
+      if (ch === '}') { depth--; i++; continue; }
+
+      if (depth === 1 && ch === '-' && text[i + 1] === '-') {
+        const prev = i > 0 ? text[i - 1] : '';
+        if (!prev || /[\s{;/]/.test(prev)) {
+          const propMatch = /^--[A-Za-z0-9_-]+\s*:/.exec(text.slice(i));
+          if (propMatch) {
+            let j = i + propMatch[0].length;
+            let pQuote = '';
+            let pDepth = 0;
+            while (j < len) {
+              const c = text[j];
+              if (pQuote) {
+                if (c === '\\' && j + 1 < len) { j += 2; continue; }
+                if (c === pQuote) pQuote = '';
+                j++;
+                continue;
+              }
+              if (c === '/' && text[j + 1] === '*') {
+                const end = text.indexOf('*/', j + 2);
+                j = end >= 0 ? end + 2 : len;
+                continue;
+              }
+              if (c === '"' || c === "'") { pQuote = c; j++; continue; }
+              if (c === '(') { pDepth++; j++; continue; }
+              if (c === ')') { pDepth = Math.max(0, pDepth - 1); j++; continue; }
+              if (pDepth === 0 && (c === ';' || c === '}')) break;
+              j++;
+            }
+            for (let k = i + propMatch[0].length; k < j; k++) {
+              if (chars[k] !== '\n') chars[k] = ' ';
+            }
+            i = j;
+            continue;
+          }
+        }
+      }
+      i++;
+    }
+    openRe.lastIndex = i;
+  }
+  return chars.join('');
+}
+
 function ruleCHK02(ctx) {
   const findings = [];
   const scale = ctx.contract && ctx.contract.tokens && ctx.contract.tokens.spacing && Array.isArray(ctx.contract.tokens.spacing.scale) ? new Set(ctx.contract.tokens.spacing.scale.map(Number)) : null;
@@ -212,11 +286,12 @@ function ruleCHK02(ctx) {
       if (raw.size) findings.push(makeFinding('CHK-02', { severity: 'warning', confidence: 'heuristic', rule: 'off-token-color-class', file: f.rel, line: 0, detail: 'Tailwind 原生调色板类 ' + [...raw].slice(0, 6).join(', ') + '（契约已定义颜色体系时应走语义 token）', fixHint: '映射到 contract tokens（如 success/primary/ink 系）或在契约显式登记该色', verify: '重跑 checks.mjs，CHK-02 off-token-color-class 清零或记例外' }));
     }
     if (!WITH_JS_RE.test(f.rel)) continue;
+    const scanText = maskTokenBlockCustomProps(f.text);
     let m, count = 0, firstLine = 0;
     HEX_RE.lastIndex = 0;
-    while ((m = HEX_RE.exec(f.text)) !== null) {
+    while ((m = HEX_RE.exec(scanText)) !== null) {
       count++;
-      if (!firstLine) firstLine = lineOfIndex(f.text, m.index);
+      if (!firstLine) firstLine = lineOfIndex(scanText, m.index);
       if (count > 200) break;
     }
     if (count > 0) findings.push({ id: 'CHK-02', severity: 'warning', confidence: 'certain', rule: 'hardcoded-color', evidence: { file: f.rel, line: firstLine, detail: count + ' 处硬编码颜色（首个位于此行）' }, fix_hint: '改用 contract tokens / 主题变量；例外记入 .vismith/exceptions.md', verify: '重跑 checks.mjs，CHK-02 计数下降或已豁免' });

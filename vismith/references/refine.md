@@ -14,7 +14,7 @@
 判档依据：checks/capture 输出 + 契约偏离度，不凭感觉。
 
 ## 3. 分层修复顺序（heavy 档）
-1. 确定性 error（对比度/语义/焦点/渲染 V-01~V-09）
+1. 确定性 error（对比度/语义/焦点/渲染 V-01~V-11）
 2. 契约偏离（硬编码色/间距/字号 -> tokens）
 3. 层次与密度（视觉权重、留白节奏）
 4. 状态完整性（空/载/错）
@@ -27,7 +27,7 @@
 - **窄屏重排（390px）**：先跑 `capture.mjs --viewports 390x844` 清零 V-02 溢出；宽表切卡片或显式横向滚槽，触控目标 >=44px
 
 ## 5. 验证
-- checks error 清零；heuristic 逐条确认；有可渲染入口时跑 `capture.mjs --slices` 复验 V-01~V-09，并按 `references/visual-check.md` 看图确认改动前后视觉清晰无回归
+- checks error 清零；heuristic 逐条确认；有可渲染入口时跑 `capture.mjs --slices` 复验 V-01~V-11，并按 `references/visual-check.md` 看图确认改动前后视觉清晰无回归
 - invariants 逐条复核（功能性红线靠人工/测试确认，不只靠静态）
 - diff 审视：改动是否超出 refine 范围（超了 -> 停，转 redesign 建议）
 

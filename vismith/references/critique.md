@@ -32,7 +32,7 @@ node scripts/checks.mjs <目标> --contract .vismith/contract.json --json（CI �
 ## 3. 渲染与视觉层（可选，自动降级）
 有可渲染入口（HTML 文件或本地 dev URL）时运行：
 node scripts/capture.mjs <file.html|url> --viewports 1280x800,390x844 --slices --json
-- **确定性门禁（V-01~V-09）**：实测对比度含 SVG `fill`（V-01）、横向溢出含隐形越界（V-02）、运行报错（V-03）、裂图与字体/样式 404（V-04）、首屏空白/opacity:0（V-05）、高彩度色块占比（V-06）、非文本控件/SVG 图形线条对比度（V-07）、APCA 暗面/小字感知可读性（V-08）、首屏腰斩/截字/遮挡（V-09）。Floor error 不可豁免，Reflex warning 须逐条核实或留证豁免。
+- **确定性门禁（V-01~V-11）**：实测对比度含 SVG `fill`（V-01）、横向溢出含隐形越界（V-02）、运行报错（V-03）、裂图与字体/样式 404（V-04）、首屏空白/opacity:0（V-05）、高彩度色块占比（V-06）、非文本控件/SVG 图形线条对比度（V-07）、APCA 暗面/小字感知可读性（V-08）、首屏腰斩/截字/遮挡（V-09）、键盘 Tab 焦点环实测（V-10）、窄屏触控目标与标题折行（V-11，支持 `--emulate-dark`）。Floor error 不可豁免，Reflex warning 须逐条核实或留证豁免。
 - **人眼像素巡检与有界打磨**：严格执行 `references/visual-check.md`（Check 0 验图 + 六维像素走查 + 最多 3 轮 `Inspect → Fix → Re-capture → Verify` 闭环，0 error ≠ ship）。
 - **降级诚实**：无本机浏览器或无看图能力时，按 `references/visual-check.md §5` 如实声明未验证项，不阻塞交付。
 

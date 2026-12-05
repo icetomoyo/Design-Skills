@@ -57,7 +57,7 @@
 
 ## 5. 自检与视觉巡检循环
 写完即跑：`node scripts/checks.mjs <新文件> --contract .vismith/contract.json`；有可渲染入口必跑 `node scripts/capture.mjs <入口> --viewports 1280x800,390x844 --slices --wait 600`。
-- 静态与渲染（`V-01~V-09`）Floor error 全清，`CHK-13/14`、`V-06~V-09`（高彩占比/SVG 图形边线/APCA 暗底发灰/首屏腰斩）告警逐条核修
+- 静态与渲染（`V-01~V-11`）Floor error 全清，`CHK-13/14`、`V-06~V-11`（高彩占比/SVG 图形边线/APCA 暗底发灰/首屏腰斩/键盘焦点环/移动端触控与折行）告警逐条核修
 - **强制看图**：严格按 `references/visual-check.md` 打开原尺寸切片过六维像素清单，至少完成 1 轮“挑刺 → 修复 → 重截复验”（0 error ≠ ship）；无浏览器/无看图能力如实降级声明
 - CHK-11：清零模板占位；named-look 已修或在 `.vismith/rules.json` 留 brief 证据豁免
 - 功能验收清单逐条对照

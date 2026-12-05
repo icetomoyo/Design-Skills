@@ -573,6 +573,75 @@ test('v0.4 #3: capture.mjs V-01 多色标渐变（linear / radial / conic）按�
   }
 });
 
+test('v0.4 #3 回归: capture.mjs V-01 穿透内联 data:image/svg+xml 微纹理底图捕获低对比文字，且仍跳过真实栅格图底', async (t) => {
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-svgtex-'));
+  try {
+    const html = path.join(dir, 'svg-texture-v01.html');
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const svgTex = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='3' cy='3' r='1' fill='rgba(15,23,42,0.06)'/%3E%3C/svg%3E")`;
+    await fs.writeFile(html, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      body { margin: 0; padding: 24px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; display: grid; gap: 16px; }
+      .svg-tex-low {
+        padding: 16px; border-radius: 8px;
+        background-color: #FFFFFF;
+        background-image: ${svgTex};
+        color: #CBD5E1;
+      }
+      .svg-tex-good {
+        padding: 16px; border-radius: 8px;
+        background-color: #FFFFFF;
+        background-image: ${svgTex};
+        color: #0F172A;
+      }
+      .svg-tex-grad-low {
+        padding: 16px; border-radius: 8px;
+        background-image: ${svgTex}, linear-gradient(90deg, #0F172A 0%, #F8FAFC 100%);
+        color: #FFFFFF;
+      }
+      .raster-bg-card {
+        padding: 16px; border-radius: 8px;
+        background-color: #FFFFFF;
+        background-image: url("${tinyPng}");
+        color: #CBD5E1;
+      }
+    </style></head><body>
+      <h1>内联 SVG 微纹理 V-01 穿透回归</h1>
+      <div class="svg-tex-low">白底叠加内联 SVG 纹理上的极浅灰文字应被 V-01 捕获</div>
+      <div class="svg-tex-good">白底叠加内联 SVG 纹理上的高对比深墨文字不应误报</div>
+      <div class="svg-tex-grad-low">SVG 纹理叠渐变浅端白字应被 V-01 捕获</div>
+      <div class="raster-bg-card">真实栅格 PNG 底图应按未知底色跳过</div>
+    </body></html>`, 'utf8');
+
+    const res = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '120', '--json']);
+    assert.equal(res.code, 0, res.stderr);
+    const data = JSON.parse(res.stdout);
+    const v01 = data.findings.filter((f) => f.id === 'V-01' && f.severity === 'error');
+    const summary = v01.map((f) => `${f.evidence.selector}:${f.evidence.detail}`).join(' | ');
+
+    assert.ok(
+      v01.some((f) => /svg-tex-low/.test(f.evidence.selector)),
+      '内联 data:image/svg+xml 微纹理上的低对比文字必须被 V-01 捕获：' + summary
+    );
+    assert.ok(
+      v01.some((f) => /svg-tex-grad-low/.test(f.evidence.selector)),
+      '内联 SVG 纹理叠加多色标渐变中的低对比文字必须被 V-01 捕获：' + summary
+    );
+    assert.ok(
+      !v01.some((f) => /svg-tex-good/.test(f.evidence.selector)),
+      '内联 SVG 纹理上的高对比文字不应误报 V-01：' + summary
+    );
+    assert.ok(
+      !v01.some((f) => /raster-bg-card/.test(f.evidence.selector)),
+      '真实栅格 PNG 背景图仍应按未知底图跳过，不应误报 V-01：' + summary
+    );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('v0.4 #3: surfaces.json a11y_guardrails V-07 阈值口径与 capture.mjs 实测阈值一致（无矛盾数字）', () => {
   const sRes = runScript('contract.mjs', ['surfaces', '--json']);
   assert.equal(sRes.code, 0, sRes.stderr);
