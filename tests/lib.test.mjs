@@ -2,7 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFrontmatter, validateEntryMeta, FrontmatterError } from '../vismith/scripts/lib/frontmatter.mjs';
-import { parseColor, contrastRatio, fmtRatio } from '../vismith/scripts/lib/colors.mjs';
+import { parseColor, contrastRatio, fmtRatio, toOklch, srgbToOklch, parseOklch, oklchToSrgb, fmtOklch } from '../vismith/scripts/lib/colors.mjs';
+
+function near(actual, expected, tol, msg) {
+  assert.ok(Number.isFinite(actual) && Math.abs(actual - expected) <= tol, msg + '：期望 ' + expected + ' ± ' + tol + '，实际 ' + actual);
+}
 
 test('frontmatter: 解析合法扁平条目（数组/引号/注释）', () => {
   const text = '---\nid: demo\ntitle: "演示 条目"\ncategory: a11y\nproduct_types: [saas-dashboard, admin-console]  # 注释\nkind: principle\nsource: original\nscope_note: 全部\ntech_stacks: []\n---\n\n正文内容';
@@ -57,4 +61,48 @@ test('colors: WCAG 比值已知值', () => {
   const r3 = contrastRatio(weak, surface);
   assert.ok(r3 > 2.3 && r3 < 2.6, '#94A3B8 on #F8FAFC 实算约 2.45:1（应判失败），实际 ' + r3);
   assert.equal(fmtRatio(r2), r2.toFixed(2) + ':1');
+});
+
+test('colors: sRGB→OKLCH 已知色值（CSS Color 4 / OKLab 参考值）', () => {
+  const red = toOklch('#FF0000');
+  near(red.L, 0.627955, 0.002, '红 L'); near(red.C, 0.257683, 0.002, '红 C'); near(red.H, 29.234, 0.5, '红 H');
+  const blue = toOklch('#0000FF');
+  near(blue.L, 0.452014, 0.002, '蓝 L'); near(blue.C, 0.313214, 0.002, '蓝 C'); near(blue.H, 264.052, 0.5, '蓝 H');
+  near(toOklch('#00FF00').H, 142.495, 0.5, '绿 H');
+  const white = toOklch('#FFFFFF');
+  near(white.L, 1, 0.0005, '白 L'); assert.ok(white.C < 0.0001, '白 C≈0，实际 ' + white.C);
+  near(toOklch('#000000').L, 0, 0.0005, '黑 L');
+  assert.equal(toOklch('not-a-color'), null);
+  assert.equal(srgbToOklch(null), null);
+});
+
+test('colors: 命名长相校准色（纸面/朱砂/beige/品牌红/冷灰白）与写法无关性', () => {
+  const paper = toOklch('#F7F4EE');
+  near(paper.L, 0.968, 0.003, '纸面 L'); near(paper.C, 0.009, 0.003, '纸面 C'); near(paper.H, 85, 1, '纸面 H');
+  const vermilion = toOklch('#B8352A');
+  assert.ok(vermilion.C >= 0.15 && vermilion.H >= 25 && vermilion.H <= 35, '朱砂应落 C≥0.08、H 20–55：' + fmtOklch(vermilion));
+  near(toOklch('#F5F5DC').H, 107, 1, 'CSS beige 色相（上界 105 会漏掉）');
+  near(toOklch('#DC2626').H, 27, 1, '品牌正红色相（与朱砂不可分，靠豁免出口）');
+  assert.ok(toOklch('#F8FAFC').C < 0.006 && toOklch('#FFFFFF').C < 0.006, '冷灰白/纯白不应进纸面带');
+  near(toOklch('rgb(247, 244, 238)').H, paper.H, 0.01, 'rgb() 与 hex 同色同色相');
+  near(toOklch('hsl(40, 56%, 95%)').L, paper.L, 0.02, 'hsl() 近似同色');
+  near(srgbToOklch(parseColor('#F7F4EE')).H, paper.H, 1e-9, 'parseColor→srgbToOklch 与 toOklch 一致');
+});
+
+test('colors: oklch() 字面量解析与往返', () => {
+  const lit = parseOklch('oklch(0.628 0.2577 29.23)');
+  near(lit.L, 0.628, 1e-9, 'L'); near(lit.C, 0.2577, 1e-9, 'C'); near(lit.H, 29.23, 1e-9, 'H');
+  const pct = parseOklch('OKLCH(97% 0.01 85deg)');
+  near(pct.L, 0.97, 1e-9, '百分比 L'); near(pct.H, 85, 1e-9, 'deg 色相');
+  assert.equal(parseOklch('oklch(0.5 0.1 120 / 0.5)').L, 0.5, 'alpha 分量忽略');
+  near(parseOklch('oklch(0.5 0.1 -30)').H, 330, 1e-9, '负色相归一');
+  assert.equal(parseOklch('oklch(none 0.1 30)'), null);
+  assert.equal(parseOklch('oklch(abc)'), null);
+  const red = parseColor('oklch(0.627955 0.257683 29.2338)');
+  near(red.r, 255, 1, 'oklch 红 → r'); assert.ok(red.g < 2 && red.b < 2, 'oklch 红 → g/b≈0');
+  const rt = srgbToOklch(oklchToSrgb({ L: 0.7, C: 0.15, H: 250 }));
+  near(rt.L, 0.7, 0.001, '往返 L'); near(rt.C, 0.15, 0.001, '往返 C'); near(rt.H, 250, 0.1, '往返 H');
+  assert.deepEqual(toOklch('oklch(0.95 0.03 100)'), { L: 0.95, C: 0.03, H: 100 }, '字面量直接取值，不经 sRGB 往返');
+  assert.equal(fmtOklch(toOklch('#FFFFFF')), 'L1.000 C0.000 H–');
+  assert.equal(fmtOklch(null), '—');
 });

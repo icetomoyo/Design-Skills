@@ -53,3 +53,40 @@ export function flattenColorShades(text) {
   }
   return out;
 }
+
+// Tailwind v4 CSS-first `@theme { --color-ink-400: #94A3B8; --font-display: ...; }` 解析
+function extractThemeBlocks(text) {
+  const blocks = [];
+  const re = /@theme(?:\s+inline)?\s*\{/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    let depth = 1, i = m.index + m[0].length;
+    for (; i < text.length && i < m.index + 30000; i++) {
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}') { depth--; if (depth === 0) break; }
+    }
+    if (depth === 0) blocks.push(text.slice(m.index + m[0].length, i));
+  }
+  return blocks;
+}
+
+export function extractCssTheme(text) {
+  const out = { colors: {}, fontFamily: {}, fontSize: {}, borderRadius: {}, spacing: {} };
+  for (const block of extractThemeBlocks(text)) {
+    const varRe = /--([A-Za-z0-9_-]+)\s*:\s*([^;{}]+);/g;
+    let m;
+    while ((m = varRe.exec(block)) !== null) {
+      const name = m[1], val = m[2].trim();
+      if (name.startsWith('color-')) out.colors[name.slice(6)] = val;
+      else if (name.startsWith('font-') && !/^font-(weight|size)-/.test(name)) out.fontFamily[name.slice(5)] = val;
+      else if (name.startsWith('text-') && !name.includes('--line-height')) out.fontSize[name.slice(5)] = val;
+      else if (name.startsWith('radius-')) out.borderRadius[name.slice(7)] = val;
+      else if (name.startsWith('spacing-')) out.spacing[name.slice(8)] = val;
+    }
+  }
+  return out;
+}
+
+export function flattenCssThemeColors(text) {
+  return extractCssTheme(text).colors;
+}

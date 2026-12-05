@@ -6,7 +6,7 @@
 > 义务摘要：
 > - MIT（ui-ux-pro-max, Copyright 2024 Next Level Builder）：复用实质部分时保留版权与 MIT 声明
 > - CC BY 4.0（unslop, Damir Sokolovsky @heydamir）：条目内保留署名行并标注修改；链接仓库
-> - Apache-2.0（impeccable, Paul Bakaus）：如复用其文本须携带 NOTICE；v0.1 仅研究行为，未复制文本
+> - Apache-2.0（impeccable, Paul Bakaus）：如复用其文本须携带 NOTICE；tokens-starting-values 的投入度四档定义译自其 new-work.md，已在条目页脚与 NOTICE 署名
 >
 > 本文件由 budget 校验范围之外，但新增条目后必须同步维护。
 
@@ -14,7 +14,7 @@
 |---|---|---|---|---|---|---|
 | slop-signs-visual | https://github.com/heydamir/unslop | 620163e | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | signs.md 视觉/图标/间距症状组改写为中文条目（有修改） | 2026-11-15 |
 | slop-signs-copy-hero | https://github.com/heydamir/unslop | 620163e | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | signs.md 文案/Hero 症状组改写（有修改） | 2026-11-15 |
-| tokens-starting-values | https://github.com/heydamir/unslop | 620163e | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | tokens.md 数值体系摘要改写（有修改） | 2026-11-15 |
+| tokens-starting-values | https://github.com/heydamir/unslop | 620163e | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | tokens.md 数值体系摘要改写；投入度四档定义译自 impeccable（https://github.com/pbakaus/impeccable，Paul Bakaus，Apache-2.0）skill/reference/new-work.md（均有修改） | 2026-11-29 |
 | rtl-basics | https://github.com/heydamir/unslop | 620163e | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | rtl.md 方向/图标/混排/排版规则改写（有修改） | 2026-11-15 |
 | uu-navigation-web | url=https://github.com/nextlevelbuilder/ui-ux-pro-max-skill | commit=d643997 | MIT | Next Level Builder | ux-guidelines.csv Navigation 全部 6 行聚合改写为中文条目（有修改） | 2026-11-17 |
 | uu-mobile-web | url=https://github.com/nextlevelbuilder/ui-ux-pro-max-skill | commit=d643997 | MIT | Next Level Builder | ux-guidelines.csv Touch 6 行与 Responsive 8 行聚合改写为中文条目（有修改） | 2026-11-17 |
@@ -41,3 +41,6 @@
 | hm-label-tells | url=https://github.com/Nutlope/hallmark | commit=04977e1 | MIT | Hallmark contributors | adapted-scope: gates.md 54（眉题）/67（字距大写）/64（等宽标签）提炼改写 | 2026-11-17 |
 | hm-copy-punctuation | url=https://github.com/Nutlope/hallmark | commit=04977e1 | MIT | Hallmark contributors | adapted-scope: gates.md 63（模板标点）/66（装饰文字）/69（复读）与 19 部分症状提炼改写 | 2026-11-17 |
 | hm-imagery-honesty | url=https://github.com/Nutlope/hallmark | commit=04977e1 | MIT | Hallmark contributors | adapted-scope: gates.md 80-84/47a/47b/68/F9（真实素材纪律）提炼改写 | 2026-11-17 |
+| spent-looks | original（机制参考 impeccable / hallmark / unslop，见 NOTICE「机制参考」） | — | KAI-FCL-1.1（原创文本；上游机制各自许可证不变） | Wei Zhang (icetomoyo) | 无文本复制：依据 docs/research 四份深研笔记用自己的话写的默认长相清单 | 2026-11-29 |
+| craft-floor-visual | original（原则综合自 hallmark craft.md/gates.md MIT + impeccable craft-floor.md/mode-operate.md Apache-2.0） | — | KAI-FCL-1.1（原创中文归纳，无上游文本复制） | Wei Zhang (icetomoyo) | 视觉工艺底线与表面阶梯：综合上游视觉门禁与 Operate 分轨原则重写 | 2026-12-05 |
+| archetypes-modern-ui | original（数值校准参照 styles.refero.design 与 open-design Apache-2.0 公开设计系统） | — | KAI-FCL-1.1（原创中文原型，无上游文本复制） | Wei Zhang (icetomoyo) | 6 套现代产品视觉语法数值原型（表面阶梯/边线透明度/WCAG 墨阶/信号色占比） | 2026-12-05 |

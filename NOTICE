@@ -25,8 +25,23 @@ original work in this repository.
   attribution line and are marked as modified.
 
 - impeccable (https://github.com/pbakaus/impeccable), Copyright 2025 Paul
-  Bakaus, Apache-2.0: its behaviour was studied (docs/research/); no text is
-  copied.
+  Bakaus, Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0): its
+  behaviour was studied (docs/research/); the colour-strategy tiers
+  (restrained / committed / full-palette / drenched) in
+  vismith/assets/knowledge/tokens-starting-values.md are translated from
+  skill/reference/new-work.md and marked as modified in that entry. The Apache
+  License 2.0 text for that material is included in full at
+  licenses/Apache-2.0.txt (the upstream LICENSE file, verbatim).
+
+- Mechanism references (no text copied; see docs/research/): the direction
+  roll (the script only assigns rank 3 or later, so the two candidates the
+  model ranks first are never assigned) and the rut-slot calibration follow
+  impeccable (Apache-2.0, Paul Bakaus: skill/reference/new-work-world.md,
+  crates/context/src/concept_seed.rs); the named-look test (paper x accent x
+  display-face thresholds and fix order) follows hallmark (MIT, Hallmark
+  contributors: references/gates.md, gate 65); the "template look" group and
+  the product-name swap test follow unslop (CC BY 4.0: references/signs.md;
+  SKILL.md).
 
 MIT License (applies to the ui-ux-pro-max-skill and hallmark material above)
 

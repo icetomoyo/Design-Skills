@@ -6,7 +6,7 @@ product_types: [saas-dashboard, admin-console, marketing-site, consumer-app, cre
 tech_stacks: [html, react, vue, tailwind]
 kind: principle
 source: upstream:unslop#620163e (CC-BY-4.0)
-scope_note: review/refine 终检用；逐条对应可检测代码特征，v0.2 起进入 checks 规则
+scope_note: review/refine 终检人工对照；checks 覆盖命名长相与模板默认方向两条（CHK-11），其余症状未脚本化
 ---
 
 症状 -> 修复（成对使用，命中症状才开方）：
@@ -17,9 +17,9 @@ scope_note: review/refine 终检用；逐条对应可检测代码特征，v0.2 �
 - 内容后模糊光斑/径向色洗 -> 删除
 - 高饱和彩边 -> 6-10% 透明度 hairline
 - 同色系五六个近似 tint 做文字 -> 一个中性 ramp 的三个文字角色
-- 全都在强调=无强调 -> 每屏 accent 用 1-2 次
+- 全都在强调=无强调 -> 收回到有语义处，每屏 accent 1-2 次（restrained 档的值，档位见 tokens-starting-values；修的是"全都在强调"，不是要求整页安静）
 - 玻璃卡（白内高光+彩影）-> 普通浮起面+hairline
-- 标题 weight 800-900 -> 400-500 靠字号分层
+- 标题 weight 800-900 -> 400-500 靠字号分层（修的是字重堆叠；标题字声部由方向决定，来自材料的粗衬线、粗黑体可用）
 - 全大写+宽字距标签 -> 句首大写+正常字距
 - 数字格式混乱/前导零 -> 统一格式+tabular figures
 - 小字负字距 -> 归零或微正

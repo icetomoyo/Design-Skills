@@ -1,0 +1,14 @@
+/* 命名长相反例（静态模式）：冷灰白纸 + 钴蓝强调 + 无衬线标题，三轴皆不应命中 */
+:root {
+  --bg: #F8FAFC;
+  --accent: #2743A6;
+  --font-display: "Space Grotesk", Inter, sans-serif;
+}
+body {
+  background: var(--bg);
+  font-family: Inter, system-ui, sans-serif;
+}
+h1 {
+  font-family: var(--font-display);
+  font-size: 48px;
+}

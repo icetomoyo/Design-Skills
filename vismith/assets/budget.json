@@ -1,7 +1,7 @@
 {
-  "//": "ADR-13 token 预算（字节）。budget.mjs 校验超限即失败；修改预算须记入 decisions。",
+  "//": "ADR-13 token 预算（字节）。budget.mjs 校验超限即失败；修改预算须记入 decisions。2026-11-29：references/*.md 6144->8192，因 generate.md §1 改为方向抽签协议（7 步 + 完成判据）后 7,445 B；只升一级，与 SKILL.md 同档。",
   "SKILL.md": 8192,
-  "references/*.md": 6144,
+  "references/*.md": 8192,
   "assets/knowledge/*.md": 3072,
   "assets/synonyms.json": 4096
 }

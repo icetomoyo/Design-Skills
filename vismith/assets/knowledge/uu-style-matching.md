@@ -9,7 +9,7 @@ source: upstream:ui-ux-pro-max#d643997 (MIT)
 scope_note: 新项目/重设计起步的风格方向；具体数值体系见 tokens-starting-values
 ---
 
-风格是约束集不是皮肤：先取产品类型的安全默认，再按 brand.personality 有意识地推移。
+风格是约束集不是皮肤：类别默认只是候选之一——brief 未钉死时走方向抽签（generate.md §1），候选取自受众世界的材料；用户点名要类别默认时，拿 2–3 个同类产品作工艺标尺做到行业水平。选定后再按 brand.personality 有意识地推移。
 
 - 企业 SaaS/工具：Minimalism/Swiss + Flat 起步；玻璃拟态只做浮层点缀，不做信息承载面
 - 数据密集/BI：Data-Dense Dashboard + 高对比中性色；忌 Aurora 大渐变与重动效背景抢数据

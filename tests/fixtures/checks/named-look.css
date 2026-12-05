@@ -1,0 +1,22 @@
+/* 命名长相正例（静态模式）：暖米色纸 + 朱砂强调 + 宋体标题，无契约时应由样式表可靠取到三轴并命中 */
+:root {
+  --paper: #F4EFE5;
+  --paper-deep: #EDE6D8;
+  --ink: #15130F;
+  --red: #BE3B23;
+  --font-display: "Songti SC", "Source Han Serif SC", "SimSun", serif;
+  --font-body: "PingFang SC", system-ui, sans-serif;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+h1 {
+  font-family: var(--font-display);
+  font-size: 48px;
+  margin: 0 0 16px;
+}
+/* 选择器里的 --paper 不是变量定义：检查器不应把它当成纸面色值 */
+.btn--paper:hover { background: var(--paper-deep); }

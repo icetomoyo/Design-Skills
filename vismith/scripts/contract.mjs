@@ -4,20 +4,46 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { walkFiles, readText } from './lib/fsutil.mjs';
 import { SKILL_ROOT, runMain } from './lib/cli.mjs';
-import { extractTailwindTheme } from './lib/twtheme.mjs';
+import { extractTailwindTheme, extractCssTheme } from './lib/twtheme.mjs';
+import { parseDesignMd, exportDesignMd } from './lib/designmd.mjs';
 
 const SCHEMA_PATH = path.join(SKILL_ROOT, 'assets', 'contract.schema.json');
 const TEMPLATE_PATH = path.join(SKILL_ROOT, 'assets', 'templates', 'contract.template.json');
+const PALETTES_PATH = path.join(SKILL_ROOT, 'assets', 'palettes.json');
 const CANON_PRECEDENCE = ['invariants', 'a11y_hard', 'project_constraints', 'tokens', 'style_preferences'];
 
 function usage() {
   return [
     'Usage:',
-    '  node scripts/contract.mjs init --dir <project> [--force]',
-    '  node scripts/contract.mjs validate <contract.json>',
-    '  node scripts/contract.mjs extract --dir <project> [--out draft.json]',
-    '  node scripts/contract.mjs show <contract.json> [--section tokens|meta|a11y|invariants]'
+    '  node scripts/contract.mjs init --dir <project> [--palette <id>] [--force]',
+    '  node scripts/contract.mjs validate <contract.json> [--dir <project>]',
+    '  node scripts/contract.mjs extract --dir <project> [--design-md <DESIGN.md>] [--out draft.json]',
+    '  node scripts/contract.mjs export-md <contract.json> [--out DESIGN.md]',
+    '  node scripts/contract.mjs show <contract.json> [--section tokens|meta|a11y|invariants]',
+    '  node scripts/contract.mjs map <contract.json> [--page <path>]',
+    '  node scripts/contract.mjs palettes [--tone light|dark] [--posture restrained|committed] [--intent <intent>] [--product-type <type>] [--query <kw>] [--limit <N>] [--dir <project>] [--json]',
+    '  node scripts/contract.mjs palette <id>'
   ].join('\n');
+}
+
+async function loadPalettes() {
+  const raw = JSON.parse(await fs.readFile(PALETTES_PATH, 'utf8'));
+  return Array.isArray(raw.palettes) ? raw.palettes : [];
+}
+
+async function recentPaletteIds(dir) {
+  if (!dir) return new Set();
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(dir, '.vismith', 'builds.json'), 'utf8'));
+    const list = Array.isArray(raw.builds) ? raw.builds.slice(-3) : [];
+    const used = new Set();
+    for (const b of list) {
+      const idx = (b.picked !== null && b.picked !== undefined) ? b.picked : b.assigned_index;
+      const c = Array.isArray(b.candidates) ? b.candidates[(idx || 0) - 1] : null;
+      if (c && c.palette) used.add(c.palette);
+    }
+    return used;
+  } catch { return new Set(); }
 }
 
 // ---- mini JSON Schema validator (type/enum/required/properties/items/minItems) ----
@@ -48,7 +74,7 @@ function miniValidate(schema, data, at, errors) {
   }
 }
 
-async function cmdValidate(file) {
+async function cmdValidate(file, projectDir) {
   const [schemaRaw, dataRaw] = await Promise.all([fs.readFile(SCHEMA_PATH, 'utf8'), fs.readFile(file, 'utf8')]);
   let data;
   try { data = JSON.parse(dataRaw); } catch (e) { console.error('JSON 解析失败: ' + e.message); process.exit(1); }
@@ -64,22 +90,88 @@ async function cmdValidate(file) {
     for (const e of errors) console.error('  - ' + e);
     process.exit(1);
   }
+  // v0.4：模板把 style.direction / typography.display 留空作占位（方向由抽签步骤写回）；validate 照常通过，只给非致命提示
+  const empty = [['style.direction', data.style && data.style.direction], ['tokens.typography.display', data.tokens && data.tokens.typography && data.tokens.typography.display]]
+    .filter(([, v]) => v === undefined || (typeof v === 'string' && !v.trim())).map(([k]) => k);
+  if (empty.length) console.error('提示：' + empty.join('、') + ' 仍为空（模板占位）——方向定下后写回，否则 checks.mjs CHK-11 会报 template-default-direction；对比度/字阶检查不受影响');
+  // 过期漂移检查（可选 --dir）：检查 constraints.pages 登记的路径是否仍在项目中
+  if (projectDir && data.constraints && data.constraints.pages && typeof data.constraints.pages === 'object') {
+    const stale = [];
+    for (const p of Object.keys(data.constraints.pages)) {
+      if (/[*?]/.test(p) || p.startsWith('/')) continue; // 路由或通配符不按文件路径检查
+      try { await fs.access(path.resolve(projectDir, p)); } catch { stale.push(p); }
+    }
+    if (stale.length) console.error('漂移警告（stale pages）：constraints.pages 中以下路径不存在于 ' + projectDir + '：' + stale.join(', '));
+  }
   console.log('contract 有效：' + file);
   return 0;
 }
 
-async function cmdInit(dir, force) {
+async function cmdInit(dir, force, paletteId) {
   const vdir = path.join(dir, '.vismith');
   const target = path.join(vdir, 'contract.json');
   try { await fs.access(target); if (!force) { console.error('已存在 ' + target + '（用 --force 覆盖）'); process.exit(1); } } catch {}
   await fs.mkdir(vdir, { recursive: true });
-  const tpl = await fs.readFile(TEMPLATE_PATH, 'utf8');
-  await fs.writeFile(target, tpl, 'utf8');
+  const tpl = JSON.parse(await fs.readFile(TEMPLATE_PATH, 'utf8'));
   const stamp = new Date().toISOString().slice(0, 10);
-  await fs.writeFile(path.join(vdir, 'decisions.log.md'), '# 设计决策记录\n\n| 日期 | 决策 | 理由 | 替代方案 |\n|---|---|---|---|\n| ' + stamp + ' | 初始化 contract | Vismith init | 从零建立 |\n', 'utf8');
+  if (tpl.provenance) { tpl.provenance.created = stamp; tpl.provenance.updated = stamp; }
+  let appliedPalette = null;
+  if (paletteId) {
+    const palettes = await loadPalettes();
+    const p = palettes.find((x) => x.id === paletteId);
+    if (!p) { console.error('未找到色板 id: ' + paletteId + '（运行 contract.mjs palettes 查看可用色板）'); process.exit(2); }
+    appliedPalette = p;
+    tpl.tokens.colors = Object.assign({}, tpl.tokens.colors, p.tokens);
+    tpl.tokens.radius = Object.assign({}, tpl.tokens.radius, p.radius);
+    tpl.tokens.shadow = Object.assign({}, tpl.tokens.shadow, { card: p.shadow });
+    tpl.provenance.note = 'init with calibrated palette ' + p.id + ' (' + p.name + ')';
+  }
+  await fs.writeFile(target, JSON.stringify(tpl, null, 2) + '\n', 'utf8');
+  await fs.writeFile(path.join(vdir, 'decisions.log.md'), '# 设计决策记录\n\n| 日期 | 决策 | 理由 | 替代方案 |\n|---|---|---|---|\n| ' + stamp + ' | 初始化 contract' + (appliedPalette ? '（色板 ' + appliedPalette.id + '）' : '') + ' | Vismith init | 从零建立 |\n', 'utf8');
   await fs.writeFile(path.join(vdir, 'exceptions.md'), '# 例外与豁免\n\n<!-- 记录偏离 contract 的已批准例外：日期 / 范围 / 原因 / 复审期 -->\n', 'utf8');
   await fs.writeFile(path.join(vdir, 'rules.json'), '{}\n', 'utf8');
-  console.log('已创建 ' + target + '（模板草案）。请按项目实际修订 meta/style/tokens，然后运行 validate。');
+  console.log('已创建 ' + target + (appliedPalette ? '（已注入预校准色板 ' + appliedPalette.id + '「' + appliedPalette.name + '」）' : '（模板草案：可用 --palette <id> 直接注入预校准色板）') + '。');
+  return 0;
+}
+
+async function cmdPalettes(opts) {
+  let list = await loadPalettes();
+  const used = await recentPaletteIds(opts.dir || '.');
+  if (opts.tone) list = list.filter((p) => p.tone === opts.tone.toLowerCase());
+  if (opts.posture) list = list.filter((p) => p.posture === opts.posture.toLowerCase());
+  if (opts.intent) list = list.filter((p) => Array.isArray(p.intents) && p.intents.includes(opts.intent.toLowerCase()));
+  if (opts.productType) list = list.filter((p) => Array.isArray(p.recommended_for) && p.recommended_for.includes(opts.productType.toLowerCase()));
+  if (opts.query) {
+    const q = opts.query.toLowerCase();
+    list = list.filter((p) => [p.id, p.name, p.cluster, p.vibe, ...(p.best_for || [])].join(' ').toLowerCase().includes(q));
+  }
+  const total = list.length;
+  const limit = opts.limit ? Math.max(1, parseInt(opts.limit, 10) || 12) : 0;
+  if (limit && list.length > limit) list = list.slice(0, limit);
+  const enriched = list.map((p) => ({
+    id: p.id, name: p.name, tone: p.tone, dark_tier: p.dark_tier || null, posture: p.posture || 'restrained',
+    hue: p.hue, accent_band: p.accent_band, cluster: p.cluster || '',
+    recently_used: used.has(p.id), surface_page: p.tokens.surface_page, surface: p.tokens.surface,
+    primary: p.tokens.primary, accent: p.tokens.accent, vibe: p.vibe,
+    best_for: p.best_for || [], avoid_for: p.avoid_for || [], craft_notes: p.craft_notes || ''
+  }));
+  if (opts.json) { console.log(JSON.stringify(enriched, null, 2)); return 0; }
+  console.log(`Vismith 预校准材质色板（显示 ${enriched.length}/${total} 套；OKLCH C<=0.016，WCAG>=4.5:1，暗底经 APCA 校验）：`);
+  for (const p of enriched) {
+    const tag = p.dark_tier ? `${p.tone}/${p.dark_tier}` : p.tone;
+    const pos = p.posture === 'committed' ? '·强' : '';
+    const mark = p.recently_used ? ' [近期已用]' : '';
+    console.log(`- ${p.id.padEnd(19)} [${tag}${pos}] ${p.name}${mark} | ${p.surface_page}→${p.surface} 主${p.primary} 信号${p.accent} | ${p.cluster}`);
+  }
+  console.log('提示：按需加 --product-type / --tone / --query / --limit 过滤省上下文；选定后跑 contract.mjs palette <id> 看完整 craft_notes。');
+  return 0;
+}
+
+async function cmdPalette(id) {
+  const palettes = await loadPalettes();
+  const p = palettes.find((x) => x.id === id);
+  if (!p) { console.error('未找到色板: ' + id); process.exit(2); }
+  console.log(JSON.stringify(p, null, 2));
   return 0;
 }
 
@@ -101,7 +193,7 @@ function extractCssVars(uiFiles) {
   return vars;
 }
 
-async function cmdExtract(dir, outFile) {
+async function cmdExtract(dir, outFile, designMdPath) {
   const files = await walkFiles(dir, { exts: ['.js', '.ts', '.cjs', '.mjs', '.css', '.scss'], maxFiles: 800 });
   const tw = files.filter((f) => /^tailwind\.config\.(js|ts|cjs|mjs)$/i.test(path.basename(f.rel)));
   const read = [];
@@ -121,12 +213,36 @@ async function cmdExtract(dir, outFile) {
     provenance: { created: new Date().toISOString().slice(0, 10), updated: new Date().toISOString().slice(0, 10), decisions: '.vismith/decisions.log.md', note: 'draft by vismith extract; review before saving' }
   };
   const notes = [];
+  // 0. 探测项目内 DESIGN.md（兼容 VoltAgent/awesome-design-md 与 Google Stitch 规范）
+  let dmdFile = designMdPath ? path.resolve(designMdPath) : null;
+  if (!dmdFile) {
+    for (const cand of ['DESIGN.md', 'design.md', path.join('docs', 'DESIGN.md')]) {
+      const full = path.join(dir, cand);
+      try { await fs.access(full); dmdFile = full; break; } catch {}
+    }
+  }
+  if (dmdFile) {
+    const mdText = await readText(dmdFile);
+    const parsed = parseDesignMd(mdText);
+    if (parsed.title) draft.brand.references.push(parsed.title);
+    if (parsed.direction) draft.style.direction = parsed.direction;
+    if (parsed.do_not.length) draft.style.do_not = parsed.do_not;
+    if (parsed.invariants.length) draft.invariants = parsed.invariants;
+    if (Object.keys(parsed.colors).length) draft.tokens.colors = Object.assign({}, draft.tokens.colors, parsed.colors);
+    if (parsed.typography.body) draft.tokens.typography.body = parsed.typography.body;
+    if (parsed.typography.display) draft.tokens.typography.display = parsed.typography.display;
+    if (parsed.typography.scale.length) draft.tokens.typography.scale = parsed.typography.scale;
+    if (Object.keys(parsed.radius).length) draft.tokens.radius = parsed.radius;
+    if (Object.keys(parsed.shadow).length) draft.tokens.shadow = parsed.shadow;
+    draft.provenance.note = 'extracted from DESIGN.md (' + path.basename(dmdFile) + ')';
+    notes.push('已解析 DESIGN.md（' + path.relative(dir, dmdFile) + '）：颜色 ' + Object.keys(parsed.colors).length + ' 项，Do/Don\'t ' + (parsed.invariants.length + parsed.do_not.length) + ' 条');
+  }
   if (tw.length) {
     const text = await readText(tw[0].path);
     const theme = extractTailwindTheme(text);
-    if (Object.keys(theme.colors).length) { draft.tokens.colors = theme.colors; notes.push('colors 来自 ' + tw[0].rel); }
-    const bodyKey = Object.keys(theme.fontFamily).find((k2) => /^(sans|body|base|default)$/i.test(k2)) || Object.keys(theme.fontFamily)[0];
-    if (Object.keys(theme.fontFamily).length) { const first = (k) => String(theme.fontFamily[k]).replace(/[[\]']/g, '').split(',')[0].trim(); draft.tokens.typography.body = first(bodyKey); notes.push('typography 来自 ' + tw[0].rel); }
+      if (Object.keys(theme.colors).length) { draft.tokens.colors = Object.assign({}, theme.colors, draft.tokens.colors); notes.push('colors 来自 ' + tw[0].rel); }
+      const bodyKey = Object.keys(theme.fontFamily).find((k2) => /^(sans|body|base|default)$/i.test(k2)) || Object.keys(theme.fontFamily)[0];
+      if (!draft.tokens.typography.body && Object.keys(theme.fontFamily).length) { const first = (k) => String(theme.fontFamily[k]).replace(/[[\]']/g, '').split(',')[0].trim(); draft.tokens.typography.body = first(bodyKey); notes.push('typography 来自 ' + tw[0].rel); }
     const toPx = (v) => { const m2 = /^([\d.]+)(rem|px|em)?$/.exec(String(v).trim()); if (!m2) return NaN; const n2 = parseFloat(m2[1]); return (m2[2] === 'rem' || m2[2] === 'em') ? Math.round(n2 * 16 * 10) / 10 : n2; };
     if (Object.keys(theme.fontSize).length) { const sizes = Object.values(theme.fontSize).map(toPx).filter((n2) => !isNaN(n2) && n2 > 0).sort((a, b) => a - b); if (sizes.length) draft.tokens.typography.scale = [...new Set(sizes)]; }
     if (Object.keys(theme.borderRadius).length) { draft.tokens.radius = Object.fromEntries(Object.entries(theme.borderRadius).map(([k, v]) => [k, toPx(v)]).filter((pair) => !isNaN(pair[1]))); }
@@ -148,7 +264,39 @@ async function cmdExtract(dir, outFile) {
       if (vals.length) draft.tokens.spacing.scale = [...new Set(vals)].sort((a, b) => a - b);
     }
   } else {
-    notes.push('未找到 tailwind.config.*');
+    // Tailwind v4 CSS-first @theme 探测
+    const themeCss = read.filter((f) => /\.(css|scss)$/i.test(f.rel) && /@theme\b/i.test(f.text));
+    if (themeCss.length) {
+      const merged = { colors: {}, fontFamily: {}, fontSize: {}, borderRadius: {}, spacing: {} };
+      for (const f of themeCss) {
+        const t = extractCssTheme(f.text);
+        Object.assign(merged.colors, t.colors);
+        Object.assign(merged.fontFamily, t.fontFamily);
+        Object.assign(merged.fontSize, t.fontSize);
+        Object.assign(merged.borderRadius, t.borderRadius);
+        Object.assign(merged.spacing, t.spacing);
+      }
+      const toPx = (v) => { const m2 = /^([\d.]+)(rem|px|em)?$/.exec(String(v).trim()); if (!m2) return NaN; const n2 = parseFloat(m2[1]); return (m2[2] === 'rem' || m2[2] === 'em') ? Math.round(n2 * 16 * 10) / 10 : n2; };
+      if (Object.keys(merged.colors).length) {
+        const concrete = Object.fromEntries(Object.entries(merged.colors).filter(([, v]) => typeof v === 'string' && !/^var\(/i.test(v.trim())));
+        if (Object.keys(concrete).length) {
+          draft.tokens.colors = Object.assign({}, concrete, draft.tokens.colors);
+          notes.push('colors 来自 Tailwind v4 @theme（' + themeCss[0].rel + '）');
+        }
+      }
+      const cleanFont = (v) => (v && !/^var\(/i.test(String(v).trim())) ? v : '';
+      if (!draft.tokens.typography.body && cleanFont(merged.fontFamily.sans || merged.fontFamily.body)) draft.tokens.typography.body = cleanFont(merged.fontFamily.sans || merged.fontFamily.body);
+      if (!draft.tokens.typography.display && cleanFont(merged.fontFamily.display || merged.fontFamily.heading)) draft.tokens.typography.display = cleanFont(merged.fontFamily.display || merged.fontFamily.heading);
+      if (Object.keys(merged.fontSize).length) {
+        const sizes = Object.values(merged.fontSize).map(toPx).filter((n2) => !isNaN(n2) && n2 > 0).sort((a, b) => a - b);
+        if (sizes.length) draft.tokens.typography.scale = [...new Set(sizes)];
+      }
+      if (Object.keys(merged.borderRadius).length) {
+        draft.tokens.radius = Object.fromEntries(Object.entries(merged.borderRadius).map(([k, v]) => [k, toPx(v)]).filter((pair) => !isNaN(pair[1])));
+      }
+    } else {
+      notes.push('未找到 tailwind.config.* 或 Tailwind v4 @theme');
+    }
   }
   const cssVars = extractCssVars(read);
   if (Object.keys(cssVars.colors).length) { draft.tokens.colors = Object.assign({}, cssVars.colors, draft.tokens.colors); notes.push('CSS 变量颜色 ' + Object.keys(cssVars.colors).length + ' 个'); }
@@ -159,6 +307,18 @@ async function cmdExtract(dir, outFile) {
   return 0;
 }
 
+async function cmdExportMd(file, outFile) {
+  const data = JSON.parse(await fs.readFile(file, 'utf8'));
+  const md = exportDesignMd(data);
+  if (outFile) {
+    await fs.writeFile(outFile, md, 'utf8');
+    console.log('已导出 DESIGN.md：' + outFile);
+  } else {
+    console.log(md);
+  }
+  return 0;
+}
+
 async function cmdShow(file, section) {
   const data = JSON.parse(await fs.readFile(file, 'utf8'));
   if (section && data[section] !== undefined) console.log('[' + section + ']\n' + JSON.stringify(data[section], null, 2));
@@ -166,14 +326,51 @@ async function cmdShow(file, section) {
   return 0;
 }
 
+async function cmdMap(file, page) {
+  const data = JSON.parse(await fs.readFile(file, 'utf8'));
+  const lines = [];
+  const meta = data.meta || {};
+  lines.push(`# Contract Map (${file})`);
+  lines.push(`Product: ${meta.product_type || '-'} | Audience: ${meta.audience || '-'}`);
+  if (data.style && data.style.direction) lines.push(`Direction: ${String(data.style.direction).replace(/\s+/g, ' ').slice(0, 220)}`);
+  if (Array.isArray(data.invariants) && data.invariants.length) lines.push(`Invariants: ${data.invariants.slice(0, 6).join(' ; ')}`);
+  const c = (data.tokens && data.tokens.colors) || {};
+  const roleKeys = ['surface', 'surface_page', 'background', 'primary', 'accent', 'text_on_primary', 'success', 'warning', 'danger', 'neutrals'];
+  const picked = roleKeys.filter((k) => c[k] !== undefined).map((k) => `${k}=${Array.isArray(c[k]) ? c[k].slice(0, 4).join('/') : c[k]}`);
+  if (picked.length) lines.push(`Colors: ${picked.join(', ').slice(0, 260)}`);
+  const ty = (data.tokens && data.tokens.typography) || {};
+  lines.push(`Type: display=${ty.display || '(empty)'} | body=${ty.body || '-'} | scale=${Array.isArray(ty.scale) ? ty.scale.join(',') : '-'}`);
+  const sp = (data.tokens && data.tokens.spacing) || {};
+  lines.push(`Spacing: base=${sp.base || 4}px scale=${Array.isArray(sp.scale) ? sp.scale.join(',') : '-'}`);
+  const a = data.a11y || {};
+  lines.push(`A11y: contrast>=${a.min_contrast_normal_text || 4.5} focus=${a.focus_visible || 'required'} keyboard=${a.keyboard || 'required'}`);
+  if (data.constraints && Array.isArray(data.constraints.project) && data.constraints.project.length) {
+    lines.push(`Project Constraints: ${data.constraints.project.slice(0, 5).join(' ; ')}`);
+  }
+  if (page && data.constraints && data.constraints.pages) {
+    const norm = page.replace(/\\/g, '/');
+    const hits = Object.entries(data.constraints.pages).filter(([k]) => norm.includes(k.replace(/\\/g, '/')) || k.replace(/\\/g, '/').includes(norm));
+    if (hits.length) lines.push(`Page Constraints (${page}): ${hits.map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join('; ') : v}`).join(' | ')}`);
+  }
+  lines.push(`Precedence: ${(data.precedence || CANON_PRECEDENCE).join(' > ')}`);
+  let out = lines.join('\n');
+  if (Buffer.byteLength(out, 'utf8') > 2000) out = out.slice(0, 1950) + '\n…(truncated)';
+  console.log(out);
+  return 0;
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const cmd = argv[0];
   const get = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
-  if (cmd === 'validate' && argv[1]) return cmdValidate(argv[1]);
-  if (cmd === 'init') return cmdInit(get('--dir') || '.', argv.includes('--force'));
-  if (cmd === 'extract') return cmdExtract(get('--dir') || '.', get('--out'));
+  if (cmd === 'validate' && argv[1]) return cmdValidate(argv[1], get('--dir'));
+  if (cmd === 'init') return cmdInit(get('--dir') || '.', argv.includes('--force'), get('--palette'));
+  if (cmd === 'extract') return cmdExtract(get('--dir') || '.', get('--out'), get('--design-md'));
+  if (cmd === 'export-md' && argv[1]) return cmdExportMd(argv[1], get('--out'));
   if (cmd === 'show' && argv[1]) return cmdShow(argv[1], get('--section'));
+  if (cmd === 'map' && argv[1]) return cmdMap(argv[1], get('--page'));
+  if (cmd === 'palettes') return cmdPalettes({ tone: get('--tone'), posture: get('--posture'), intent: get('--intent'), productType: get('--product-type'), query: get('--query'), limit: get('--limit'), dir: get('--dir'), json: argv.includes('--json') });
+  if (cmd === 'palette' && argv[1]) return cmdPalette(argv[1]);
   console.log(usage());
   return cmd ? 2 : 0;
 }

@@ -1,73 +1,203 @@
-# Design-Skills / Vismith
+# Vismith
 
-**Vismith** 是一个面向 Coding Agent（Claude Code / Codex / KodaX 等兼容 Agent Skills 规范的宿主）的
-前端 UI 设计技能：Design-aware, self-verifying。
+[English](./README.en.md) | **简体中文**
 
-## 它做什么
+面向 Coding Agent 的前端 UI 设计技能：让 agent 在真实代码库里做设计时**有据可依、有错可查、有记忆可续**。
+适用于 Claude Code、Codex、KodaX 等兼容 Agent Skills 规范的宿主。
 
-- **Design Contract**：机器可读的项目设计契约（.vismith/contract.json），含 tokens、invariants（红线）、
-  约束与固定优先级；可从既有 tailwind/CSS 变量提取草稿，跨会话持久化
-- **任务路由**：generate / refine / redesign / review / contract / recall 六模式 × 六产品类别 × 访客意图轴
-- **知识检索**：45 条带 scope 元数据的设计知识（16 原创 + 29 改编自 unslop/ui-ux-pro-max/hallmark：类别 playbook、a11y、反模板化、RTL、tokens 数值体系、图表选型、性能、文案纪律），
-  词法评分 + 双层弃权阈值（min-score/min-margin，宁缺勿滥），每条标注来源与适用范围（SOURCES.md 全量登记）
-- **确定性检查**：10 条规则（对比度 WCAG、硬编码色与 off-token 类、间距基线、字号阶与 text-* 类、焦点可见、语义、固定宽、reduced-motion、标题层级、html-lang），
-  结构化 JSON 输出（heuristic/certain 分级），**Floor/Reflex 分级豁免**：确定性 error 不可豁免，其余须 >=12 有效字符理由 + 证据留痕方可降级（机器验证）
-- **项目设计记忆**：.vismith/ 内契约、决策日志、例外、审查报告，git 可追踪
+```bash
+npx skills add icetomoyo/Design-Skills --agent claude-code -y
+```
+
+### 效果对比：无设计技能 vs 启用 Vismith（v0.3，同极性浅色 & 深色双组实测）
+
+为避免「浅色比深色」带来的主观偏差，以下两组对照均在**同一模型、同一句话提示词、指定相同明暗主题、隔离屏蔽其他本地已安装技能**的独立会话中生成，并由 `capture.mjs` 以固定参数（`deviceScaleFactor=1`、`1280×800`）统一渲染。
+
+#### 1. 浅色 vs 浅色｜云成本与账单分析平台官网首页
+
+> 提示词原文：「给一个面向工程团队的云成本与账单分析平台做一个浅色主题的官网首页（单文件 index.html，不依赖外部 CDN，打开就能交互）。」
+
+| 无设计技能（Baseline · 浅色） | 启用 Vismith v0.3（浅色） |
+|---|---|
+| <img src="docs/images/ab-light-baseline-1280.png" alt="无设计技能生成的浅色云成本官网（1280×800）：居中模板、标题半截蓝字、macOS 假浏览器壳、10 个对比度报错" width="100%"> | <img src="docs/images/ab-light-vismith-1280.png" alt="启用 Vismith v0.3 生成的浅色云账单归因官网（1280×800）：微染冷蓝账纸、5:7 非对称布局、首屏完整交互式云账单归因对账单" width="100%"> |
+| 经典居中模板（胶囊眉题 + 标题半截变色 + 带 `→` 亮蓝按钮 + 三连绿勾 + 被截断一半的 macOS 三圆点假壳）；**渲染实测 10 个 WCAG 对比度 error**、2 处 `CHK-09` 标题跳级、155 处硬编码色、缺 `prefers-reduced-motion` | 抽中「微染冷蓝工程对账本」：5:7 非对称首屏 + 完整交互式「实时云账单归因对账单」（含预算水位线、资源明细展开与 Commit 溯源入口）；**渲染 `V-01~V-05` 0 error / 0 warning**，`checks.mjs`（含 `CHK-13`）0 error |
+
+#### 2. 深色 vs 深色｜API 网关与调用监控概览仪表盘
+
+> 提示词原文：「给一个团队用的 API 网关与调用监控系统做一个深色主题的概览仪表盘页面（单文件 index.html，不依赖外部 CDN，打开就能交互）。」
+
+| 无设计技能（Baseline · 深色） | 启用 Vismith v0.3（深色） |
+|---|---|
+| <img src="docs/images/ab-dark-baseline-1280.png" alt="无设计技能生成的深色 API 网关监控台（1280×800）：深蓝底青色霓虹、彩虹多色徽章、卡片嵌套卡片、10 个对比度报错" width="100%"> | <img src="docs/images/ab-dark-vismith-1280.png" alt="启用 Vismith v0.3 生成的深色 API 网关监控台（1280×800）：四阶石墨明度表面、极淡 8% 边线、高对比白底主钮、无框竖线指标带与三段耗时轨" width="100%"> |
+| 深蓝底配青/绿霓虹光晕与彩虹多色徽章、右下角卡片嵌套卡片；静态命中 `CHK-05` 缺焦点 error 与 `CHK-13` 粗彩左边框、143 处硬编码色；**渲染实测 10 个 WCAG 对比度 error** | 抽中「石墨精密暗场中枢」：四阶石墨明度分层（无暗底投影）+ 8% 极淡边线 + 高对比白底主钮 + 无框竖线 KPI 带 + 首屏可联动「请求生命周期 P95 三段耗时轨」；**渲染 `V-01~V-05` 0 error / 0 warning**，`checks.mjs`（含 `CHK-13`）0 error |
+
+<details>
+<summary>展开看 390×844 移动端对照（深色仪表盘，逐屏视觉打磨环效果）</summary>
+
+| 无设计技能（390×844） | 启用 Vismith v0.3（390×844） |
+|---|---|
+| <img src="docs/images/ab-dark-baseline-390.png" alt="无设计技能在 390×844 移动端卡片挤成窄两列、状态徽章与文字挤压折行" width="280"> | <img src="docs/images/ab-dark-vismith-390.png" alt="Vismith v0.3 在 390×844 移动端单列清爽排布、零挤压、零溢出" width="280"> |
+| 窄屏仍强塞两列小卡，`低于 SLA`、`5xx 0.10%` 徽章与 `错误预算剩余` 严重挤压断行 | `capture.mjs` 390px 实测 + 两轮看图打磨：单列清晰分层，顶栏与指标带零重叠、零横向溢出 |
+
+</details>
+
+*诚实说明（ADR-9）：以上为同极性单题、单模型、两两独立会话的对照展示，用于直观说明技能在视觉工艺、方向克制与渲染门禁上的差异，非统计显著性结论；多臂盲评数据见下方「证据」节。*
+
+## 它解决什么问题
+
+Agent 生成界面时往往靠“感觉”：每次重新设计一遍，对比度这类硬指标靠肉眼，上次定下的决策下次就忘。Vismith 把设计变成项目里**可读、可查、可延续**的文件：
+
+- **Design Contract、30 套预校准色板与 `DESIGN.md` 互通**：`.vismith/contract.json`，机器可读的项目设计契约——tokens、invariants（不可破坏的红线）、约束与固定优先级；内置 **30 套**经 OKLCH/WCAG/APCA 校验的现代材质色板（**18 浅 + 12 深**，覆盖纯白通栏、温润纸面、柔暗/精密深暗/纯黑 OLED 三梯队与轻快消费/版画等独立审美簇，按需用 `contract.mjs palettes --product-type <类别> --limit 12` 紧凑检索，零 prompt 膨胀）；`contract.mjs extract` 原生支持从 **社区 `DESIGN.md`（兼容 `VoltAgent/awesome-design-md` / Google Stitch 9 节格式）**、Tailwind v3/v4 `@theme` 或 CSS 变量提取草稿，并支持 `export-md` 反向导出 `DESIGN.md` 与 `map` 压成 ≤2KB 摘要视图。
+- **方向抽签**：从零生成时先列 5–6 个候选方向，由脚本抽签指派（`plain` 默认跳过模型前两名，支持 `--tone light|dark` 与 `--register safer|bolder`）；靠结构骨架、材质族、字体气质与不重复的预校准色板拉差异，不再强迫候选页塞入刺眼彩色底纸；示意卡内嵌主行动按钮与 WCAG 对比度预览，回复序号即可改向。
+- **静态 + 渲染 + 视觉巡检三层保障**：`checks.mjs` 14 条源码规则（含 `CHK-13` 视觉工艺反模式、`CHK-14` 配色克制门禁、`--format sarif` 与死豁免提醒）+ `capture.mjs` 零依赖本地浏览器渲染门禁（**`V-01~V-09`**，含 SVG `fill` 真实对比度、WCAG 1.4.11 非文本/SVG 线条对比度、APCA 暗底感知可读性、首屏腰斩/遮挡与高彩度面积占比）+ **`references/visual-check.md` 强制六维看图巡检闭环**（`0 error ≠ ship`，无浏览器/无看图能力自动降级并声明）。
+- **按需检索与视觉工艺底线**：48 条带适用范围元数据的设计知识（19 条原创——含「视觉工艺底线与表面阶梯」及 6 套现代产品视觉语法原型，29 条改编自 unslop / ui-ux-pro-max / hallmark / impeccable），按产品类别检索；匹配不足时返回“弃答”，不把泛化建议塞进上下文。
+- **项目设计记忆**：决策日志、例外、抽签历史和带文件指纹的审查报告都在 `.vismith/`，可随项目纳入版本控制，跨会话不丢。
+
+## 与同类技能的区别
+
+| | Vismith | ui-ux-pro-max | impeccable |
+|---|---|---|---|
+| 设计决策落盘 | `contract.json`，JSON Schema 校验，含 invariants 与固定优先级 | `MASTER.md` 设计系统文档 | `PRODUCT.md` + `DESIGN.md` + `design.json` |
+| 对你的代码做确定性检查 | 内置 14 条静态规则（支持 SARIF）+ 9 条零依赖渲染门禁 + 六维看图巡检 | 无；脚本只做知识检索、设计系统生成和知识库自检 | `detect` 检测引擎 |
+| 项目设计记忆 | 决策日志 / 例外 / 审查报告 | `MASTER.md` 持续更新 | `DESIGN.md` 持续更新 |
+| 运行时 | Node ≥ 18；缺失时降级为指导模式 | Python 3 | Node（`npx`） |
+| 许可 | KAI-FCL 1.1：源码公开，非开源 | MIT | Apache-2.0 |
+
+依据：两个项目的源码调研（2026-11，上游提交 `d643997` / `2b86d9c`），报告见 [docs/research/](docs/research/)。
 
 ## 安装
 
-### 方式一：本地 .skill 包（已实测）
+```bash
+# Claude Code（已实测）
+npx skills add icetomoyo/Design-Skills --agent claude-code -y
 
-用 KodaX skill-creator 脚本打包并安装（`<dest>` 换成宿主 skills 目录；打包前先确保输出目录存在，脚本不会自动创建）：
+# KodaX：装进全局技能目录，下一次请求即生效（已实测）
+npx skills add icetomoyo/Design-Skills --agent universal -y -g
+```
 
-    node <kodax>/dist/builtin/skill-creator/scripts/package-skill.js vismith --output eval/dist/vismith.skill
-    node <kodax>/dist/builtin/skill-creator/scripts/install-skill.js eval/dist/vismith.skill --dest <宿主 skills 目录>
+`--agent` 还支持 codex、cursor、opencode、windsurf 等目标，非交互时带 `-y`。也可以直接把 `vismith/` 目录复制到宿主的 skills 目录。
 
-实测记录（含隔离安装核对清单与已知问题）见 `eval/dist/install-test-report.md`。
+检查脚本需要 Node ≥ 18，没有 npm 依赖。没有 Node 时，技能会先问你是否安装；不装则降级为纯指导模式——仍能做设计决策，但不跑检查，并在交付时明确说明。
 
-### 方式二：远程 npx skills add（已实测）
+## 怎么用
 
-    npx skills add icetomoyo/Design-Skills --agent claude-code -y
+装好后直接对 agent 说需求，不用敲命令：
 
-仓库已在 GitHub（icetomoyo/Design-Skills）；CLI 自动发现子目录中的 vismith。`--agent` 从其 79 个目标中选（claude-code/codex/cursor/opencode/windsurf/universal…；非交互必带 `-y`）。实测：克隆→发现→安装 68 文件，SKILL.md 与源逐字节一致（仅 LF→CRLF 规范化）。详见 `eval/dist/remote-install-test.md`。
+```text
+给 SaaS 后台做一个仪表盘页面，要有设计感
+把这个后台的表单页重新设计一下，风格要统一
+检查一下这个页面的可访问性
+```
 
-或直接复制 vismith/ 目录到宿主的 skills 目录。零 npm 运行时依赖，Node >= 18；没有 Node 时技能会先询问是否安装，不安装则降级为纯指导模式（不运行检查脚本，交付时声明）。
+agent 每次都走同一条流程：判定模式与产品类别 → 读取或建立设计契约 → 按类别检索知识 → 执行 → 跑确定性检查 → 把决策写回 `.vismith/`。回复开头会有一行路由结论：
 
-## 快速使用（宿主内）
+```text
+[vismith] mode=generate category=saas-dashboard intent=operate
+```
 
-    # 检索设计知识
-    node vismith/scripts/search.mjs "表单 校验" --product-type admin-console
-    # 初始化契约
-    node vismith/scripts/contract.mjs init --dir <你的项目>
-    # 从既有 tailwind/CSS 提取契约草稿
-    node vismith/scripts/contract.mjs extract --dir <你的项目> --out .vismith/contract.draft.json
-    # 静态检查
-    node vismith/scripts/checks.mjs src/ --contract .vismith/contract.json
+项目里会多出一个 `.vismith/` 目录：
+
+```text
+.vismith/
+├── contract.json      # 设计契约
+├── decisions.log.md   # 设计决策日志
+├── exceptions.md      # 待确认的例外
+└── reviews/           # 审查报告
+```
+
+<details>
+<summary>进阶：直接调用脚本</summary>
+
+```bash
+node <技能目录>/scripts/search.mjs "表格 密度" --product-type data-intensive
+node <技能目录>/scripts/contract.mjs palettes --product-type saas-dashboard --limit 10 --dir <项目目录>
+node <技能目录>/scripts/contract.mjs init --dir <项目目录> --palette <色板ID>
+node <技能目录>/scripts/contract.mjs extract --dir <项目目录> [--design-md DESIGN.md] --out .vismith/contract.draft.json
+node <技能目录>/scripts/contract.mjs export-md .vismith/contract.json --out DESIGN.md
+node <技能目录>/scripts/contract.mjs map .vismith/contract.json --page src/Dashboard.tsx
+node <技能目录>/scripts/checks.mjs src/ --contract .vismith/contract.json [--format sarif]
+node <技能目录>/scripts/capture.mjs index.html --viewports 1280x800,390x844 --slices
+```
+
+</details>
+
+## 它检查什么
+
+| 规则 | 抓什么 |
+|---|---|
+| CHK-01 | 文字对比度不达标（WCAG），含色档类与所在表面的交叉验证 |
+| CHK-02 | 硬编码颜色、脱离 token 的色类 |
+| CHK-03 | 不在 4px 间距基线上的取值 |
+| CHK-04 | 字号脱离刻度、残留 `text-*` 类 |
+| CHK-05 | 交互元素没有可见的焦点样式 |
+| CHK-06 | 语义问题：`div onclick`、缺 alt 的图片、空标签 |
+| CHK-07 | 固定宽度导致的溢出 |
+| CHK-08 | 缺少 `prefers-reduced-motion` 适配 |
+| CHK-09 | 标题层级跳跃（支持 `.html` 与 `.jsx`/`.tsx`/`.vue`/`.svelte`/`.astro`） |
+| CHK-10 | `<html>` 缺 `lang` |
+| CHK-11 | 命中“已花掉的默认长相”（暖米色纸 + 衬线大标题 + 赭红强调），或契约仍是模板默认值 |
+| CHK-12 | 同文件脚本按 `id` 查找但标记中仅存在同名 `class` 的 DOM 引用错配 |
+| CHK-13 | 视觉工艺反模式（粗彩左边框、装饰编号戏服 `KPI-01`、实色边框叠加厚重阴影） |
+| CHK-14 | 配色克制门禁（画布底色高彩度 `OKLCH C > 0.020`、深底青色赛博霓虹、蓝紫 AI 渐变、4 组以上高彩度非语义色相混战） |
+| V-01 ~ V-09 | 渲染态门禁（`capture.mjs`，零依赖探测本机 Chrome/Edge）：HTML 与 SVG `fill` 真实对比度 / 溢出与隐形越界 / 运行报错 / 裂图与字体样式 404 / 首屏空白或 `opacity:0` / 高彩度面积占比 / WCAG 1.4.11 非文本与 SVG 图形线条 / APCA 暗面与小字感知可读性 / 首屏腰斩与文字遮挡 |
+
+每条发现都标置信度：`certain` 是确定性错误，`heuristic` 是待确认的提示，先核实再改。豁免分两级（Floor / Reflex）：确定性错误不可豁免；其余要写明理由并留下证据才能降级，失效豁免会被 `unused-ignore` 自动提醒清理。
+
+## 证据
+
+两轮四臂对照评测：同一模型、同一任务书，盲评加仲裁。四臂分别是 A 不用技能、B ui-ux-pro-max、C impeccable、D Vismith。
+
+| 评测 | 任务 | A | B | C | D（Vismith） |
+|---|---|---|---|---|---|
+| [E4](eval/results/E4-2026-11-22.md) | 完备任务书 × 4 个场景 | 19.75 | 20.50 | 20.88 | **21.75** |
+| [E5](eval/results/E5-2026-11-23.md) | 一句话提示 × 2 题 × 2 个随机种子 | 18.50 | 20.13 | **23.75** | 22.88 |
+
+E4 的确定性检查（错误 / 警告）：A 1/7、B 1/10、C 1/9、**D 0/0**——Vismith 是唯一全零的一臂（当时为 10 条规则，CHK-11/12 与 V-01~V-05 为其后新增）。
+
+<img src="docs/images/v03-markov-chain.png" alt="Vismith v0.3 重跑 E5 同题生成的马尔可夫链讲解页：温润浅石白画布、纯白三段式观测台、深松绿单信号状态转移图与稳态分布标尺" width="49%">&nbsp;<img src="docs/images/v03-circle-of-fifths.png" alt="Vismith v0.3 重跑 E5 同题生成的五度圈讲解页：经 builds.json 自动避重后的柔暗石板四阶和声工作台、清晰双环十二调五度轮、纯矢量高音谱表音阶与可发声顺阶和弦" width="49%">
+
+*以最新版 Vismith v0.3 重跑 E5 逐字原题（「做一个网页，讲马尔可夫链。」「做一个网页，讲五度圈。」），零配色提示词输入，连续构建并经 26 套预校准色板 + `.vismith/builds.json` 跨构建防撞脸（首作抽中 `warm-studio` 浅石白松绿，次作自动避重抽中 `dimmed-slate` 柔暗石板靛蓝）、`capture.mjs`（`V-01~V-09`）与 `visual-check.md` 六维看图打磨（1280×800 首屏，五度圈 `V-01~V-09` 全量 0 error / 0 warning，暗面刻度与图内标签清晰可辨）。*
+
+怎么读这些数字：
+
+- 每臂只有 4–8 个产出，且只测了一个模型，只能当方向性证据。
+- 评测由项目作者组织，评分由独立会话的评审 agent 在去标识的输入上完成，不是第三方评测。
+- E5 里 impeccable 更高。Vismith 两轮都在前两名之内，且 E4 确定性检查全零。
+- 方向抽签和 CHK-11 是新增机制，对照验证尚未完成；它们能否让产出摆脱“米色纸 + 衬线 + 赭红”这套默认长相，还在验证中。
+
+## 现状与路线
+
+**已完成（v0.3）**：六种任务模式 × 六类产品路由；设计契约建立（内置 30 套 OKLCH/WCAG/APCA 预校准材质色板，支持 `--product-type`/`--query`/`--limit` 紧凑按需检索）、提取（原生支持 `VoltAgent/awesome-design-md` 风格 `DESIGN.md` + Tailwind v3/v4 `@theme` + CSS 变量）、`export-md` 反向导出、过期校验与 `map` 摘要；知识检索（48 条，含视觉工艺底线与现代产品视觉语法原型）；14 条静态检查（含 JSX 标题层级、DOM 引用错配、视觉工艺反模式 `CHK-13`、配色克制门禁 `CHK-14`、SARIF 与死豁免提醒）+ 分级豁免；**零依赖渲染检查（`capture.mjs`，`V-01~V-09` 含 SVG `fill` / 非文本线条 / APCA 暗面可读性 / 首屏裁切）与 `visual-check.md` 六维看图巡检闭环**；去锚定审查协议与精修微操作；方向抽签（支持 `--tone light|dark`、`--register safer|bolder`、色板防撞脸与对比度示意卡）；项目设计记忆；66 个测试；安装链路实测通过。
+
+**之后（v0.4）**：跨页面的设计一致性校验、多页面契约演进与带方向抽签/视觉闭环的 E6 完整四臂盲评。
+
+已知局限：
+
+- 渲染检查与截图需要本机装有 Chrome / Edge / Chromium；无浏览器或无多模态宿主时会自动降级并声明，仅保证静态层。
+- 技能文档、知识条目和检查提示是中文。英文查询靠同义词表支持，只做过冒烟测试；评测用的都是中文提示。
+- E4/E5 评测规模小，且方向抽签、CHK-11/12 与 `capture.mjs` 尚未补跑完整四臂盲评（待 E6）。
 
 ## 开发
 
-    npm test          # node --test tests/（单元 + CLI 集成）
-    npm run budget    # 校验 LLM 面向文件的 token 预算
+```bash
+npm test          # 66 个测试：单元 + CLI 集成 + 30 套色板 + DESIGN.md 互通 + V-01~V-09 真实渲染门禁
+npm run budget    # 校验面向模型文件的体积预算
+```
 
-## 文档
+仓库布局：技能在 `vismith/`，测试在 `tests/`，文档在 `docs/`，评测在 `eval/`。
 
-- 产品需求：docs/PRD.md（v1.1）
-- 技术设计：docs/HLD.md
-- 三上游调研（ui-ux-pro-max / impeccable / unslop）：docs/research/
+- 产品需求：[docs/PRD.md](docs/PRD.md)
+- 技术设计：[docs/HLD.md](docs/HLD.md)
+- 上游调研（ui-ux-pro-max、impeccable、unslop、hallmark）：[docs/research/](docs/research/)
+- 评测方案、评分标准与全部结果：[eval/](eval/README.md)
 
 ## 许可与致谢
 
 源码公开，但不是开源软件。本仓库采用 [KodaX-AI Fair Core License (KAI-FCL) 1.1](LICENSE)：个人学习、非商业使用免费，商业或组织内使用需要 KodaX-AI 书面授权；此前随 Apache-2.0 文本分发的副本仍按 Apache-2.0 使用。
 
-知识库包含来自以下项目的改写内容，这些条目仍按各自的原许可（逐条登记见 vismith/assets/knowledge/SOURCES.md，许可原文见 [NOTICE](NOTICE)）：
+知识库包含来自以下项目的改写内容，这些条目仍按各自的原许可（逐条登记见 [vismith/assets/knowledge/SOURCES.md](vismith/assets/knowledge/SOURCES.md)，许可原文见 [NOTICE](NOTICE)）：
 
 - [unslop](https://github.com/heydamir/unslop)（Damir Sokolovsky，CC BY 4.0）——症状清单、数值体系、RTL 规则
 - [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)（Next Level Builder，MIT）——UX 准则、图表、性能和技术栈惯例
 - [hallmark](https://github.com/Nutlope/hallmark)（Hallmark contributors，MIT）——证据纪律、job 解剖、门禁分级等
 - [impeccable](https://github.com/pbakaus/impeccable)（Paul Bakaus，Apache-2.0）的机制研究（报告见 docs/research/；其文本未复制）
-
-## 状态（v0.1）
-
-已实现：路由、契约（init/extract/validate/show）、检索、10 条检查（含 Floor/Reflex 分级豁免）、记忆协议、token 预算、测试套件。
-未实现（路线图见 PRD §9）：ui-ux-pro-max 知识库改编扩容、视觉审查闭环（v0.3）、有界自动修复（v0.3）、
-跨页一致性（v0.4）。**本地 .skill 打包/隔离安装与远程 `npx skills add` 两条链路均已实测通过；两轮四臂对照评测已执行：E4 完备任务书（eval/results/E4-2026-11-22.md，Vismith 21.75 居首、唯一确定性全零）与 E5 极简提示（eval/results/E5-2026-11-23.md，impeccable 23.75 微胜 Vismith 22.88——两轮合并结论见 E5 报告 §3）。**

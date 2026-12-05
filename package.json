@@ -1,11 +1,11 @@
 {
   "name": "design-skills",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Vismith - design-aware, self-verifying frontend skill for coding agents",
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
-    "test": "node --test tests/lib.test.mjs tests/cli.test.mjs tests/audit.test.mjs",
+    "test": "node --test tests/lib.test.mjs tests/cli.test.mjs tests/audit.test.mjs tests/direction.test.mjs tests/v03.test.mjs",
     "budget": "node vismith/scripts/budget.mjs"
   }
 }

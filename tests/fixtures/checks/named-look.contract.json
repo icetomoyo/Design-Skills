@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "meta": {
+    "product_type": "marketing-site",
+    "audience": "",
+    "scenarios": []
+  },
+  "style": {
+    "direction": "纸与朱批：暖白纸底 + 墨黑宋体标题 + 朱砂红只用于被圈出来的事；编辑式非对称版面",
+    "do_not": [
+      "紫蓝渐变",
+      "玻璃卡片"
+    ]
+  },
+  "tokens": {
+    "colors": {
+      "primary": "#B8352A",
+      "text_on_primary": "#FFFFFF",
+      "neutrals": [
+        "#1B1917",
+        "#4A453D",
+        "#6B655B"
+      ],
+      "surface": "#F7F4EE"
+    },
+    "typography": {
+      "body": "\"Noto Sans SC\", \"PingFang SC\", system-ui, sans-serif",
+      "display": "\"Noto Serif SC\", \"Source Han Serif SC\", \"Songti SC\", serif",
+      "scale": [
+        14,
+        16,
+        24,
+        48
+      ]
+    },
+    "spacing": {
+      "base": 4,
+      "scale": [
+        4,
+        8,
+        16
+      ]
+    }
+  },
+  "a11y": {
+    "min_contrast_normal_text": 4.5,
+    "focus_visible": "required",
+    "keyboard": "required"
+  },
+  "precedence": [
+    "invariants",
+    "a11y_hard",
+    "project_constraints",
+    "tokens",
+    "style_preferences"
+  ]
+}

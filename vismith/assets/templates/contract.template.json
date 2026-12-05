@@ -10,7 +10,7 @@
     "references": []
   },
   "style": {
-    "direction": "简洁数据密集型；低饱和主色 + 高对比数据色",
+    "direction": "",
     "do_not": [
       "玻璃拟态",
       "大面积渐变"
@@ -33,7 +33,7 @@
     },
     "typography": {
       "body": "Inter, system-ui, sans-serif",
-      "display": "Inter, system-ui, sans-serif",
+      "display": "",
       "scale": [
         12,
         14,
@@ -119,6 +119,7 @@
   "provenance": {
     "created": "2026-11-15",
     "updated": "2026-11-15",
-    "decisions": ".vismith/decisions.log.md"
+    "decisions": ".vismith/decisions.log.md",
+    "note": "模板草案：方向（style.direction）与标题字（typography.display）留空，待 generate §1 抽签定向后写回；primary #2563EB 与 body Inter 只是数值起点，不是方向"
   }
 }

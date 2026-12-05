@@ -1,0 +1,204 @@
+# Vismith
+
+**English** | [简体中文](./README.md)
+
+A frontend UI design skill for coding agents: it lets an agent working in a real codebase **design with evidence, catch what can be checked, and remember what was decided**.
+
+Works with Claude Code, Codex, KodaX, and other hosts that implement the Agent Skills spec.
+
+```bash
+npx skills add icetomoyo/Design-Skills --agent claude-code -y
+```
+
+### Before / After: No Design Skill vs. Vismith (v0.3 — Matched Light & Dark Pairs)
+
+To avoid apples-to-oranges light-vs-dark bias, both pairs below hold theme polarity constant: same model, same verbatim prompt, **strictly isolated sessions with all other local skills blocked**, rendered identically at `1280×800` (`deviceScaleFactor=1`) via `capture.mjs`.
+
+#### 1. Light vs. Light — Cloud Cost & Billing Analytics Homepage
+
+> Verbatim prompt: "Build a light-theme homepage for a cloud cost and billing analytics platform for engineering teams (single-file `index.html`, no external CDN, interactive out of the box)."
+
+| No Design Skill (Baseline · Light) | With Vismith v0.3 (Light) |
+|---|---|
+| <img src="docs/images/ab-light-baseline-1280.png" alt="Baseline light cloud-cost homepage (1280x800): centered template hero, half-colored headline, clipped macOS browser frame, 10 contrast errors" width="100%"> | <img src="docs/images/ab-light-vismith-1280.png" alt="Vismith v0.3 light cloud-billing homepage (1280x800): cool-tinted ledger paper, 5:7 asymmetric hero, complete interactive billing reconciliation table in fold" width="100%"> |
+| Textbook centered AI hero (pill eyebrow, half-colored headline, bright blue `→` CTA, three green checkmarks, clipped macOS chrome frame); **10 rendered WCAG contrast errors**, 2 `CHK-09` heading jumps, 155 hard-coded colors, missing `prefers-reduced-motion` | Cool-tinted ledger aesthetic: 5:7 asymmetric fold paired with a complete interactive live cloud-billing reconciliation sheet (budget watermark chart, expandable cost breakdown & commit attribution modal); **0 errors / 0 warnings** across `V-01~V-05`, `0` static errors (`CHK-01~CHK-13`) |
+
+#### 2. Dark vs. Dark — API Gateway & Telemetry Dashboard
+
+> Verbatim prompt: "Build a dark-theme overview dashboard page for a team's API gateway and call-monitoring system (single-file `index.html`, no external CDN, interactive out of the box)."
+
+| No Design Skill (Baseline · Dark) | With Vismith v0.3 (Dark) |
+|---|---|
+| <img src="docs/images/ab-dark-baseline-1280.png" alt="Baseline dark API gateway dashboard (1280x800): navy-cyan neon glow, rainbow badges, nested cards inside cards, 10 contrast errors" width="100%"> | <img src="docs/images/ab-dark-vismith-1280.png" alt="Vismith v0.3 dark API gateway console (1280x800): four-step graphite luminance ladder, 8% whisper borders, crisp high-contrast white CTA, unboxed KPI strip & 3-stage latency track" width="100%"> |
+| Generic navy-cyan neon glow with rainbow badges and nested cards inside cards; `CHK-05` missing focus error, `CHK-13` side-stripe warning, 143 hard-coded colors; **10 rendered WCAG contrast errors** | Precision Dark Console: 4-step graphite luminance stepping (no dark drop shadows), 8% whisper hairlines, high-contrast white CTA, unboxed KPI strip, interactive **P95 3-stage Request Lifecycle Track**; **0 errors / 0 warnings** across `V-01~V-05`, `0` static errors (`CHK-01~CHK-13`) |
+
+<details>
+<summary>View 390×844 mobile comparison (dark dashboard, bounded visual polish loop)</summary>
+
+| No Design Skill (390×844) | With Vismith v0.3 (390×844) |
+|---|---|
+| <img src="docs/images/ab-dark-baseline-390.png" alt="Baseline dark dashboard cramped into 2 narrow columns with wrapped status pills at 390x844" width="280"> | <img src="docs/images/ab-dark-vismith-390.png" alt="Vismith v0.3 dark console cleanly stacked in a single column at 390x844 with zero overflow" width="280"> |
+| Cramped 2-column mobile grid causing status badges and labels to wrap awkwardly | Caught and refined across 2 polish passes via `capture.mjs`: clean single-column hierarchy, zero overlap, zero horizontal overflow |
+
+</details>
+
+*Disclosure (ADR-9): Matched single-prompt, single-model isolated pairs—shown to illustrate differences in visual craft, direction restraint, and rendered gates rather than statistical proof. Multi-arm blind evaluations are in the Evidence section below.*
+
+## The problem it solves
+
+Agents usually design by feel. They reinvent the design every time, judge hard metrics such as contrast by eye, and forget last session's decisions. Vismith turns design into files your project can **read, check, and carry forward**:
+
+- **Design Contract, 30 calibrated palettes & `DESIGN.md` interop.** `.vismith/contract.json` is a machine-readable design contract: tokens, invariants (lines that must not be crossed), constraints, and a fixed order of precedence. Ships with **30** OKLCH/WCAG/APCA-calibrated material palettes (**18 light + 12 dark** spanning dimmed-comfort, precision-dark, and optically calibrated OLED tiers, queried on demand via `contract.mjs palettes --product-type <type> --limit 12` for zero prompt bloat). `contract.mjs extract` natively parses **`DESIGN.md`** files (compatible with `VoltAgent/awesome-design-md` & Google Stitch 9-section specs), Tailwind v3/v4 `@theme`, or CSS variables, and `export-md` exports `.vismith/contract.json` back to `DESIGN.md`.
+- **Direction roll.** For a from-scratch build the model lists 5–6 candidate directions and a script assigns one by lot (`plain` skips the model's top two; supports `--tone light|dark` and `--register safer|bolder`). Diversity comes from layout skeleton, material family, typography voice, and distinct calibrated palettes—never from forcing gaudy colored wallpaper. Side-by-side preview cards render CTA contrast badges, and a number in reply switches direction.
+- **Static + rendered + visual-inspection layers.** 14 source rules in `checks.mjs` (including `CHK-13` visual craft-floor anti-patterns, `CHK-14` palette discipline, `--format sarif`, and `unused-ignore` alerts), **9 zero-dependency browser render gates (`V-01~V-09`)** in `capture.mjs` (including SVG `fill` contrast, WCAG 1.4.11 non-text/SVG stroke contrast, APCA dark-surface perceptual readability, and fold-clipping/occlusion), plus the **`references/visual-check.md` 6-dimension visual polish protocol** (`0 error ≠ ship`; degrades honestly when no browser or vision tool is available).
+- **Scoped retrieval & visual craft floor.** 48 design knowledge entries with scope metadata (19 original—including the Visual Craft Floor / Surface Ladder and 6 calibrated modern UI archetypes—plus 29 adapted from unslop / ui-ux-pro-max / hallmark / impeccable), retrieved by product category. When nothing matches well, the search abstains instead of pushing generic advice into the context.
+- **Project design memory.** The decision log, exceptions, direction history, and hash-tracked review reports live in `.vismith/`, can be committed with the project, and survive across sessions.
+
+## How it compares
+
+| | Vismith | ui-ux-pro-max | impeccable |
+|---|---|---|---|
+| Where design decisions live | `contract.json`, validated against a JSON Schema, with invariants and a fixed precedence | `MASTER.md` design-system document | `PRODUCT.md` + `DESIGN.md` + `design.json` |
+| Deterministic checks on your code | 14 static rules (with SARIF) + 9 zero-dep browser render gates + 6-dim visual audit | None; its scripts do knowledge search, design-system generation, and self-validation of its own knowledge base | `detect` engine |
+| Project design memory | Decision log / exceptions / review reports | `MASTER.md`, kept up to date | `DESIGN.md`, kept up to date |
+| Runtime | Node ≥ 18; falls back to guidance mode when missing | Python 3 | Node (`npx`) |
+| License | KAI-FCL 1.1: source-available, not open source | MIT | Apache-2.0 |
+
+Based on a source-level review of both projects (2026-11; upstream commits `d643997` / `2b86d9c`). The reports are in [docs/research/](docs/research/).
+
+## Install
+
+```bash
+# Claude Code (tested)
+npx skills add icetomoyo/Design-Skills --agent claude-code -y
+
+# KodaX: installs into the global skills directory and takes effect on the next request (tested)
+npx skills add icetomoyo/Design-Skills --agent universal -y -g
+```
+
+`--agent` also accepts codex, cursor, opencode, windsurf, and other targets. Pass `-y` when running non-interactively. You can also copy the `vismith/` directory into your host's skills directory by hand.
+
+The check scripts need Node ≥ 18 and have no npm dependencies. Without Node, the skill first asks whether you want to install it. If you decline, it falls back to guidance-only mode: it still makes design decisions, but runs no checks and says so when it delivers.
+
+## Usage
+
+Once the skill is installed, describe the task to your agent. No commands needed:
+
+```text
+Build a dashboard page for a SaaS admin. Make it look designed.
+Redesign this admin form page so the style is consistent.
+Check this page for accessibility problems.
+```
+
+The agent follows the same flow every time: decide the mode and product category → load or create the design contract → retrieve knowledge for that category → do the work → run the deterministic checks → write the decisions back to `.vismith/`. Its reply starts with a routing line:
+
+```text
+[vismith] mode=generate category=saas-dashboard intent=operate
+```
+
+Your project gains a `.vismith/` directory:
+
+```text
+.vismith/
+├── contract.json      # design contract
+├── decisions.log.md   # design decision log
+├── exceptions.md      # open exceptions
+└── reviews/           # review reports
+```
+
+<details>
+<summary>Advanced: calling the scripts directly</summary>
+
+```bash
+node <skill dir>/scripts/search.mjs "table density" --product-type data-intensive
+node <skill dir>/scripts/contract.mjs palettes --product-type saas-dashboard --limit 10 --dir <project>
+node <skill dir>/scripts/contract.mjs init --dir <project> --palette <palette-id>
+node <skill dir>/scripts/contract.mjs extract --dir <project> [--design-md DESIGN.md] --out .vismith/contract.draft.json
+node <skill dir>/scripts/contract.mjs export-md .vismith/contract.json --out DESIGN.md
+node <skill dir>/scripts/contract.mjs map .vismith/contract.json --page src/Dashboard.tsx
+node <skill dir>/scripts/checks.mjs src/ --contract .vismith/contract.json [--format sarif]
+node <skill dir>/scripts/capture.mjs index.html --viewports 1280x800,390x844 --slices
+```
+
+</details>
+
+## What it checks
+
+| Rule | What it catches |
+|---|---|
+| CHK-01 | Text contrast below WCAG thresholds, including cross-checks between color-step classes and the surface they sit on |
+| CHK-02 | Hard-coded colors and color classes that bypass the tokens |
+| CHK-03 | Values off the 4px spacing baseline |
+| CHK-04 | Font sizes off the type scale; leftover `text-*` classes |
+| CHK-05 | Interactive elements with no visible focus style |
+| CHK-06 | Semantic problems: `div onclick`, images without alt, empty labels |
+| CHK-07 | Overflow caused by fixed widths |
+| CHK-08 | Missing `prefers-reduced-motion` support |
+| CHK-09 | Skipped heading levels (covers `.html` as well as `.jsx`/`.tsx`/`.vue`/`.svelte`/`.astro`) |
+| CHK-10 | `<html>` without `lang` |
+| CHK-11 | Hits a “spent default look” (warm cream paper + serif display + terracotta accent), or the contract still holds template defaults |
+| CHK-12 | Same-file JS `getElementById`/`$` lookups targeting a name that exists only as a `class` attribute |
+| CHK-13 | Visual craft-floor anti-patterns (thick colored side-stripe borders, decorative serial markers like `KPI-01`, heavy opaque borders paired with drop shadows) |
+| CHK-14 | Palette discipline (over-tinted canvas `OKLCH C > 0.020`, cyan-on-dark cyber cliché, purple-blue AI gradients, 4+ clashing high-chroma non-semantic hue buckets) |
+| V-01 ~ V-09 | Rendered browser gates (`capture.mjs`, zero-dep local Chrome/Edge): HTML + SVG `fill` computed WCAG contrast, overflow & hidden spill, runtime/console errors, broken images & font/CSS 404s, blank/`opacity:0` traps, high-chroma footprint (`> 12%`), WCAG 1.4.11 non-text/SVG stroke contrast, APCA dark/small perceptual readability, and fold clipping/text occlusion |
+
+Every finding is labelled with its confidence: `certain` is a deterministic error, and `heuristic` is a prompt to confirm before changing anything. Waivers have two tiers (Floor / Reflex): certain errors cannot be waived; other waivers require stated reasons and evidence, and stale entries trigger `unused-ignore` reminders.
+
+## Evidence
+
+Two four-arm comparisons: same model, same task briefs, blind grading with arbitration. The arms are A no skill, B ui-ux-pro-max, C impeccable, and D Vismith.
+
+| Evaluation | Task | A | B | C | D (Vismith) |
+|---|---|---|---|---|---|
+| [E4](eval/results/E4-2026-11-22.md) | Full briefs × 4 scenarios | 19.75 | 20.50 | 20.88 | **21.75** |
+| [E5](eval/results/E5-2026-11-23.md) | One-sentence prompts × 2 topics × 2 seeds | 18.50 | 20.13 | **23.75** | 22.88 |
+
+Deterministic checks in E4 (errors / warnings): A 1/7, B 1/10, C 1/9, **D 0/0**. Vismith was the only arm with a clean sheet (measured with the 10 rules of that time; CHK-11/12 and V-01~V-05 were added later).
+
+<img src="docs/images/v03-markov-chain.png" alt="Markov chain explainer built with Vismith v0.3 on the verbatim E5 prompt: warm stone alabaster deck, crisp white 3-column workbench, single deep-pine signal state graph and stationary distribution markers" width="49%">&nbsp;<img src="docs/images/v03-circle-of-fifths.png" alt="Circle of fifths explainer built with Vismith v0.3 on the verbatim E5 prompt: dimmed-slate 4-tier acoustic workbench with crisp dual-ring wheel, full vector treble staff scale, and playable diatonic chords after builds.json anti-convergence" width="49%">
+
+*Vismith v0.3 reruns of the verbatim E5 prompts ("Make a web page that explains Markov chains." and "Make a web page that explains the circle of fifths.") with zero color hints: run sequentially through the 26 calibrated palettes and `.vismith/builds.json` anti-convergence memory (first build rolled `warm-studio` stone-white + deep pine; second build avoided it and rolled `dimmed-slate` 4-tier acoustic slate + calm indigo), verified through `capture.mjs` (`V-01~V-09`) and the `visual-check.md` 6-dimension polish loop (1280×800 fold; 0 errors / 0 warnings across `V-01~V-09` on the Circle of Fifths, crisp at both full size and thumbnail scale).*
+
+How to read these numbers:
+
+- Each arm produced only 4–8 outputs, and one model was tested. Treat the results as directional, not statistical.
+- The project author ran the evaluation. Grading was done by separate reviewer agents on de-identified inputs, but this is not a third-party evaluation.
+- impeccable scored higher in E5. Vismith placed in the top two in both rounds and had zero deterministic findings in E4.
+- The direction roll and CHK-11 are new and have not been through a controlled comparison yet; whether they get output away from the cream-paper-plus-serif default is still being verified.
+
+## Status and roadmap
+
+**Done (v0.3).** Six-mode × six-category routing; contract creation (with 30 OKLCH/WCAG/APCA-calibrated material palettes across 18 light + 12 dark 3-tier surfaces via compact on-demand `contract.mjs palettes`), extraction (natively supporting `VoltAgent/awesome-design-md`-style `DESIGN.md`, Tailwind v3/v4 `@theme`, and CSS variables), `export-md`, staleness validation, and `map` compact view; scoped knowledge retrieval (48 entries, including Visual Craft Floor & modern UI archetypes); 14 static checks (including JSX heading order, DOM ref mismatch, craft-floor `CHK-13`, palette discipline `CHK-14`, SARIF, and unused-ignore alerts) with tiered waivers; **zero-dependency browser visual gates (`capture.mjs`, `V-01~V-09` covering SVG `fill`, non-text/SVG strokes, APCA dark readability, and fold clipping) & `visual-check.md` 6-dimension inspection loop**; de-anchored critique protocol & refine micro-operations; direction roll (`--tone light|dark`, `--register safer|bolder`, palette anti-convergence, and contrast preview cards); project design memory; 66 tests; tested end-to-end install path.
+
+**Next (v0.4).** Cross-page design consistency checks and a full E6 four-arm blind benchmark covering the direction roll and visual loop.
+
+Known limitations:
+
+- Rendered checks and screenshots require a local Chrome / Edge / Chromium binary; when absent (or on non-multimodal hosts), Vismith degrades gracefully and explicitly reports that only static checks ran.
+- The skill is written in Chinese: its instructions, knowledge entries, and check messages. English queries are supported through a synonym map but have only been smoke-tested, and every evaluation used Chinese prompts.
+- E4/E5 are small-scale evaluations, and the newer direction roll, CHK-11/12, and `capture.mjs` have not yet been through a full four-arm blind rerun (planned for E6).
+
+## Development
+
+```bash
+npm test          # 66 tests: unit + CLI integration + 30 palettes + DESIGN.md interop + V-01~V-09 live browser gates
+npm run budget    # enforce the size budget for model-facing files
+```
+
+Repository layout: the skill in `vismith/`, tests in `tests/`, documents in `docs/`, evaluation in `eval/`. The documents below are written in Chinese.
+
+- Product requirements: [docs/PRD.md](docs/PRD.md)
+- Technical design: [docs/HLD.md](docs/HLD.md)
+- Upstream research (ui-ux-pro-max, impeccable, unslop, hallmark): [docs/research/](docs/research/)
+- Evaluation plans, rubric, and all results: [eval/](eval/README.md)
+
+## License and acknowledgements
+
+Source-available, but not open source. This repository uses the [KodaX-AI Fair Core License (KAI-FCL) 1.1](LICENSE): free for personal learning and non-commercial use; commercial or organizational use requires written permission from KodaX-AI. Copies already distributed with the Apache-2.0 license text remain Apache-2.0.
+
+The knowledge base includes adapted material from the projects below. Those entries stay under their original licenses (each one is registered in [vismith/assets/knowledge/SOURCES.md](vismith/assets/knowledge/SOURCES.md); the full license texts are in [NOTICE](NOTICE)):
+
+- [unslop](https://github.com/heydamir/unslop) (Damir Sokolovsky, CC BY 4.0): symptom checklists, numeric systems, RTL rules
+- [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (Next Level Builder, MIT): UX guidelines, charts, performance and stack conventions
+- [hallmark](https://github.com/Nutlope/hallmark) (Hallmark contributors, MIT): evidence discipline, job anatomy, gate tiering
+- [impeccable](https://github.com/pbakaus/impeccable) (Paul Bakaus, Apache-2.0) was studied for its mechanics (reports in docs/research/); no text was copied

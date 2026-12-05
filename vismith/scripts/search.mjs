@@ -101,6 +101,8 @@ async function loadEntries() {
       continue;
     }
     const d = parsed.data;
+    // v0.4：条目 id 的各词段（连字符/下划线拆开）计入 meta，使英文词（如 signature）能命中 id
+    const idWords = String(d.id).toLowerCase().split(/[-_]+/).filter(Boolean).join(' ');
     entries.push({
       file: f,
       id: d.id, title: String(d.title), category: d.category,
@@ -108,7 +110,7 @@ async function loadEntries() {
       techs: [].concat(d.tech_stacks).map(String),
       kind: d.kind, source: String(d.source), scopeNote: String(d.scope_note),
       titleLower: String(d.title).toLowerCase(),
-      metaLower: (d.category + ' ' + [].concat(d.product_types).join(' ') + ' ' + [].concat(d.tech_stacks).join(' ')).toLowerCase(),
+      metaLower: (d.category + ' ' + idWords + ' ' + [].concat(d.product_types).join(' ') + ' ' + [].concat(d.tech_stacks).join(' ')).toLowerCase(),
       bodyLower: parsed.body.toLowerCase().slice(0, 3000)
     });
   }

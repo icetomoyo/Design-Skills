@@ -1,7 +1,7 @@
 # Vismith PRD
 **Design-aware, self-verifying frontend skill for coding agents**
 
-- 版本：v1.2（2026-11-16，增补 hallmark 调研与 ADR-14）
+- 版本：v1.3（2026-11-29，增补方向抽签与命名长相检查 ADR-15/16）
 - 状态：Phase 1 三仓库源码调研完成（docs/research/ 三份报告 + phase1-synthesis.md），知识/机制类 [待验证] 项已全部核验落定；安装链路类待验证项（skills CLI 子路径、名字查重）保留至 W5/W3
 - 仓库：Design-Skills（Apache-2.0，已核实）；Skill 将置于 vismith/ 子目录
 - 上游输入：用户提供的 GPT 研发 brief（本文档是其工程化修订，非复述）
@@ -62,6 +62,8 @@
 | ADR-14 | hallmark 精选借鉴（分期落地）：v0.2 检查豁免通道升级为 tier 分级（Floor/Reflex 式）+ 意图轴细化 job 解剖层；v0.3 渲染层确定性几何阈值；v0.4 记忆防趋同（rotation 思想）；E1 评测采用其 harness 模式（expect 块/拒绝正例/repair loop）；budget.mjs 扩展为知识库一致性校验（refcheck 思想） | docs/research/hallmark-report.md §4/§7（MIT，行为借鉴为主） |
 | ADR-12 | 路由二维化：产品类别（六类）x 访客意图（persuade/operate/read/experience，吸收 impeccable Modes） | impeccable 报告 §9：两轴正交互补 |
 | ADR-13 | LLM 面向文件的字节预算清单由校验脚本强制 | impeccable token-budget.json 实证：渐进披露唯一可执行做法 |
+| ADR-15 | 方向抽签：从零生成且方向未定时，generate §1 由"写一个方向并固化"改为"显式弃用第一联想 → 5–6 个候选（材料族 ≤2、四个标签轴同取值 ≤2）→ direction.mjs 抽签，被指派序号恒 ≥3 → 回复首段三行 + 示意图，默认继续、回复序号即改向"；类别默认风格降为候选之一；brief 钉死或用户点名时不抽签 | docs/research/phase2-synthesis.md §二–§四：对照实验中"纸+墨+朱砂+衬线"在两个题目上三次独立复现，根因是固化第一联想；机制借鉴 impeccable concept-seed（下标 3+floor(u·(n−2))）与 hallmark direction 三方向，零文本复制 |
+| ADR-16 | 命名长相检查 CHK-11：named-look（纸面 L≥0.90、C≥0.006、色相 55–110 + 强调色 C≥0.08、色相 20–55 + 衬线/宋体标题字，三轴同时成立报 warning，可凭理由豁免、不允许静默）与 template-default-direction（契约方向为空或仍为模板默认）；只产生 warning/info。references 预算 6144→8192（generate.md §1 七步协议后约 7.4KB，只升一级） | phase2-synthesis P0-4/P0-6；阈值在 E5 与本次对照实验的真实产物上校准：命中全部 8 份"纸墨朱砂"，冷灰白、纯白、深底产物未见误报；机制借鉴 hallmark gate 65 与 impeccable 校准清单，零文本复制 |
 
 ### 4.1 对上游 brief 的主要修订（评审结论落地）
 

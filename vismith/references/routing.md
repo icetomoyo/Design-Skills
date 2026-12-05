@@ -30,12 +30,14 @@
 ## 4. 路由表（模式 x 类别 -> 首选知识检索词）
 | 类别 | generate 首选检索 | refine 重点 | review 重点 |
 |---|---|---|---|
-| saas-dashboard | dashboard 布局 密度 | tables-density, tokens 偏离 | CHK-01/02, 一致性 |
-| admin-console | 表单 表格 后台 | forms-ux, 最小 diff | CHK-06, 表单可用性 |
-| marketing-site | 方向 营销 hero | 层次/文案 | CHK-01, 反模板化 |
+| saas-dashboard | dashboard 工艺 原型 密度 | tables-density, craft-floor | CHK-01/02/13, 一致性 |
+| admin-console | 表单 表格 后台 工艺 | forms-ux, 最小 diff | CHK-06/13, 表单可用性 |
+| marketing-site | 风格 主题 材料 趋同 签名；营销 hero | 层次/文案 | CHK-01, CHK-11, 反模板化 |
 | consumer-app | 移动优先 导航 | 动效克制 | CHK-05/06 |
-| creative | 方向 signature | 一屏一亮点 | 少静态规则，重契约一致 |
+| creative | 风格 主题 材料 趋同 签名 | 一屏一亮点 | CHK-11, 少静态规则，重契约一致 |
 | data-intensive | 表格 密度 性能 | 行内编辑 | CHK-03/07, 溢出 |
+
+分号分隔的检索词分两次查：前一组召回方向知识（hm-theme-material、hm-signature-variety、spent-looks），后一组召回类别 playbook。
 
 路由结论示例（写入回复开头）：[vismith] mode=refine category=admin-console intent=operate
 
@@ -44,5 +46,6 @@
 - **Contract**：对照 assets/contract.schema.json 与 assets/templates/contract.template.json 手写 .vismith/contract.json，provenance.note 写明"手写，未经脚本校验"。
 - **Recall**：按文件名与各条目 frontmatter 的 category / product_types 挑选 assets/knowledge/ 相关条目直接读取；§4 路由表的检索词就是文件名线索，scope_note 仍要核对。
 - **Verify**：按 references/critique.md 的清单逐项走查改动文件。对比度等需要数值的项，用宿主可用的其他工具实算；算不了的标"未验证"，留给装好 Node 后重跑 checks.mjs。
+- **方向抽签**：按 references/generate.md §1.5 的人工退化做法取序号，示意图改文字描述。
 - **Remember**：照常写 .vismith/decisions.log.md 与 reviews/（纯文件写入）。
 完成判据：交付说明按 SKILL.md 铁律 5 逐项列明未执行的脚本步骤；用户不装 Node 的决定已记入 decisions.log.md。

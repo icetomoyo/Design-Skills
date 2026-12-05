@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "meta": {
+    "product_type": "creative",
+    "audience": "",
+    "scenarios": []
+  },
+  "style": {
+    "direction": "Night observatory: deep ink canvas, phosphor-green trace, mono headings, one cobalt accent",
+    "do_not": [
+      "暖色纸面",
+      "衬线大标题"
+    ]
+  },
+  "tokens": {
+    "colors": {
+      "primary": "#2743A6",
+      "text_on_primary": "#FFFFFF",
+      "neutrals": [
+        "#0B0F17",
+        "#334155"
+      ],
+      "surface": "#FFFFFF"
+    },
+    "typography": {
+      "body": "Inter, system-ui, sans-serif",
+      "display": "\"Space Grotesk\", Inter, sans-serif",
+      "scale": [
+        14,
+        16,
+        24,
+        48
+      ]
+    },
+    "spacing": {
+      "base": 4,
+      "scale": [
+        4,
+        8,
+        16
+      ]
+    }
+  },
+  "a11y": {
+    "min_contrast_normal_text": 4.5,
+    "focus_visible": "required",
+    "keyboard": "required"
+  },
+  "precedence": [
+    "invariants",
+    "a11y_hard",
+    "project_constraints",
+    "tokens",
+    "style_preferences"
+  ]
+}

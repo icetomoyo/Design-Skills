@@ -17,4 +17,4 @@ scope_note: 各栈新代码惯例基线；性能优化见 uu-web-performance 与
 - Svelte 5：runes（$state/$derived）是响应式契约；legacy $: 仅限维护旧组件，禁止新写
 - Tailwind：动效用内置 animate-* 并配 motion-reduce 前缀；UI 反馈 transition 时长 150-300ms，上 1000ms 即是错误信号
 - shadcn：CLI init/add 取件而不是复制旧实现；统一 @/components/ui 路径别名
-- 旧范式代码（class 组件、Options API、legacy Svelte）出现在新代码即改写；项目惯例与本表冲突时先进 decisions.log 再动手
+- 旧范式代码（class 组件、Options API、legacy Svelte）出现在新代码即改写；项目惯例与本表冲突时先进 decisions.log.md 再动手

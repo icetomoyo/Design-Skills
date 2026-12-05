@@ -186,3 +186,71 @@ test('v0.2: extract spacing 默认刻度判定与漂移警告', async () => {
   assert.ok(m[1].includes('4') && m[1].includes('6'), '漂移值 4px 与语义键 6px 应保留在 scale：' + m[1]);
   assert.ok(!/\b8\b/.test(m[1]), '默认等值项 8px（键2）应被剔除：' + m[1]);
 });
+
+// ---------------- v0.4：CHK-11 分级豁免与降档 ----------------
+
+test('v0.4: CHK-11 named-look 豁免——reflex 可留痕、理由不足无效、不静默存在', async () => {
+  const dir = await tmp();
+  const c = path.join(dir, 'c.json');
+  await fs.copyFile(path.join(REPO, 'tests', 'fixtures', 'checks', 'named-look.contract.json'), c);
+  const css = path.join(dir, 'page.css');
+  await fs.writeFile(css, '.x { margin: 16px; }\n');
+  const cfg = path.join(dir, 'rules.json');
+  await fs.writeFile(cfg, JSON.stringify({ 'CHK-11': { files: ['**/contract.json'], reason: 'brief 明示出版社纸本材料，品牌手册第 12 页', evidence: 'brand-guide.pdf' } }));
+  const r = await run(['scripts/checks.mjs', css, '--contract', c, '--config', cfg, '--rules', 'CHK-11', '--json']);
+  const out = JSON.parse(r.stdout);
+  const hit = out.findings.find((f) => f.rule === 'named-look');
+  assert.ok(hit, JSON.stringify(out.findings));
+  assert.equal(hit.severity, 'info', '有效豁免应降为 info');
+  assert.equal(hit.tier, 'reflex');
+  assert.ok(hit.evidence.detail.includes('已豁免：brief 明示出版社纸本材料'), hit.evidence.detail);
+  assert.equal(out.summary.warning, 0);
+  await fs.writeFile(cfg, JSON.stringify({ 'CHK-11': { files: ['**/contract.json'], reason: '好看' } }));
+  const out2 = JSON.parse((await run(['scripts/checks.mjs', css, '--contract', c, '--config', cfg, '--rules', 'CHK-11', '--json'])).stdout);
+  const hit2 = out2.findings.find((f) => f.rule === 'named-look');
+  assert.ok(hit2 && hit2.severity === 'warning' && hit2.evidence.detail.includes('豁免无效'), '弱理由豁免应无效且保持 warning：' + JSON.stringify(hit2));
+});
+
+test('v0.4: CHK-11 两轴命中给 info，单轴/零轴不给', async () => {
+  const dir = await tmp();
+  const base = JSON.parse(await fs.readFile(path.join(REPO, 'tests', 'fixtures', 'checks', 'named-look.contract.json'), 'utf8'));
+  const css = path.join(dir, 'p.css');
+  await fs.writeFile(css, '.a { margin: 16px; }\n');
+  const runWith = async (contract) => {
+    const c = path.join(dir, 'c.json');
+    await fs.writeFile(c, JSON.stringify(contract));
+    return JSON.parse((await run(['scripts/checks.mjs', css, '--contract', c, '--rules', 'CHK-11', '--json'])).stdout).findings;
+  };
+  const two = await runWith({ ...base, tokens: { ...base.tokens, colors: { ...base.tokens.colors, primary: '#0F3D3A' }, typography: { ...base.tokens.typography, display: 'Georgia, "Times New Roman", serif' } } });
+  const info = two.find((f) => f.rule === 'named-look');
+  assert.ok(info && info.severity === 'info' && info.evidence.detail.includes('纸面、标题字'), JSON.stringify(two));
+  const twoB = await runWith({ ...base, tokens: { ...base.tokens, typography: { ...base.tokens.typography, display: 'Inter, system-ui, sans-serif' } } });
+  assert.ok(twoB.some((f) => f.rule === 'named-look' && f.severity === 'info' && f.evidence.detail.includes('纸面、强调色')), JSON.stringify(twoB));
+  const none = await runWith({ ...base, tokens: { ...base.tokens, colors: { ...base.tokens.colors, surface: '#FFFFFF', primary: '#0F766E' }, typography: { ...base.tokens.typography, display: 'Inter, sans-serif' } } });
+  assert.equal(none.filter((f) => f.id === 'CHK-11').length, 0, JSON.stringify(none));
+  // 品牌正红 + 暖纸 + 宋体：阈值无法区分正红与朱砂（H 27 vs 29），只能报出并走豁免
+  const brand = await runWith({ ...base, tokens: { ...base.tokens, colors: { ...base.tokens.colors, primary: '#DC2626' } } });
+  assert.ok(brand.some((f) => f.rule === 'named-look' && f.severity === 'warning'), JSON.stringify(brand));
+});
+
+test('v0.4: 静态模式标题字不可识别但纸面/强调色命中 → info 不报 warning；通用 serif 兜底认 Georgia 不认黑体首字族', async () => {
+  const dir = await tmp();
+  const html = path.join(dir, 'a.html');
+  await fs.writeFile(html, '<!doctype html><html lang="zh-CN"><head><style>:root{--paper:#F6F1E7;--red:#C0392B;}body{background:var(--paper);}</style></head><body><h1>标题</h1></body></html>\n');
+  const out = JSON.parse((await run(['scripts/checks.mjs', html, '--rules', 'CHK-11', '--json'])).stdout);
+  const f11 = out.findings.filter((f) => f.id === 'CHK-11');
+  assert.ok(f11.length === 1 && f11[0].severity === 'info' && f11[0].evidence.detail.includes('标题字未能从样式表可靠识别'), JSON.stringify(f11));
+  // 同一行内第二个变量（;--red:…）必须能取到（lookbehind 回归）
+  assert.ok(f11[0].evidence.detail.includes('#C0392B'), f11[0].evidence.detail);
+  // h1 无自有规则时继承 body 字体：黑体 → 两轴 info，不是 warning
+  const html1 = path.join(dir, 'a1.html');
+  await fs.writeFile(html1, '<!doctype html><html lang="zh-CN"><head><style>:root{--paper:#F6F1E7;--red:#C0392B;}body{background:var(--paper);font-family:"PingFang SC",system-ui,sans-serif;}</style></head><body><h1>标题</h1></body></html>\n');
+  const out1 = JSON.parse((await run(['scripts/checks.mjs', html1, '--rules', 'CHK-11', '--json'])).stdout);
+  const f1 = out1.findings.filter((f) => f.id === 'CHK-11');
+  assert.ok(f1.length === 1 && f1[0].severity === 'info' && f1[0].evidence.detail.includes('纸面、强调色') && f1[0].evidence.detail.includes('PingFang SC'), JSON.stringify(f1));
+  const html2 = path.join(dir, 'b.html');
+  await fs.writeFile(html2, '<!doctype html><html lang="zh-CN"><head><style>:root{--paper:#F6F1E7;--accent:#E4401C;--font-display:"Bahnschrift SemiCondensed","STSong","SimSun",serif;}body{background:var(--paper);}h1{font-family:var(--font-display);}</style></head><body><h1>x</h1></body></html>\n');
+  const out2 = JSON.parse((await run(['scripts/checks.mjs', html2, '--rules', 'CHK-11', '--json'])).stdout);
+  const f2 = out2.findings.filter((f) => f.id === 'CHK-11');
+  assert.ok(!f2.some((f) => f.severity === 'warning'), '黑体首字族的 serif 兜底不应命中：' + JSON.stringify(f2));
+});

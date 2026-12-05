@@ -23,17 +23,20 @@ description: 真实前端代码库的 UI 设计体系技能。建立并维护机
 3. **Recall**：用知识检索补充类别专属知识，命令（相对本 skill 目录）：
    node scripts/search.mjs "查询词" --product-type <类别> [--tech <栈>] [--top 3]
    输出 abstain 时不要强行套用知识；命中条目注意 scope_note 适用范围
-4. **Work**：按模式协议执行：references/generate.md | refine.md | redesign.md | critique.md
-5. **Verify & Remember**：node scripts/checks.mjs <改动路径> --contract .vismith/contract.json；按 references/memory.md 更新 .vismith/（decisions.log.md 记录决策，review 结果落 reviews/）
+4. **Work**：按模式协议执行：references/generate.md | refine.md | redesign.md | critique.md。从零生成 → 先过 generate.md §1.1
+5. **Verify & Remember**：node scripts/checks.mjs <改动路径> --contract .vismith/contract.json；有可渲染 HTML/URL 时加跑 node scripts/capture.mjs <入口> --slices 并按 references/visual-check.md 逐张看图巡检（0 error ≠ ship，无浏览器/无看图能力自动降级并声明）；按 references/memory.md 更新 .vismith/（decisions.log.md 记录决策，review 结果落 reviews/）
 
 ## 脚本速查
 - node scripts/search.mjs "表格 密度" --product-type data-intensive [--json] [--top N] [--min-score S]
-- node scripts/contract.mjs init --dir <项目>   |   extract --dir <项目> --out <草稿>   |   validate <契约文件>   |   show <契约文件> --section tokens
-- node scripts/checks.mjs src/ --contract .vismith/contract.json [--json] [--rules CHK-01,CHK-06] [--strict]
+- node scripts/contract.mjs palettes [--tone light|dark] [--posture restrained|committed] [--product-type <类别>] [--query <词>] [--limit 12] [--dir <项目>]   |   palette <id>
+- node scripts/contract.mjs init --dir <项目> [--palette <id>]   |   extract --dir <项目> [--design-md <DESIGN.md>] --out <草稿>   |   export-md <契约> [--out DESIGN.md]   |   validate <契约> [--dir <项目>]   |   map <契约> [--page <路径>]
+- node scripts/checks.mjs src/ --contract .vismith/contract.json [--json|--format sarif] [--rules CHK-01,CHK-06] [--strict]
+- node scripts/capture.mjs <file.html|url> [--viewports 1280x800,390x844] [--slices] [--scale 1|2] [--out .vismith/captures] [--json] [--strict]
+- node scripts/direction.mjs --help（方向抽签 roll [--register plain|safer|bolder] [--tone light|dark] / pick / recent）
 
 ## 铁律
 1. 契约优先级固定：invariants > a11y 硬规则 > 项目约束 > tokens > 风格偏好。已确认的设计决策不重新发明。
-2. defaults, not bans：类别默认风格是起点不是禁令；用户明确 brief 可推翻任何默认（invariants 除外），推翻时记入 decisions.log.md。
+2. defaults, not bans：类别默认是候选之一；用户点名时按行业水平做。用户明确 brief 可推翻任何默认（invariants 除外），推翻时记入 decisions.log.md。
 3. Refine 红线：最小 diff；不动 invariants；不顺手重构、不顺手换库。
 4. 检查输出中 confidence=heuristic 的发现是"待确认提示"，先向用户/上下文确认再改；confidence=certain 才是确定性错误。
 5. 降级诚实：无 contract -> CHK-01 行级降级并声明；无浏览器/多模态 -> 只做静态检查与知识指导，明确说明未做视觉验证；无 Node -> 指导模式（references/routing.md §5），交付时逐项声明未执行的脚本步骤、契约未经校验。
@@ -42,4 +45,4 @@ description: 真实前端代码库的 UI 设计体系技能。建立并维护机
 ## 安全边界
 脚本均为零依赖 Node ESM，无网络行为、无安装动作；所有副作用限于用户明确指定的项目目录。
 
-详细协议：references/routing.md、contract.md、generate.md、refine.md、redesign.md、critique.md、memory.md
+详细协议：references/routing.md、contract.md、generate.md、refine.md、redesign.md、critique.md、visual-check.md、memory.md

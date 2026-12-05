@@ -3,15 +3,16 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { walkFiles, readText, isUiSource, lineOfIndex } from './lib/fsutil.mjs';
-import { parseColor, contrastRatio, fmtRatio } from './lib/colors.mjs';
+import { parseColor, contrastRatio, fmtRatio, toOklch, fmtOklch } from './lib/colors.mjs';
 import { SKILL_ROOT, runMain } from './lib/cli.mjs';
-import { flattenColorShades } from './lib/twtheme.mjs';
+import { flattenColorShades, flattenCssThemeColors } from './lib/twtheme.mjs';
 
 function parseArgs(argv) {
-  const opts = { paths: [], rules: null, json: false, strict: false };
+  const opts = { paths: [], rules: null, json: false, format: 'text', strict: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--json') opts.json = true;
+    if (a === '--json') { opts.json = true; opts.format = 'json'; }
+    else if (a === '--format') { opts.format = String(argv[++i] || 'text').toLowerCase(); if (opts.format === 'json') opts.json = true; }
     else if (a === '--strict') opts.strict = true;
     else if (a === '--contract') opts.contract = argv[++i];
     else if (a === '--config') opts.config = argv[++i];
@@ -111,10 +112,15 @@ function ruleCHK01(ctx) {
       const r = contrastRatio(a, b);
       if (r < th) findings.push({ id: 'CHK-01', severity: 'error', confidence: 'certain', rule: 'contrast', evidence: { file: '.vismith/contract.json', line: 0, detail: label + ' = ' + fmtRatio(r) + ' < ' + th }, fix_hint: '调整该 token 档位使对比度 >= 4.5:1（用更深的文本中性色或更浅背景）', verify: 'node scripts/contract.mjs validate 后重跑 checks.mjs，CHK-01 无 error' });
     }
-    // v0.3 类名×surface 交叉验证（E2 仲裁坐实：契约未登记的色档曾使检查器全盲）
+    // v0.3 类名×surface 交叉验证（支持 Tailwind v3 tailwind.config.* 与 v4 CSS @theme）
     const twFile = ctx.files.find((f) => /^tailwind\.config\.(js|ts|cjs|mjs)$/i.test(path.basename(f.rel)));
-    if (twFile) {
-      const shades = flattenColorShades(twFile.text);
+    const shades = Object.assign({}, twFile ? flattenColorShades(twFile.text) : {});
+    for (const f of ctx.files) {
+      if (/\.(css|scss)$/i.test(f.rel) && /@theme\b/i.test(f.text)) {
+        Object.assign(shades, flattenCssThemeColors(f.text));
+      }
+    }
+    if (Object.keys(shades).length) {
       const textClassRe = /(?:^|[\s"'`:])(?:placeholder:)?text-([a-z][a-z0-9]*?)-(\d{2,3})\b/g;
       for (const f of ctx.files) {
         if (!MARKUP_RE.test(f.rel) || f === twFile) continue;
@@ -300,17 +306,21 @@ function ruleCHK08(ctx) {
 function ruleCHK09(ctx) {
   const findings = [];
   for (const f of ctx.files) {
-    if (!/\.html$/i.test(f.rel)) continue;
+    if (!MARKUP_RE.test(f.rel)) continue;
+    const isHtmlDoc = /\.html?$/i.test(f.rel);
     let prev = 0;
     const lines = f.text.split('\n');
+    const hRe = /<(h[1-6])(?:\s|>|\/)/gi;
     for (let i = 0; i < lines.length; i++) {
-      const m = /<(h[1-6])[\s>]/i.exec(lines[i]);
-      if (!m) continue;
-      const lv = parseInt(m[1][1], 10);
-      if (prev === 0 && lv !== 1) findings.push(makeFinding('CHK-09', { severity: 'warning', rule: 'heading-order', file: f.rel, line: i + 1, detail: '首个标题为 h' + lv + '（文档级页面应以 h1 锚定）', fixHint: '主标题用 h1；纯片段文档除外', verify: '重跑 checks.mjs，CHK-09 通过' }));
-      else if (prev && lv - prev > 1) findings.push(makeFinding('CHK-09', { severity: 'warning', rule: 'heading-order', file: f.rel, line: i + 1, detail: 'h' + prev + ' → h' + lv + ' 层级跳跃', fixHint: '补齐中间层级或修正标签', verify: '重跑 checks.mjs，CHK-09 通过' }));
-      prev = lv;
-      if (findings.length >= 10) return findings;
+      hRe.lastIndex = 0;
+      let m;
+      while ((m = hRe.exec(lines[i])) !== null) {
+        const lv = parseInt(m[1][1], 10);
+        if (prev === 0 && lv !== 1 && isHtmlDoc) findings.push(makeFinding('CHK-09', { severity: 'warning', rule: 'heading-order', file: f.rel, line: i + 1, detail: '首个标题为 h' + lv + '（文档级页面应以 h1 锚定）', fixHint: '主标题用 h1；纯片段文档除外', verify: '重跑 checks.mjs，CHK-09 通过' }));
+        else if (prev && lv - prev > 1) findings.push(makeFinding('CHK-09', { severity: 'warning', rule: 'heading-order', file: f.rel, line: i + 1, detail: 'h' + prev + ' → h' + lv + ' 层级跳跃', fixHint: '补齐中间层级或修正标签', verify: '重跑 checks.mjs，CHK-09 通过' }));
+        prev = lv;
+        if (findings.length >= 10) return findings;
+      }
     }
   }
   return findings;
@@ -327,15 +337,468 @@ function ruleCHK10(ctx) {
   return [];
 }
 
+// ---------------- CHK-11 命名长相 + 模板默认方向（v0.4，P0-4）----------------
+// 机制借鉴 hallmark gate 65（三轴同时成立才报；处置顺序：先强调色→再纸面→后标题字）与 impeccable 的产物校准做法；
+// 实现与阈值均为自写，并在本仓库真实产物上校准（showcase 3 份 + 两组 baseline 6 份 + E5 16 份）：
+//   命中"纸墨朱砂"的 8 份：纸面 H 81–95（L 0.93–0.99，C 0.009–0.021），强调色 H 27–35（C 0.136–0.211）。
+// 纸面：L ≥ 0.90 且 C ≥ 0.006 且 55 ≤ H ≤ 110 —— 浅、微暖、偏黄（奶白/米白/象牙/亚麻到 CSS beige H≈107，上界 110 即为覆盖它）；
+//   冷灰白 #F8FAFC（C 0.003）、近白 #FBFAF7（C 0.004）不命中；H ≥ 114 的青灰/抹茶纸（E5 C-P2a #E9EAE4）视为另一种材料。
+// 强调色：C ≥ 0.08 且 20 ≤ H ≤ 55 —— 朱砂/赭红/陶土到焦赭（amber-700 H49）；玫红/砖红（H 16–18）与琥珀黄（H ≥ 58）不算。
+// 已知误报方向：品牌主色本身是正红（H≈27 与朱砂不可分）→ 靠留痕豁免出口，不靠阈值。
+const NAMED_LOOK = { paper: { L: 0.9, C: 0.006, H0: 55, H1: 110 }, accent: { C: 0.08, H0: 20, H1: 55 } };
+// 高对比 display 衬线 + 中文宋体类；名单外的 Georgia/Times/Iowan 等靠通用族 serif 兜底规则接住
+const SERIF_FAMILY_RE = /playfair|cormorant|fraunces|instrument serif|newsreader|dm serif|bodoni|moda|didot|garamond|caslon|baskerville|lora|crimson|source serif|spectral|literata|merriweather|prata|marcellus|cinzel|cardo|noto serif|source han serif|思源宋体|宋体|songti|simsun|stsong|ming|明体|mincho|myeongjo|batang/;
+// 首字族是明显黑体/系统体/等宽时，serif 兜底不算衬线（如 Bahnschrift…,STSong,SimSun,serif 实际渲染为黑体）
+const NOT_SERIF_FIRST_RE = /sans|system|segoe ui|pingfang|yahei|hiragino|^inter|roboto|helvetica|arial|bahnschrift|franklin|verdana|tahoma|calibri|aptos|candara|corbel|mono|consolas|menlo|cascadia|courier|symbol/;
+const LEGACY_TEMPLATE_DIRECTION = '简洁数据密集型；低饱和主色 + 高对比数据色';
+const TEMPLATE_PRIMARY = '#2563eb';
+const LITERAL_COLOR_RE = /^(#[0-9a-f]{3,8}|rgba?\(|hsla?\(|oklch\()/i;
+const PAPER_VAR_RES = [/^paper$/, /^page$/, /^bg$/, /^background$/, /^surface$/, /^canvas$/, /^(color-)?(paper|page|bg|background|surface|canvas)$/, /paper|page|surface|canvas|background/];
+const PAPER_VAR_SKIP_RE = /card|panel|raised|sunken|sheet|alt|deep|muted|hover|border|line|overlay|popover|modal|_[2-9]$|-[2-9]$/;
+const ACCENT_VAR_RES = [/^accent$/, /^primary$/, /^(color-)?(brand|vermilion|cinnabar|red|seal|stamp)$/, /^(color-)?accent(-color)?$/, /^(color-)?primary$/, /highlight|emphasis|theme/];
+const ACCENT_VAR_SKIP_RE = /soft|text|on-|dark|light|deep|hover|_[2-9]$|-[2-9]$/;
+const DISPLAY_VAR_RE = /^(font-display|display-font|display|heading-font|font-heading|heading|title-font|font-title|font-serif|serif|headline)$/;
+const NAMED_LOOK_FIX = '疑似已花掉的默认长相：页面干净，却看不出有人为这个产品做过方向决定。按顺序只动一个轴即可离开：① 先换强调色——离开 C≥0.08、色相 20–55 的朱砂/赭红/陶土带（改墨青、钴蓝、深绿，或把强调降为墨色）；② 再换纸面——离开 L≥0.90、色相 55–110 的浅暖黄（改冷灰白、深底或有色纸）；③ 最后换标题字——离开衬线名单（改黑体、等宽或几何无衬线）。brief 确实要求这种材料（出版社、酒庄、真实品牌资产）则在 .vismith/rules.json 写 {"CHK-11":{"files":["**/contract.json"],"reason":"≥12 字的具体依据","evidence":"brief 原文或品牌手册位置"}} 留痕豁免——可凭理由豁免，不允许静默存在';
+
+function familiesOf(stack) {
+  return String(stack || '').split(',').map((p) => p.replace(/^["']+|["']+$/g, '').trim().toLowerCase()).filter(Boolean);
+}
+
+function firstFamilyOf(stack) { return String(stack || '').split(',')[0].replace(/^["']+|["']+$/g, '').trim(); }
+
+function displaySerifHit(stack) {
+  const parts = familiesOf(stack);
+  if (!parts.length) return false;
+  if (parts[0] === 'serif' || SERIF_FAMILY_RE.test(parts[0])) return true;
+  return parts[parts.length - 1] === 'serif' && !parts.includes('sans-serif') && !NOT_SERIF_FIRST_RE.test(parts[0]);
+}
+
+function isNamedPaper(o) { return !!(o && o.L >= NAMED_LOOK.paper.L && o.C >= NAMED_LOOK.paper.C && o.H >= NAMED_LOOK.paper.H0 && o.H <= NAMED_LOOK.paper.H1); }
+function isNamedAccent(o) { return !!(o && o.C >= NAMED_LOOK.accent.C && o.H >= NAMED_LOOK.accent.H0 && o.H <= NAMED_LOOK.accent.H1); }
+
+// 三轴评估 → findings。P/A/F 全中 = warning（reflex，可留痕豁免）；中两条 = info（距命名长相一步）
+function namedLookFindings(paper, accent, display, file) {
+  const po = paper ? toOklch(paper.raw) : null, ao = accent ? toOklch(accent.raw) : null;
+  const P = isNamedPaper(po), A = isNamedAccent(ao), F = displaySerifHit(display && display.raw);
+  const axes = 'paper ' + (paper ? paper.key + ' ' + paper.raw + ' ' + fmtOklch(po) : '未登记') + ' · accent ' + (accent ? accent.key + ' ' + accent.raw + ' ' + fmtOklch(ao) : '未登记') + ' · display ' + (display && display.raw ? '"' + firstFamilyOf(display.raw) + '"' + (displaySerifHit(display.raw) ? '（衬线）' : '') : '未登记');
+  const line = (paper && paper.line) || 0;
+  if (P && A && F) return [makeFinding('CHK-11', { severity: 'warning', confidence: 'heuristic', rule: 'named-look', file, line, detail: '命中命名长相（暖米色纸 + 衬线大标题 + 赭红/朱红强调，三轴同时成立）：' + axes, fixHint: NAMED_LOOK_FIX, verify: '重跑 checks.mjs，CHK-11 named-look 清零，或已在 .vismith/rules.json 留痕豁免（降为 info）' })];
+  const hits = [P && '纸面', A && '强调色', F && '标题字'].filter(Boolean);
+  if (hits.length === 2) return [makeFinding('CHK-11', { severity: 'info', confidence: 'certain', rule: 'named-look', file, line, detail: '距命名长相一步（已命中 ' + hits.join('、') + ' 两轴）：' + axes + ' —— 再换掉其中一轴，避免三轴同时落回默认长相', fixHint: '处置顺序同上：先强调色，再纸面，最后标题字', verify: '' })];
+  return [];
+}
+
+// CHK-11b 模板默认方向：direction 为空 / 等于旧模板文案 / 标题字与主色同时仍是模板默认
+function templateDefaultDirection(contract) {
+  if (!contract) return [];
+  const direction = String((contract.style && contract.style.direction) || '').trim();
+  const display = String((contract.tokens && contract.tokens.typography && contract.tokens.typography.display) || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const primary = String((contract.tokens && contract.tokens.colors && contract.tokens.colors.primary) || '').trim().toLowerCase();
+  const displayDefault = display === '' || display === 'inter, system-ui, sans-serif';
+  const tokensDefault = displayDefault && primary === TEMPLATE_PRIMARY;
+  if (direction === '' || direction === LEGACY_TEMPLATE_DIRECTION) {
+    const why = direction === '' ? 'style.direction 为空' : 'style.direction 仍是旧模板文案"' + LEGACY_TEMPLATE_DIRECTION + '"';
+    return [makeFinding('CHK-11', { severity: 'warning', confidence: 'certain', rule: 'template-default-direction', file: '.vismith/contract.json', line: 0, detail: '契约仍是模板默认值，方向尚未真正决定：' + why + (tokensDefault ? '；typography.display 与 primary 也仍是模板默认' : ''), fixHint: '走 generate §1：先弃用第一联想，列 5–6 个候选，node scripts/direction.mjs roll 抽签后只固化被指派方向，把五行写回 style.direction，再据此定标题字与主色（不给默认推荐）', verify: '重跑 checks.mjs，CHK-11 template-default-direction 清零且 contract.mjs validate 通过' })];
+  }
+  if (tokensDefault) return [makeFinding('CHK-11', { severity: 'warning', confidence: 'certain', rule: 'template-default-direction', file: '.vismith/contract.json', line: 0, detail: '方向已写回，但契约的标题字与主色仍是模板默认值（typography.display 为空或 Inter，primary 为 #2563EB），方向尚未落到 tokens', fixHint: '按 style.direction 定 typography.display（纸面与墨色、标题字声部、强调色带）与 colors.primary；起步数值只作数值，不作方向', verify: '重跑 checks.mjs，CHK-11 template-default-direction 清零' })];
+  return [];
+}
+
+// ---- 静态模式（无契约）：只从样式表可靠取值；取不到就 info 跳过，不制造误报 ----
+function styleBlocks(files) {
+  const out = [];
+  for (const f of files) {
+    if (/\.(css|scss|less|sass)$/i.test(f.rel)) out.push({ rel: f.rel, text: f.text, startLine: 1 });
+    else if (/\.(html?|vue|svelte|astro|jsx|tsx)$/i.test(f.rel)) {
+      const re = /<style[^>]*>([\s\S]*?)<\/style>/gi; let m;
+      while ((m = re.exec(f.text)) !== null) { const base = m.index + m[0].length - m[1].length - 8; out.push({ rel: f.rel, text: m[1], startLine: lineOfIndex(f.text, base) }); }
+    }
+  }
+  return out;
+}
+
+// 自定义属性必须位于声明块内：前面是 { ; 或空白，避免把 .btn--paper:hover 这类选择器当成变量
+function collectCssVars(blocks) {
+  const vars = new Map(); // name -> { raw, rel, line }
+  for (const b of blocks) {
+    // 前导符用 lookbehind 而非消耗匹配，否则同一行内第二个变量（;--red:…）会丢掉前导 ; 
+    const re = /(?:^|(?<=[{\s;]))--([A-Za-z0-9_-]+)\s*:\s*([^;{}]+);/gm; let m;
+    while ((m = re.exec(b.text)) !== null) {
+      const raw = m[2].trim(); const prev = vars.get(m[1]);
+      // 字面量优先：先遇到的 var()/gradient 等非字面量不让位给后面的真实色值
+      if (!prev || (!LITERAL_COLOR_RE.test(prev.raw) && LITERAL_COLOR_RE.test(raw))) vars.set(m[1], { raw, rel: b.rel, line: b.startLine - 1 + lineOfIndex(b.text, m.index) });
+    }
+  }
+  return vars;
+}
+
+// 沿 var(--x) 链取最终值；返回 { raw, rel, line } 或 null
+function resolveCssRef(value, vars) {
+  let s = String(value || '').replace(/!important/ig, '').trim();
+  let prov = null;
+  for (let i = 0; i < 5; i++) {
+    const m = /^var\(\s*--([A-Za-z0-9_-]+)\s*(?:,[^)]*)?\)$/i.exec(s);
+    if (!m) break;
+    const v = vars.get(m[1]);
+    if (!v) return null;
+    s = v.raw; prov = v;
+  }
+  return s ? { raw: s, rel: prov && prov.rel, line: prov && prov.line } : null;
+}
+
+function literalColor(ref) { return ref && LITERAL_COLOR_RE.test(ref.raw) ? ref : null; }
+
+function pickPaperStatic(blocks, vars, files) {
+  for (const b of blocks) {
+    const re = /(?:^|[}\s,])(?:html|body)\s*(?:,[^{]*)?\{([^}]*)\}/g; let m;
+    while ((m = re.exec(b.text)) !== null) {
+      const bg = /background(?:-color)?\s*:\s*([^;]+)/.exec(m[1]);
+      if (!bg) continue;
+      const r = literalColor(resolveCssRef(bg[1], vars));
+      if (r) return { raw: r.raw, rel: r.rel || b.rel, line: r.line || 0, key: 'body{background}' };
+    }
+  }
+  for (const f of files) {
+    if (!/\.html?$/i.test(f.rel)) continue;
+    const bm = /<body[^>]*\bstyle\s*=\s*["']([^"']*)["']/i.exec(f.text);
+    if (bm) { const bg = /background(?:-color)?\s*:\s*([^;]+)/.exec(bm[1]); if (bg && LITERAL_COLOR_RE.test(bg[1].trim())) return { raw: bg[1].trim(), rel: f.rel, line: lineOfIndex(f.text, bm.index), key: 'body[style]' }; }
+    const tb = /<body[^>]*\sbg-\[(#[0-9a-fA-F]{3,8})\]/.exec(f.text);
+    if (tb) return { raw: tb[1], rel: f.rel, line: lineOfIndex(f.text, tb.index), key: 'body.bg-[]' };
+  }
+  for (const re of PAPER_VAR_RES) for (const [name, v] of vars) {
+    const n = name.toLowerCase();
+    if (re.test(n) && !PAPER_VAR_SKIP_RE.test(n)) { const r = literalColor(resolveCssRef(v.raw, vars)); if (r) return { raw: r.raw, rel: r.rel || v.rel, line: r.line || v.line, key: '--' + name }; }
+  }
+  return null;
+}
+
+function pickAccentStatic(blocks, vars) {
+  for (const re of ACCENT_VAR_RES) for (const [name, v] of vars) {
+    const n = name.toLowerCase();
+    if (re.test(n) && !ACCENT_VAR_SKIP_RE.test(n)) { const r = literalColor(resolveCssRef(v.raw, vars)); if (r) return { raw: r.raw, rel: r.rel || v.rel, line: r.line || v.line, key: '--' + name }; }
+  }
+  return null;
+}
+
+function pickDisplayStatic(blocks, vars, files) {
+  for (const b of blocks) {
+    const re = /(?:^|[}\s,])h1\s*(?:,[^{]*)?\{([^}]*)\}/g; let m;
+    while ((m = re.exec(b.text)) !== null) {
+      const ff = /font-family\s*:\s*([^;]+)/.exec(m[1]);
+      if (!ff) continue;
+      const r = resolveCssRef(ff[1], vars);
+      if (r) return { raw: r.raw, rel: r.rel || b.rel, line: r.line || b.startLine - 1 + lineOfIndex(b.text, m.index), key: 'h1{font-family}' };
+    }
+  }
+  for (const f of files) {
+    if (!/\.html?$/i.test(f.rel)) continue;
+    const tag = /<h1([^>]*)>/i.exec(f.text);
+    if (!tag || /style\s*=/i.test(tag[1])) continue;
+    const cls = /class\s*=\s*["']([^"']*)["']/i.exec(tag[1]);
+    if (!cls) continue;
+    // 只认简单类名的字面规则（.hero-title { font-family: ... }），Tailwind 工具类不在此列
+    for (const c of cls[1].split(/\s+/).filter((x) => /^[A-Za-z_][A-Za-z0-9_-]*$/.test(x))) {
+      for (const b of blocks) {
+        const cre = new RegExp('(?:^|[}\\s,])\\.' + c.replace(/[^A-Za-z0-9_-]/g, '') + '\\s*(?:,[^{]*)?\\{([^}]*)\}');
+        const cm = cre.exec(b.text);
+        if (!cm) continue;
+        const ff = /font-family\s*:\s*([^;]+)/.exec(cm[1]);
+        if (!ff) continue;
+        const r = resolveCssRef(ff[1], vars);
+        if (r) return { raw: r.raw, rel: r.rel || b.rel, line: r.line || b.startLine - 1 + lineOfIndex(b.text, cm.index), key: '.' + c + '{font-family}' };
+      }
+    }
+  }
+  for (const [name, v] of vars) {
+    if (DISPLAY_VAR_RE.test(name.toLowerCase())) { const r = resolveCssRef(v.raw, vars); if (r) return { raw: r.raw, rel: r.rel || v.rel, line: r.line || v.line, key: '--' + name }; }
+  }
+  // h1 无自有规则时继承 body 字体
+  for (const b of blocks) {
+    const re = /(?:^|[}\s,])body\s*(?:,[^{]*)?\{([^}]*)\}/g; let m;
+    while ((m = re.exec(b.text)) !== null) {
+      const ff = /font-family\s*:\s*([^;]+)/.exec(m[1]);
+      if (!ff) continue;
+      const r = resolveCssRef(ff[1], vars);
+      if (r) return { raw: r.raw, rel: r.rel || b.rel, line: r.line || 0, key: 'body{font-family}→h1 继承' };
+    }
+  }
+  return null;
+}
+
+function namedLookStatic(files) {
+  const blocks = styleBlocks(files);
+  if (!blocks.length) return [makeFinding('CHK-11', { severity: 'info', confidence: 'certain', rule: 'named-look', file: '-', line: 0, detail: '无契约且无样式表可读，跳过命名长相判定', fixHint: '提供 --contract 或样式文件后重跑', verify: '' })];
+  const vars = collectCssVars(blocks);
+  const paper = pickPaperStatic(blocks, vars, files);
+  const accent = pickAccentStatic(blocks, vars);
+  const display = pickDisplayStatic(blocks, vars, files);
+  const file = (paper && paper.rel) || blocks[0].rel;
+  const missing = [!paper && '纸面', !accent && '强调色', !display && '标题字'].filter(Boolean);
+  if (missing.length === 1 && !display && isNamedPaper(toOklch(paper.raw)) && isNamedAccent(toOklch(accent.raw))) {
+    return [makeFinding('CHK-11', { severity: 'info', confidence: 'certain', rule: 'named-look', file, line: paper.line, detail: '纸面与强调色已命中命名长相，但标题字未能从样式表可靠识别（未见 h1 font-family 字面量或 font-display 变量），不报 warning：paper ' + paper.raw + ' ' + fmtOklch(toOklch(paper.raw)) + ' · accent ' + accent.raw + ' ' + fmtOklch(toOklch(accent.raw)), fixHint: '提供 --contract 可精确校验标题字轴', verify: '' })];
+  }
+  if (missing.length) return [makeFinding('CHK-11', { severity: 'info', confidence: 'certain', rule: 'named-look', file, line: 0, detail: '无契约，样式表未能可靠取到 ' + missing.join('、') + '，跳过命名长相判定（不制造误报）', fixHint: '提供 --contract 可按 tokens 精确校验', verify: '' })];
+  return namedLookFindings(paper, accent, display, file);
+}
+
+function ruleCHK11(ctx) {
+  const findings = templateDefaultDirection(ctx.contract);
+  if (ctx.contract) {
+    const c = ctx.contract.tokens && ctx.contract.tokens.colors || {};
+    const ty = ctx.contract.tokens && ctx.contract.tokens.typography || {};
+    const paperVal = [c.surface_page, c.page, c.background, c.bg, c.canvas, c.surface].find((v) => typeof v === 'string' && v.trim());
+    const paperKey = paperVal ? ['surface_page', 'page', 'background', 'bg', 'canvas', 'surface'].find((k) => c[k] === paperVal) : null;
+    const accentVal = [c.accent, c.primary].find((v) => typeof v === 'string' && v.trim());
+    const accentKey = accentVal === undefined ? null : (typeof c.accent === 'string' && c.accent.trim() ? 'accent' : 'primary');
+    const displayVal = typeof ty.display === 'string' && ty.display.trim() ? ty.display.trim() : '';
+    const missing = [!paperVal && 'tokens.colors.surface', !accentVal && 'tokens.colors.accent/primary', !displayVal && 'tokens.typography.display'].filter(Boolean);
+    // 模板默认方向已报时不再叠加"未登记"提示，避免同一件事说两遍
+    if (missing.length) return findings.length ? findings : findings.concat([makeFinding('CHK-11', { severity: 'info', confidence: 'certain', rule: 'named-look', file: '.vismith/contract.json', line: 0, detail: '契约未登记 ' + missing.join('、') + '，无法判定命名长相，跳过', fixHint: '按 references/contract.md 把纸面、强调色、标题字登记进契约后再跑', verify: '' })]);
+    const paper = paperVal && toOklch(paperVal) ? { raw: paperVal, key: paperKey, line: 0 } : null;
+    const accent = accentVal && toOklch(accentVal) ? { raw: accentVal, key: accentKey, line: 0 } : null;
+    return findings.concat(namedLookFindings(paper, accent, { raw: displayVal }, '.vismith/contract.json'));
+  }
+  return findings.concat(namedLookStatic(ctx.files));
+}
+
+// ---------------- CHK-12 DOM 静态引用一致性（E5 p05 教训：getElementById('x') 误写为 class="x"）----------------
+function ruleCHK12(ctx) {
+  const ids = new Set();
+  const classes = new Set();
+  for (const f of ctx.files) {
+    if (!MARKUP_RE.test(f.rel)) continue;
+    let m;
+    const idRe = /\bid\s*=\s*["']([A-Za-z_][A-Za-z0-9_-]*)["']/g;
+    while ((m = idRe.exec(f.text)) !== null) ids.add(m[1]);
+    const clsRe = /\bclass(?:Name)?\s*=\s*["']([^"']+)["']/g;
+    while ((m = clsRe.exec(f.text)) !== null) {
+      for (const c of m[1].split(/\s+/)) if (c) classes.add(c);
+    }
+  }
+  if (!classes.size) return [];
+  const findings = [];
+  const seen = new Set();
+  const refRe = /(?:document\.getElementById|\$\s*)\(\s*['"]([A-Za-z_][A-Za-z0-9_-]*)['"]\s*\)/g;
+  for (const f of ctx.files) {
+    if (!WITH_JS_RE.test(f.rel)) continue;
+    refRe.lastIndex = 0;
+    let m;
+    while ((m = refRe.exec(f.text)) !== null) {
+      const name = m[1];
+      if (!ids.has(name) && classes.has(name) && !seen.has(f.rel + ':' + name)) {
+        seen.add(f.rel + ':' + name);
+        findings.push(makeFinding('CHK-12', {
+          severity: 'warning', confidence: 'heuristic', rule: 'dom-ref-mismatch',
+          file: f.rel, line: lineOfIndex(f.text, m.index),
+          detail: `脚本按 id 查找 "${name}"，但标记中未见 id="${name}"，却存在同名 class="${name}"（高概率运行时返回 null 导致脚本崩溃）`,
+          fixHint: `确认目标元素应补 id="${name}"，或改用 querySelector('.${name}')`,
+          verify: '修复后重跑 checks.mjs，并运行 capture.mjs 确认无运行时报错'
+        }));
+        if (findings.length >= 10) return findings;
+      }
+    }
+  }
+  return findings;
+}
+
+// ---------------- CHK-13 视觉工艺反模式（Craft Floor tells：粗彩左边框 / 编号戏服 / 重边框叠阴影）----------------
+function ruleCHK13(ctx) {
+  const findings = [];
+  const sideStripeCssRe = /border-left\s*:\s*([3-8])px\s+solid\s+([^;{}]+)/gi;
+  const sideStripeTwRe = /\bborder-l-(?:[348]|\[[3-8]px\])\b/g;
+  const serialCostumeRe = />\s*(?:KPI|STAT|METRIC|CARD|SEC)-0?[1-9]\s*</g;
+  for (const f of ctx.files) {
+    if (STYLE_MARKUP_RE.test(f.rel)) {
+      sideStripeCssRe.lastIndex = 0;
+      let m = sideStripeCssRe.exec(f.text);
+      if (m) {
+        findings.push(makeFinding('CHK-13', {
+          severity: 'warning', confidence: 'heuristic', rule: 'side-stripe-border',
+          file: f.rel, line: lineOfIndex(f.text, m.index),
+          detail: `检测到 ${m[1]}px 粗左边框（border-left: ${m[1]}px solid ${m[2].trim()}）——这是易显陈旧的卡片状态竖条反模式`,
+          fixHint: '去掉粗左边框，改用 6px 状态圆点 + 清晰文字或低饱和微染标签（见 craft-floor-visual.md）',
+          verify: '重跑 checks.mjs，CHK-13 side-stripe-border 清零或留痕豁免'
+        }));
+      }
+      // 同一 CSS 规则块内同时使用实色边框与大偏移 box-shadow（排除 0 0 0 1px 影代边与 focus 环）
+      const blockRe = /([^{}]+)\{([^{}]+)\}/g;
+      let bm;
+      while ((bm = blockRe.exec(f.text)) !== null) {
+        const sel = bm[1], body = bm[2];
+        if (/:focus/i.test(sel)) continue;
+        if (/\bborder\s*:\s*[12]px\s+solid\s+#[0-9a-fA-F]{3,6}\b/.test(body) && /\bbox-shadow\s*:\s*0\s+(?:[2-9]|[1-9]\d+)px\s+(?:[4-9]|[1-9]\d+)px/i.test(body)) {
+          findings.push(makeFinding('CHK-13', {
+            severity: 'warning', confidence: 'heuristic', rule: 'heavy-border-on-shadow',
+            file: f.rel, line: lineOfIndex(f.text, bm.index),
+            detail: `规则 "${sel.trim().slice(0, 40)}" 同时叠加实色边框与明显投影（破坏表面阶梯，易显厚重）`,
+            fixHint: '边框与投影二选一：浅底用极淡 rgba 边或 0 0 0 1px 影代边；深底用明度阶梯无投影',
+            verify: '重跑 checks.mjs，CHK-13 清零'
+          }));
+          break;
+        }
+      }
+    }
+    if (MARKUP_RE.test(f.rel)) {
+      sideStripeTwRe.lastIndex = 0;
+      const tm = sideStripeTwRe.exec(f.text);
+      if (tm) {
+        findings.push(makeFinding('CHK-13', {
+          severity: 'warning', confidence: 'heuristic', rule: 'side-stripe-border',
+          file: f.rel, line: lineOfIndex(f.text, tm.index),
+          detail: `检测到 Tailwind 粗左边框类 ${tm[0]}（易显陈旧的卡片状态竖条反模式）`,
+          fixHint: '改用 6px 状态圆点 + 文字或统一细边/微染底',
+          verify: '重跑 checks.mjs，CHK-13 清零'
+        }));
+      }
+      serialCostumeRe.lastIndex = 0;
+      const sm = serialCostumeRe.exec(f.text);
+      if (sm) {
+        findings.push(makeFinding('CHK-13', {
+          severity: 'warning', confidence: 'heuristic', rule: 'serial-marker-costume',
+          file: f.rel, line: lineOfIndex(f.text, sm.index),
+          detail: `检测到装饰性编号标签 ${sm[0].slice(1, -1).trim()}（非真实顺序的编号戏服会拉低现代产品质感）`,
+          fixHint: '删除 KPI-01/STAT-01 等装饰编号，只保留指标本身语义',
+          verify: '重跑 checks.mjs，CHK-13 清零'
+        }));
+      }
+    }
+    if (findings.length >= 10) return findings;
+  }
+  return findings;
+}
+
+// ---------------- CHK-14 色彩克制与材质纪律（OKLCH 画布彩度上限 / 暗底亮青 / 紫蓝渐变 / 多高饱和撞色）----------------
+function ruleCHK14(ctx) {
+  const findings = [];
+  const dirText = String((ctx.contract && ctx.contract.style && ctx.contract.style.direction) || '');
+  const isDrenched = /\bdrenched\b/i.test(dirText);
+  const blocks = styleBlocks(ctx.files);
+  const vars = collectCssVars(blocks);
+
+  // 1. 取得主画布与强调色（契约优先，无契约走静态表）
+  let paperRaw = null, paperFile = '.vismith/contract.json', paperLine = 0;
+  let accentRaw = null;
+  if (ctx.contract && ctx.contract.tokens && ctx.contract.tokens.colors) {
+    const c = ctx.contract.tokens.colors;
+    paperRaw = [c.surface_page, c.page, c.background, c.bg, c.canvas, c.surface].find((v) => typeof v === 'string' && v.trim()) || null;
+    accentRaw = [c.accent, c.primary].find((v) => typeof v === 'string' && v.trim()) || null;
+  } else if (blocks.length) {
+    const p = pickPaperStatic(blocks, vars, ctx.files);
+    const a = pickAccentStatic(blocks, vars);
+    if (p) { paperRaw = p.raw; paperFile = p.rel; paperLine = p.line; }
+    if (a) accentRaw = a.raw;
+  }
+
+  const po = paperRaw ? toOklch(paperRaw) : null;
+  const ao = accentRaw ? toOklch(accentRaw) : null;
+
+  // 14a: 主画布彩度上限（非 drenched 姿态下 OKLCH C > 0.020 易显彩色壁纸/业余感）
+  if (po && !isDrenched && po.C > 0.020) {
+    findings.push(makeFinding('CHK-14', {
+      severity: 'warning', confidence: 'heuristic', rule: 'canvas-over-tinted',
+      file: paperFile, line: paperLine,
+      detail: `主画布 ${paperRaw} 彩度偏高（${fmtOklch(po)}，C=${po.C.toFixed(3)} > 0.020），易显彩色壁纸/廉价感`,
+      fixHint: '运行 node scripts/contract.mjs palettes 选用低彩度微染中性画布（C <= 0.015）；若 brief 明确要求强色底则在 rules.json 留痕豁免',
+      verify: '重跑 checks.mjs，CHK-14 canvas-over-tinted 清零'
+    }));
+  }
+
+  // 14b: 暗底亮青（hallmark Gate 2a：深底配高饱和青/天蓝易显老旧科技模板或 Flash 课件感）
+  if (po && po.L < 0.30 && ao && ao.C >= 0.11 && ao.H >= 185 && ao.H <= 235) {
+    findings.push(makeFinding('CHK-14', {
+      severity: 'warning', confidence: 'heuristic', rule: 'cyan-on-dark',
+      file: paperFile, line: paperLine,
+      detail: `深底（${paperRaw}）配高饱和亮青强调色（${accentRaw} ${fmtOklch(ao)}）命中暗底亮青反模式`,
+      fixHint: '改用 contract.mjs palettes --tone dark 中的高级暗场配色（高对比纯白主钮、静谧靛、克制冷翡翠或哑光暖铜）',
+      verify: '重跑 checks.mjs，CHK-14 cyan-on-dark 清零'
+    }));
+  }
+
+  // 14c: 紫蓝/紫粉渐变（经典 AI slop 特征）
+  const gradRe = /(?:linear|radial)-gradient\s*\(([^)]+)\)/gi;
+  const purpleRe = /#(?:6366f1|7c3aed|8b5cf6|a855f7|9333ea|c084fc|6d28d9|5b21b6|7e22ce)\b/i;
+  const bluePinkRe = /#(?:3b82f6|2563eb|06b6d4|38bdf8|ec4899|f43f5e|0ea5e9)\b/i;
+  for (const f of ctx.files) {
+    if (!STYLE_MARKUP_RE.test(f.rel)) continue;
+    gradRe.lastIndex = 0;
+    let gm;
+    while ((gm = gradRe.exec(f.text)) !== null) {
+      if (purpleRe.test(gm[1]) && bluePinkRe.test(gm[1])) {
+        findings.push(makeFinding('CHK-14', {
+          severity: 'warning', confidence: 'heuristic', rule: 'purple-blue-gradient',
+          file: f.rel, line: lineOfIndex(f.text, gm.index),
+          detail: '检测到高饱和紫蓝/紫粉渐变（典型 AI 模板特征）',
+          fixHint: '改用纯色表面阶梯或单色相极淡面积洗色，避免紫蓝/紫粉装饰渐变',
+          verify: '重跑 checks.mjs，CHK-14 purple-blue-gradient 清零'
+        }));
+        break;
+      }
+    }
+  }
+
+  // 14d: 多高饱和色相撞车（同一页面非语义变量中同时存在 >= 4 个不同色相桶的 C >= 0.125 高饱和色）
+  const SEMANTIC_SKIP = /success|ok|green|warn|amber|yellow|danger|error|fail|red|err/i;
+  const buckets = new Set();
+  const sampleColors = [];
+  for (const [name, v] of vars) {
+    if (SEMANTIC_SKIP.test(name)) continue;
+    const o = toOklch(v.raw);
+    if (o && o.C >= 0.125) {
+      const b = Math.floor(o.H / 40);
+      if (!buckets.has(b)) { buckets.add(b); sampleColors.push(`--${name}=${v.raw}`); }
+    }
+  }
+  if (buckets.size >= 4) {
+    findings.push(makeFinding('CHK-14', {
+      severity: 'warning', confidence: 'heuristic', rule: 'multi-hue-clash',
+      file: blocks[0] ? blocks[0].rel : paperFile, line: 0,
+      detail: `样式中同时声明了 ${buckets.size} 组高饱和不同色相（${sampleColors.slice(0, 4).join(', ')}），易产生多色抢戏`,
+      fixHint: '收束到 1 个主信号色 + 低饱和协调数据色阶（参考 contract.mjs palettes）',
+      verify: '重跑 checks.mjs，CHK-14 multi-hue-clash 清零'
+    }));
+  }
+
+  return findings;
+}
+
 const RULES = [
   { id: 'CHK-01', fn: ruleCHK01 }, { id: 'CHK-02', fn: ruleCHK02 }, { id: 'CHK-03', fn: ruleCHK03 },
   { id: 'CHK-04', fn: ruleCHK04 }, { id: 'CHK-05', fn: ruleCHK05 }, { id: 'CHK-06', fn: ruleCHK06 }, { id: 'CHK-07', fn: ruleCHK07 },
-  { id: 'CHK-08', fn: ruleCHK08 }, { id: 'CHK-09', fn: ruleCHK09 }, { id: 'CHK-10', fn: ruleCHK10 }
+  { id: 'CHK-08', fn: ruleCHK08 }, { id: 'CHK-09', fn: ruleCHK09 }, { id: 'CHK-10', fn: ruleCHK10 },
+  { id: 'CHK-11', fn: ruleCHK11 }, { id: 'CHK-12', fn: ruleCHK12 }, { id: 'CHK-13', fn: ruleCHK13 },
+  { id: 'CHK-14', fn: ruleCHK14 }
 ];
+
+function toSarif(payload) {
+  const levelMap = { error: 'error', warning: 'warning', info: 'note' };
+  const ruleMap = new Map();
+  for (const f of payload.findings) {
+    if (!ruleMap.has(f.id)) ruleMap.set(f.id, { id: f.id, name: f.rule || f.id, shortDescription: { text: f.rule || f.id } });
+  }
+  return {
+    $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+    version: '2.1.0',
+    runs: [{
+      tool: { driver: { name: 'vismith-checks', version: '0.3.0', rules: [...ruleMap.values()] } },
+      results: payload.findings.map((f) => ({
+        ruleId: f.id,
+        level: levelMap[f.severity] || 'note',
+        message: { text: f.evidence.detail + (f.fix_hint ? ' | Fix: ' + f.fix_hint : '') },
+        locations: f.evidence.file && f.evidence.file !== '-' ? [{
+          physicalLocation: {
+            artifactLocation: { uri: String(f.evidence.file).replace(/\\/g, '/') },
+            region: { startLine: Math.max(1, Number(f.evidence.line) || 1) }
+          }
+        }] : [],
+        properties: { confidence: f.confidence, tier: f.tier, rule: f.rule }
+      }))
+    }]
+  };
+}
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (!opts.paths.length) { console.error('用法：node scripts/checks.mjs <paths...> [--contract F] [--json] [--rules a,b] [--strict]'); process.exit(2); }
+  if (!opts.paths.length) { console.error('用法：node scripts/checks.mjs <paths...> [--contract F] [--json|--format sarif] [--rules a,b] [--config F] [--strict]'); process.exit(2); }
   let contract = null;
   if (opts.contract) { try { contract = JSON.parse(await fs.readFile(opts.contract, 'utf8')); } catch (e) { console.error('contract 读取失败: ' + e.message); process.exit(2); } }
   const cfgPath = opts.config || path.join(process.cwd(), '.vismith', 'rules.json');
@@ -345,6 +808,7 @@ async function main() {
   for (const f of fileInfos) files.push({ rel: f.rel, text: await readText(f.path) });
   const ctx = { files, contract, ignores };
   const findings = [];
+  const matchedIgnoreKeys = new Set();
   for (const r of RULES) {
     if (opts.rules && !opts.rules.includes(r.id)) continue;
     let out = [];
@@ -353,6 +817,7 @@ async function main() {
       fd.tier = tierOf(fd);
       const ign = ignored(fd.id, String(fd.evidence.file), ignores);
       if (ign) {
+        matchedIgnoreKeys.add(fd.id);
         if (fd.tier === 'floor') {
           fd.evidence.detail += '（豁免被拒：该发现为 floor 级（确定性 error），不可豁免——修复它）';
         } else if (effectiveLen(ign.reason) < 12) {
@@ -365,6 +830,19 @@ async function main() {
       findings.push(fd);
     }
   }
+  // 失效豁免提醒（仅全量扫描时，避免 --rules 子集扫描误报）
+  if (!opts.rules && ignores && typeof ignores === 'object') {
+    for (const key of Object.keys(ignores)) {
+      if (/^CHK-\d+$/i.test(key) && !matchedIgnoreKeys.has(key.toUpperCase())) {
+        findings.push(makeFinding(key.toUpperCase(), {
+          severity: 'info', confidence: 'certain', rule: 'unused-ignore',
+          file: path.relative(process.cwd(), cfgPath) || '.vismith/rules.json', line: 0,
+          detail: `rules.json 中的豁免条目 ${key} 本次未命中任何发现（可能已修复或路径已失效，建议清理）`,
+          fixHint: '从 .vismith/rules.json 移除不再需要的豁免条目', verify: ''
+        }));
+      }
+    }
+  }
   const order = { error: 0, warning: 1, info: 2 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);
   const summary = { error: 0, warning: 0, info: 0 };
@@ -374,7 +852,8 @@ async function main() {
     target: opts.paths, contract_present: !!contract, files_scanned: files.length,
     summary, findings
   };
-  if (opts.json) console.log(JSON.stringify(payload, null, 2));
+  if (opts.format === 'sarif') console.log(JSON.stringify(toSarif(payload), null, 2));
+  else if (opts.json || opts.format === 'json') console.log(JSON.stringify(payload, null, 2));
   else {
     console.log('Vismith 静态检查：' + files.length + ' 个文件' + (contract ? '（含契约）' : '（无契约，部分规则降级）'));
     console.log('error ' + summary.error + ' | warning ' + summary.warning + ' | info ' + summary.info);

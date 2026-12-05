@@ -1,0 +1,81 @@
+{
+  "brief": "为独立咖啡馆主理人做的会员复购小程序",
+  "first_idea": "通用小程序首页：轮播图 + 金刚区 + 底部 Tab + 优惠券弹窗",
+  "rut": [
+    "咖啡品类永远会出的页面：深棕配色 + 咖啡豆插画 + 拉花摄影大图",
+    "它可预测的反面：故意做旧、噪点满屏、字号小到看不清的所谓高级感",
+    "brief 的字面联想：会员卡 = 电子卡包浮层，复购 = 集点进度条"
+  ],
+  "candidates": [
+    {
+      "title": "纸面集点卡",
+      "family": "纸",
+      "idea": "手冲吧台边的纸质集点卡：到店一次盖一章，纸张的磨损本身记录复购次数",
+      "paper": "#F6F1E7 米白手工纸",
+      "display_font": "\"Noto Serif SC\", \"Songti SC\", \"Noto Serif CJK SC\", \"SimSun\", serif",
+      "accent": "#B4532A 砖红印章色",
+      "skeleton": "顶部店名 + 居中大号集点卡 + 下方今日豆单两列",
+      "paper_tone": "light",
+      "paper_hue": "yellow",
+      "display_class": "text-serif",
+      "accent_band": "red-orange",
+      "commitment": "committed"
+    },
+    {
+      "title": "麻袋织唛",
+      "family": "织物",
+      "idea": "生豆麻袋上的织唛标签：粗线经纬对应豆种与产地，缝线走向就是信息分组",
+      "paper": "#EDE7DC 本色亚麻",
+      "display_font": "\"Source Han Sans\", \"PingFang SC\", \"Noto Sans CJK SC\", \"Microsoft YaHei\", sans-serif",
+      "accent": "#2F5D50 深松绿",
+      "skeleton": "左栏豆种织唛标签 + 右栏冲煮参数表 + 底部缝线分隔",
+      "paper_tone": "light",
+      "paper_hue": "neutral",
+      "display_class": "sans",
+      "accent_band": "green",
+      "commitment": "restrained"
+    },
+    {
+      "title": "烘焙机铭牌",
+      "family": "金属",
+      "idea": "烘焙机的黄铜铭牌：蚀刻编号对应批次，金属拉丝的反光提醒这是工业设备而非生活方式海报",
+      "paper": "dark 近黑铸铁底",
+      "display_font": "\"Oswald\", \"Arial Narrow\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+      "accent": "#C9A227 黄铜金",
+      "skeleton": "深色底 + 铭牌式批次卡横向滑动 + 右下角批次号",
+      "paper_tone": "dark",
+      "paper_hue": "orange",
+      "display_class": "condensed",
+      "accent_band": "yellow",
+      "commitment": "full-palette"
+    },
+    {
+      "title": "点单屏订单流",
+      "family": "屏幕",
+      "idea": "吧台点单屏的订单流：等宽数字与状态灯对应出杯进度，店员不需要解释就会用",
+      "paper": "#0E1116 近黑屏幕",
+      "display_font": "\"JetBrains Mono\", ui-monospace, \"Sarasa Mono SC\", \"Noto Sans Mono CJK SC\", monospace",
+      "accent": "#38BDF8 屏幕青",
+      "skeleton": "全屏订单流列表 + 右下角取餐号大字 + 顶部状态灯排",
+      "paper_tone": "dark",
+      "paper_hue": "blue",
+      "display_class": "mono",
+      "accent_band": "cyan",
+      "commitment": "restrained"
+    },
+    {
+      "title": "风味标本册",
+      "family": "自然",
+      "idea": "植物标本册的压叶与手写批注：一页一个豆种，风味笔记直接写在叶子旁边",
+      "paper": "#E8EFE4 灰绿标本纸",
+      "display_font": "\"Caveat\", \"Ma Shan Zheng\", \"Kaiti SC\", \"KaiTi\", cursive",
+      "accent": "#7C3AED 紫罗兰墨水",
+      "skeleton": "标本式左图右注 + 底部风味轮 + 翻页式豆种切换",
+      "paper_tone": "saturated",
+      "paper_hue": "multi",
+      "display_class": "handwritten",
+      "accent_band": "multi",
+      "commitment": "drenched"
+    }
+  ]
+}

@@ -17,7 +17,7 @@
           memory.md        # .vismith/ 读写与决策记录协议
         scripts/
           lib/ frontmatter.mjs  colors.mjs  fsutil.mjs
-          search.mjs       contract.mjs   checks.mjs
+          search.mjs       contract.mjs   checks.mjs   direction.mjs
           budget.mjs       # token 预算校验（开发期工具，AGENT 不主动调用）
         assets/
           contract.schema.json
@@ -36,7 +36,7 @@
 | H3 | 检索不做持久索引，每次冷扫描内存建索引 | ≤500 条目冷扫描 <100ms；省去缓存失效问题 |
 | H4 | checks.mjs 永不非零退出（--strict 除外），结果只在 JSON/摘要里 | Agent 调用不应因"发现问题"而视为命令失败 |
 | H5 | 脚本入口统一 node scripts/x.mjs，无 shebang、无 bin | 跨平台（ADR-8）且零安装 |
-| H6 | token 预算：SKILL.md 8KB / 每个 reference 6KB / 每个知识条目 3KB，budget.mjs 校验超限即失败 | ADR-13（impeccable 实证） |
+| H6 | token 预算：SKILL.md 8KB / 每个 reference 8KB（2026-11-29 由 6KB 升档，ADR-16）/ 每个知识条目 3KB，budget.mjs 校验超限即失败 | ADR-13（impeccable 实证） |
 
 ## 3. 模块设计
 
@@ -95,8 +95,13 @@ v0.1 种子（目标 30–60 条）：
 SOURCES.md 行格式：id | url | commit | license | author | adapted-scope | verifiedAt（升格自 ui-ux-pro-max provenance 结构）
 
 ### 3.7 Token 预算与校验（ADR-13）
-assets/budget.json：{ "SKILL.md": 8192, "references/*.md": 6144, "assets/knowledge/*.md": 3072, "assets/synonyms.json": 4096 }
+assets/budget.json：{ "SKILL.md": 8192, "references/*.md": 8192, "assets/knowledge/*.md": 3072, "assets/synonyms.json": 4096 }
 scripts/budget.mjs 扫描超限即 exit 1（挂入 npm test 流程；Skill 运行时不调用）。
+
+### 3.8 方向抽签（ADR-15，scripts/direction.mjs）
+CLI：direction.mjs roll --file <candidates.json> [--dir D] [--key K] | pick --file F --index N [--dir D] | recent [--dir D] [--limit N]
+候选由模型列出并按自身偏好排序；脚本校验（5–6 个、材料族 ≤2、四个标签轴同取值 ≤2、骨架互异、restrained ≤2）后指派序号 = 3 + floor(u·(n−2))，u 取自 SHA-256(key)。产物：.vismith/direction-cards.html（示意卡，零外部资源）、.vismith/builds.json（抽签记录，recent 读取并打印四标签供跨构建对照）。
+CHK-11（ADR-16）在契约模式读取同一组 token 判定命名长相，只产生 warning/info。
 
 ## 4. 测试计划（tests/，node:test）
 - frontmatter：合法/非法（嵌套、缺 key、坏数组）用例
@@ -117,20 +122,19 @@ P2（可延）：eval/ 场景集、检索回归基线固化
 - Node >= 18（fs/promises、URL、structuredClone）；Windows/Unix 路径均用 path.join/normalize；无 shebang
 - 安装链路：仓库根布局即 skills add 可消费形态（Phase 1 impeccable 实证：tracked 目录零构建可装）；skills CLI 子路径行为 W5 实测
 
-## 7. v0.3 capture.mjs 视觉闭环设计（草案，2026-11-22；行为借鉴 hallmark render 层，重写不抄代码）
+## 7. v0.3 capture.mjs 视觉闭环设计（已实现 2026-12-05；零依赖 CDP）
 
-**定位**：可选渲染层检查器。无浏览器时全链路优雅降级（exit 0 + 明确声明），不阻塞静态流程。
+**定位**：可选渲染层检查器与逐屏截图工具。无浏览器时全链路优雅降级（exit 0 + 明确声明），不阻塞静态流程。
 
-**技术路径**：puppeteer-core（devDependencies 不入 skill 包）+ 本机 Chrome 多路径探测（Windows 注册表/Program Files/Unix which；探测失败→降级）。启动参数固定 headless+--force-device-scale-factor=1，杜绝环境漂移。
+**技术路径**：纯 Node ESM 零依赖（ADR-1，不依赖 puppeteer/playwright）——自动探测本机 Chrome / Edge / Chromium，经 `--headless=new --force-device-scale-factor=1 --remote-debugging-port=0` 与原生 CDP 通信（Node 21+ 用内置 WebSocket，Node 18–20 退回内置 RFC-6455 实现）；本地 `.html` 自动起临时 `127.0.0.1:0` 静态服务。
 
-**采集**：对目标页面按 8 档宽度（320/375/480/768/1024/1280/1536/1920）截图 + DOM 度量（元素盒模型/文本节点前景背景），产物写目标项目 `.vismith/captures/<date>-<w>.png`（git 可追踪，供多模态复核）。
+**采集**：默认 `1280x800,390x844` 双视口截图 + DOM 度量；支持 `--slices` 按视口高度逐屏切原尺寸图用于有界视觉打磨环，产物写目标项目 `.vismith/captures/`。
 
-**确定性视觉 gate**（把视觉问题转为可计算阈值，hallmark 思想）：
-- V-01 渲染对比度：文本节点 fg/bg 取 DOM 计算样式（隐藏文字取有效背景中位数）→ WCAG 实算（与 CHK-01 同数学）
-- V-02 hero 占比：首屏主视觉宽高比区间检查
-- V-03 fold 内容密度：首屏词数上限（按产品类别分档，marketing 宽/data-intensive 窄）
-- V-04 横向溢出：document.scrollWidth > viewport 视为失败（CHK-07 的渲染级版本）
+**确定性视觉 gate**（V-01 ~ V-05，全部 floor 级 `error/certain`）：
+- V-01 `render-contrast`：DOM `getComputedStyle` 文本前景 × 有效不透明背景（canvas 采样兼容 `oklch`/CSS 变量）→ WCAG 实算（正文 4.5 / 大字 3.0）
+- V-02 `horizontal-overflow`：`scrollWidth > innerWidth + 1` 并定位最宽越界元素
+- V-03 `runtime-error`：加载期未捕获异常与 `console.error`
+- V-04 `broken-media`：可见 `<img>` 加载失败（`naturalWidth === 0`）
+- V-05 `blank-or-hidden-fold`：首屏无任何可见文本与图形，或 ≥60% 主要区块卡在 `opacity:0`（直击 E5 p05 类静态全过但渲染空白缺陷）
 
-**输出协议**：与 checks.mjs 同构 findings schema（id V-xx/severity/confidence/tier/evidence{viewport+selector}/fix_hint/verify），复用 Floor/Reflex 豁免通道与 rules.json。
-
-**边界**：不开发视觉模型；截图仅供宿主多模态按 critique.md 协议复核；不做像素 diff 判设计好坏（只测可计算阈值）。实现排期 v0.3 波 2。
+**输出协议**：与 `checks.mjs` 同构 findings schema，复用 Floor/Reflex 豁免通道与 `rules.json`。

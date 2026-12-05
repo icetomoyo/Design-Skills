@@ -128,5 +128,27 @@
     "数据可视化",
     "visualization",
     "data viz"
+  ],
+  "signature": [
+    "签名",
+    "标志性",
+    "signature"
+  ],
+  "craft": [
+    "工艺",
+    "视觉底线",
+    "表面阶梯",
+    "surface ladder",
+    "craft floor"
+  ],
+  "archetype": [
+    "原型",
+    "视觉原型",
+    "现代风格",
+    "modern ui",
+    "dark console",
+    "linear",
+    "vercel",
+    "stripe"
   ]
 }
