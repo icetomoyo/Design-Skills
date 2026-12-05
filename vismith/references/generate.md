@@ -8,8 +8,8 @@
 **1.1 适用判断**：contract.style.direction 为空或仍是模板占位，且 brief 没同时钉死风格与首屏体验 → 走 1.2–1.7。不抽签的两种情况：① brief 同时钉死风格与首屏体验，照做；② 用户点名类别默认风格，拿 2–3 个同类产品作工艺标尺做到行业水平，用户原话与标尺产品记入 decisions.log.md 的依据列。两种情况都把五行（或 brief 原话）写回 contract.style.direction，再做 1.7 的换名测试；对照 spent-looks，命中是 brief 的要求就按 §5 留证豁免。
 完成判据：能指出依据（契约字段值或 brief 原话），且 style.direction 非占位。
 
-**1.2 检索与回忆**：① 跑 search.mjs；② 读 `craft-floor-visual.md`、`archetypes-modern-ui.md`、`spent-looks.md`；③ 跑 `node scripts/contract.mjs palettes --product-type <类别> --limit 12 --dir <项目根>` 按需检索 30 套预校准色板（含近期已用标记，选中后用 `palette <id>` 看 `craft_notes`；项目自带 `DESIGN.md` 时先走 `contract.mjs extract`）并跑 `direction.mjs recent`。
-完成判据：已读上述知识并查看可用色板。
+**1.2 检索与回忆**：① 跑 search.mjs；② 读 `craft-floor-visual.md`、`archetypes-modern-ui.md`、`spent-looks.md`；③ 跑 `contract.mjs palettes --product-type <类别> --limit 12 --dir <项目根>` 查 30 套色板（自带 `DESIGN.md` 先 `extract`）并跑 `direction.mjs recent`；若用户要趣味/立体/玻璃/复古/硬件风或 `creative`/`consumer-app` 需探索材质，再跑 `contract.mjs surfaces`（日常默认 `clean-layered`）。
+完成判据：已读知识并查看可用色板/表面。
 
 **1.3 套路槽与第一联想**（只记录，不进候选）：写下这个品类不加思考永远会出的页面、它可预测的反面、brief 字面联想出的画面（合称套路槽），以及自己为这个 brief 最先想到的配色与标题字（第一联想），填入 candidates.json 的 rut 与 first_idea。
 完成判据：每格是具体名词，不是形容词。
@@ -17,8 +17,8 @@
 **1.4 列候选**：5–6 个，按偏好排序；**每个候选优先从 `contract.mjs palettes` 挑一套未近期使用且彼此不重复的预校准色板（填入 `palette` 字段与对应色值，绝不临场胡编彩色壁纸或暗底亮青）**。多样性靠**不同交互骨架、材料世界、字体声部与信号色带**拉开，允许全部候选都用低彩度中性/微染画布与 `restrained` 克制用色。`operate`/`read` 先落现代产品壳，禁穿道具戏服。每项写素材句（含 brief 名词）/ 纸面 / 标题字 / 强调色 / 骨架 / 投入度 / family / palette。
 完成判据：每条含 brief 名词；≥3 材料族；色板彼此不重复且避开最近已用色板。
 
-**1.5 抽签**：运行 `node scripts/direction.mjs roll --file .vismith/candidates.json`（指定明暗加 `--tone light|dark`；求稳加 `--register safer`，求大胆加 `--register bolder`）。抽中后用 `contract.mjs init --dir <项目> --palette <id> --force` 注入色板。默认序号 ≥3；仅事实错误可重抽。无 Node 退化：秒数对 `(n−2)` 取模加 3。
-完成判据：拿到序号与 key，色板已入契约。
+**1.5 抽签**：运行 `node scripts/direction.mjs roll --file .vismith/candidates.json`（指定明暗加 `--tone light|dark`；求稳 `--register safer`，大胆 `--register bolder`）。抽中后用 `contract.mjs init --dir <项目> --palette <id> [--surface <id>] --force` 注入（启用非默认表面时须读 `contract.mjs surface <id>` 落实 `a11y_guardrails`）。默认序号 ≥3；仅事实错误可重抽。无 Node 退化：秒数对 `(n−2)` 取模加 3。
+完成判据：拿到序号与 key，色板与表面已入契约。
 
 **1.6 回复首段**：默认继续做被指派方向，但首段先给三行 + 示意图，让用户一眼能改：
 - 被指派：#k《标题》— 纸面 / 标题字 / 强调色 / 素材一句

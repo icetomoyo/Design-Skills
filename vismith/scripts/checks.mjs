@@ -602,8 +602,11 @@ function ruleCHK12(ctx) {
 }
 
 // ---------------- CHK-13 视觉工艺反模式（Craft Floor tells：粗彩左边框 / 编号戏服 / 重边框叠阴影）----------------
+const FRAMED_SHADOW_SURFACES = new Set(['tactile-hardware', 'neobrutalism', 'candy-arcade', 'risograph-bauhaus', 'retro-os', 'crt-synth']);
 function ruleCHK13(ctx) {
   const findings = [];
+  const declaredSurface = String((ctx.contract && ctx.contract.style && ctx.contract.style.surface) || '').toLowerCase();
+  const allowsFramedShadow = FRAMED_SHADOW_SURFACES.has(declaredSurface);
   const sideStripeCssRe = /border-left\s*:\s*([3-8])px\s+solid\s+([^;{}]+)/gi;
   const sideStripeTwRe = /\bborder-l-(?:[348]|\[[3-8]px\])\b/g;
   const serialCostumeRe = />\s*(?:KPI|STAT|METRIC|CARD|SEC)-0?[1-9]\s*</g;
@@ -620,21 +623,23 @@ function ruleCHK13(ctx) {
           verify: '重跑 checks.mjs，CHK-13 side-stripe-border 清零或留痕豁免'
         }));
       }
-      // 同一 CSS 规则块内同时使用实色边框与大偏移 box-shadow（排除 0 0 0 1px 影代边与 focus 环）
-      const blockRe = /([^{}]+)\{([^{}]+)\}/g;
-      let bm;
-      while ((bm = blockRe.exec(f.text)) !== null) {
-        const sel = bm[1], body = bm[2];
-        if (/:focus/i.test(sel)) continue;
-        if (/\bborder\s*:\s*[12]px\s+solid\s+#[0-9a-fA-F]{3,6}\b/.test(body) && /\bbox-shadow\s*:\s*0\s+(?:[2-9]|[1-9]\d+)px\s+(?:[4-9]|[1-9]\d+)px/i.test(body)) {
-          findings.push(makeFinding('CHK-13', {
-            severity: 'warning', confidence: 'heuristic', rule: 'heavy-border-on-shadow',
-            file: f.rel, line: lineOfIndex(f.text, bm.index),
-            detail: `规则 "${sel.trim().slice(0, 40)}" 同时叠加实色边框与明显投影（破坏表面阶梯，易显厚重）`,
-            fixHint: '边框与投影二选一：浅底用极淡 rgba 边或 0 0 0 1px 影代边；深底用明度阶梯无投影',
-            verify: '重跑 checks.mjs，CHK-13 清零'
-          }));
-          break;
+      // 同一 CSS 规则块内同时使用实色边框与大偏移 box-shadow（排除 0 0 0 1px 影代边、focus 环与已显式声明的硬框立体表面语法）
+      if (!allowsFramedShadow) {
+        const blockRe = /([^{}]+)\{([^{}]+)\}/g;
+        let bm;
+        while ((bm = blockRe.exec(f.text)) !== null) {
+          const sel = bm[1], body = bm[2];
+          if (/:focus/i.test(sel)) continue;
+          if (/\bborder\s*:\s*[12]px\s+solid\s+#[0-9a-fA-F]{3,6}\b/.test(body) && /\bbox-shadow\s*:\s*0\s+(?:[2-9]|[1-9]\d+)px\s+(?:[4-9]|[1-9]\d+)px/i.test(body)) {
+            findings.push(makeFinding('CHK-13', {
+              severity: 'warning', confidence: 'heuristic', rule: 'heavy-border-on-shadow',
+              file: f.rel, line: lineOfIndex(f.text, bm.index),
+              detail: `规则 "${sel.trim().slice(0, 40)}" 同时叠加实色边框与明显投影（破坏表面阶梯，易显厚重）`,
+              fixHint: '边框与投影二选一：浅底用极淡 rgba 边或 0 0 0 1px 影代边；深底用明度阶梯无投影',
+              verify: '重跑 checks.mjs，CHK-13 清零'
+            }));
+            break;
+          }
         }
       }
     }

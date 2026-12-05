@@ -10,25 +10,33 @@ import { parseDesignMd, exportDesignMd } from './lib/designmd.mjs';
 const SCHEMA_PATH = path.join(SKILL_ROOT, 'assets', 'contract.schema.json');
 const TEMPLATE_PATH = path.join(SKILL_ROOT, 'assets', 'templates', 'contract.template.json');
 const PALETTES_PATH = path.join(SKILL_ROOT, 'assets', 'palettes.json');
+const SURFACES_PATH = path.join(SKILL_ROOT, 'assets', 'surfaces.json');
 const CANON_PRECEDENCE = ['invariants', 'a11y_hard', 'project_constraints', 'tokens', 'style_preferences'];
 
 function usage() {
   return [
     'Usage:',
-    '  node scripts/contract.mjs init --dir <project> [--palette <id>] [--force]',
+    '  node scripts/contract.mjs init --dir <project> [--palette <id>] [--surface <id>] [--force]',
     '  node scripts/contract.mjs validate <contract.json> [--dir <project>]',
     '  node scripts/contract.mjs extract --dir <project> [--design-md <DESIGN.md>] [--out draft.json]',
     '  node scripts/contract.mjs export-md <contract.json> [--out DESIGN.md]',
     '  node scripts/contract.mjs show <contract.json> [--section tokens|meta|a11y|invariants]',
     '  node scripts/contract.mjs map <contract.json> [--page <path>]',
     '  node scripts/contract.mjs palettes [--tone light|dark] [--posture restrained|committed] [--intent <intent>] [--product-type <type>] [--query <kw>] [--limit <N>] [--dir <project>] [--json]',
-    '  node scripts/contract.mjs palette <id>'
+    '  node scripts/contract.mjs palette <id>',
+    '  node scripts/contract.mjs surfaces [--mood clean|tactile|spatial|playful|editorial|immersive] [--product-type <type>] [--query <kw>] [--json]',
+    '  node scripts/contract.mjs surface <id>'
   ].join('\n');
 }
 
 async function loadPalettes() {
   const raw = JSON.parse(await fs.readFile(PALETTES_PATH, 'utf8'));
   return Array.isArray(raw.palettes) ? raw.palettes : [];
+}
+
+async function loadSurfaces() {
+  const raw = JSON.parse(await fs.readFile(SURFACES_PATH, 'utf8'));
+  return Array.isArray(raw.surfaces) ? raw.surfaces : [];
 }
 
 async function recentPaletteIds(dir) {
@@ -107,7 +115,7 @@ async function cmdValidate(file, projectDir) {
   return 0;
 }
 
-async function cmdInit(dir, force, paletteId) {
+async function cmdInit(dir, force, paletteId, surfaceId) {
   const vdir = path.join(dir, '.vismith');
   const target = path.join(vdir, 'contract.json');
   try { await fs.access(target); if (!force) { console.error('已存在 ' + target + '（用 --force 覆盖）'); process.exit(1); } } catch {}
@@ -116,6 +124,7 @@ async function cmdInit(dir, force, paletteId) {
   const stamp = new Date().toISOString().slice(0, 10);
   if (tpl.provenance) { tpl.provenance.created = stamp; tpl.provenance.updated = stamp; }
   let appliedPalette = null;
+  let appliedSurface = null;
   if (paletteId) {
     const palettes = await loadPalettes();
     const p = palettes.find((x) => x.id === paletteId);
@@ -124,13 +133,29 @@ async function cmdInit(dir, force, paletteId) {
     tpl.tokens.colors = Object.assign({}, tpl.tokens.colors, p.tokens);
     tpl.tokens.radius = Object.assign({}, tpl.tokens.radius, p.radius);
     tpl.tokens.shadow = Object.assign({}, tpl.tokens.shadow, { card: p.shadow });
-    tpl.provenance.note = 'init with calibrated palette ' + p.id + ' (' + p.name + ')';
   }
+  if (surfaceId) {
+    const surfaces = await loadSurfaces();
+    const s = surfaces.find((x) => x.id === surfaceId);
+    if (!s) { console.error('未找到表面语法 id: ' + surfaceId + '（运行 contract.mjs surfaces 查看可用表面材质）'); process.exit(2); }
+    appliedSurface = s;
+    tpl.style = Object.assign({}, tpl.style, { surface: s.id });
+    if (s.css_recipe && s.css_recipe.radius) tpl.tokens.radius = Object.assign({}, tpl.tokens.radius, s.css_recipe.radius);
+    if (s.css_recipe && s.css_recipe.shadow !== undefined) tpl.tokens.shadow = Object.assign({}, tpl.tokens.shadow, { card: s.css_recipe.shadow });
+    if (Array.isArray(s.a11y_guardrails) && s.a11y_guardrails.length) {
+      tpl.constraints = tpl.constraints || { project: [], pages: {} };
+      tpl.constraints.project = [...new Set([...(tpl.constraints.project || []), ...s.a11y_guardrails])];
+    }
+  }
+  const noteParts = [];
+  if (appliedPalette) noteParts.push('palette ' + appliedPalette.id + ' (' + appliedPalette.name + ')');
+  if (appliedSurface) noteParts.push('surface ' + appliedSurface.id + ' (' + appliedSurface.name + ')');
+  if (noteParts.length) tpl.provenance.note = 'init with ' + noteParts.join(' + ');
   await fs.writeFile(target, JSON.stringify(tpl, null, 2) + '\n', 'utf8');
-  await fs.writeFile(path.join(vdir, 'decisions.log.md'), '# 设计决策记录\n\n| 日期 | 决策 | 理由 | 替代方案 |\n|---|---|---|---|\n| ' + stamp + ' | 初始化 contract' + (appliedPalette ? '（色板 ' + appliedPalette.id + '）' : '') + ' | Vismith init | 从零建立 |\n', 'utf8');
+  await fs.writeFile(path.join(vdir, 'decisions.log.md'), '# 设计决策记录\n\n| 日期 | 决策 | 理由 | 替代方案 |\n|---|---|---|---|\n| ' + stamp + ' | 初始化 contract' + (noteParts.length ? '（' + noteParts.join(' / ') + '）' : '') + ' | Vismith init | 从零建立 |\n', 'utf8');
   await fs.writeFile(path.join(vdir, 'exceptions.md'), '# 例外与豁免\n\n<!-- 记录偏离 contract 的已批准例外：日期 / 范围 / 原因 / 复审期 -->\n', 'utf8');
   await fs.writeFile(path.join(vdir, 'rules.json'), '{}\n', 'utf8');
-  console.log('已创建 ' + target + (appliedPalette ? '（已注入预校准色板 ' + appliedPalette.id + '「' + appliedPalette.name + '」）' : '（模板草案：可用 --palette <id> 直接注入预校准色板）') + '。');
+  console.log('已创建 ' + target + (noteParts.length ? '（已注入 ' + noteParts.join(' + ') + '）' : '（模板草案：可用 --palette <id> / --surface <id> 直接注入）') + '。');
   return 0;
 }
 
@@ -172,6 +197,32 @@ async function cmdPalette(id) {
   const p = palettes.find((x) => x.id === id);
   if (!p) { console.error('未找到色板: ' + id); process.exit(2); }
   console.log(JSON.stringify(p, null, 2));
+  return 0;
+}
+
+async function cmdSurfaces(opts) {
+  let list = await loadSurfaces();
+  if (opts.mood) list = list.filter((s) => s.mood === opts.mood.toLowerCase());
+  if (opts.productType) list = list.filter((s) => Array.isArray(s.recommended_for) && s.recommended_for.includes(opts.productType.toLowerCase()));
+  if (opts.query) {
+    const q = opts.query.toLowerCase();
+    list = list.filter((s) => [s.id, s.name, s.mood, s.summary, ...(s.best_for || [])].join(' ').toLowerCase().includes(q));
+  }
+  if (opts.json) { console.log(JSON.stringify(list, null, 2)); return 0; }
+  console.log(`Vismith 表面材质语法（共 ${list.length} 套；日常默认 clean-layered，其余按需启用并自带 a11y 护栏）：`);
+  for (const s of list) {
+    const def = s.default_eligible ? '·默认' : '';
+    console.log(`- ${s.id.padEnd(18)} [${s.mood}${def}] ${s.name} | ${s.summary}`);
+  }
+  console.log('提示：运行 contract.mjs surface <id> 查看完整 css_recipe、a11y_guardrails 与推荐搭配色板。');
+  return 0;
+}
+
+async function cmdSurface(id) {
+  const surfaces = await loadSurfaces();
+  const s = surfaces.find((x) => x.id === id);
+  if (!s) { console.error('未找到表面材质语法: ' + id); process.exit(2); }
+  console.log(JSON.stringify(s, null, 2));
   return 0;
 }
 
@@ -333,6 +384,7 @@ async function cmdMap(file, page) {
   lines.push(`# Contract Map (${file})`);
   lines.push(`Product: ${meta.product_type || '-'} | Audience: ${meta.audience || '-'}`);
   if (data.style && data.style.direction) lines.push(`Direction: ${String(data.style.direction).replace(/\s+/g, ' ').slice(0, 220)}`);
+  if (data.style && data.style.surface) lines.push(`Surface Grammar: ${data.style.surface}`);
   if (Array.isArray(data.invariants) && data.invariants.length) lines.push(`Invariants: ${data.invariants.slice(0, 6).join(' ; ')}`);
   const c = (data.tokens && data.tokens.colors) || {};
   const roleKeys = ['surface', 'surface_page', 'background', 'primary', 'accent', 'text_on_primary', 'success', 'warning', 'danger', 'neutrals'];
@@ -364,13 +416,15 @@ async function main() {
   const cmd = argv[0];
   const get = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
   if (cmd === 'validate' && argv[1]) return cmdValidate(argv[1], get('--dir'));
-  if (cmd === 'init') return cmdInit(get('--dir') || '.', argv.includes('--force'), get('--palette'));
+  if (cmd === 'init') return cmdInit(get('--dir') || '.', argv.includes('--force'), get('--palette'), get('--surface'));
   if (cmd === 'extract') return cmdExtract(get('--dir') || '.', get('--out'), get('--design-md'));
   if (cmd === 'export-md' && argv[1]) return cmdExportMd(argv[1], get('--out'));
   if (cmd === 'show' && argv[1]) return cmdShow(argv[1], get('--section'));
   if (cmd === 'map' && argv[1]) return cmdMap(argv[1], get('--page'));
   if (cmd === 'palettes') return cmdPalettes({ tone: get('--tone'), posture: get('--posture'), intent: get('--intent'), productType: get('--product-type'), query: get('--query'), limit: get('--limit'), dir: get('--dir'), json: argv.includes('--json') });
   if (cmd === 'palette' && argv[1]) return cmdPalette(argv[1]);
+  if (cmd === 'surfaces') return cmdSurfaces({ mood: get('--mood'), productType: get('--product-type'), query: get('--query'), json: argv.includes('--json') });
+  if (cmd === 'surface' && argv[1]) return cmdSurface(argv[1]);
   console.log(usage());
   return cmd ? 2 : 0;
 }

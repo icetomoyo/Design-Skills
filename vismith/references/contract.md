@@ -12,7 +12,7 @@
 1. 产品类别 + 受众/场景（可推断则复述请确认）
 2. 风格方向：brief 未钉死时不给默认推荐，告知用户方向将由 generate.md §1 方向抽签决定；契约 style.direction 初始留空，抽签固化后写回五行。brief 已钉死则照抄 brief 原话作 direction
 3. tokens 决策：起步数值只作数值（tokens-starting-values 知识），标题字与主色留空、方向定了再填，声明"可整体替换"
-然后 node scripts/contract.mjs init --dir <项目>，编辑生成的契约（invariants 必须逐条按 brief 写，不能留示例），validate 通过后继续。
+然后 node scripts/contract.mjs init --dir <项目> [--palette <色板id>] [--surface <表面语法id>]（日常默认 `clean-layered`，需立体/玻璃/粗野/复古/硬件风时先查 `contract.mjs surfaces`），编辑生成的契约（invariants 必须逐条按 brief 写，不能留示例），validate 通过后继续。
 
 ## 3. 提取草稿（refine/redesign 或导入 DESIGN.md）
 node scripts/contract.mjs extract --dir <项目> [--design-md <DESIGN.md>] --out .vismith/contract.draft.json

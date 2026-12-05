@@ -29,7 +29,8 @@ description: 真实前端代码库的 UI 设计体系技能。建立并维护机
 ## 脚本速查
 - node scripts/search.mjs "表格 密度" --product-type data-intensive [--json] [--top N] [--min-score S]
 - node scripts/contract.mjs palettes [--tone light|dark] [--posture restrained|committed] [--product-type <类别>] [--query <词>] [--limit 12] [--dir <项目>]   |   palette <id>
-- node scripts/contract.mjs init --dir <项目> [--palette <id>]   |   extract --dir <项目> [--design-md <DESIGN.md>] --out <草稿>   |   export-md <契约> [--out DESIGN.md]   |   validate <契约> [--dir <项目>]   |   map <契约> [--page <路径>]
+- node scripts/contract.mjs surfaces [--mood clean|tactile|spatial|playful|editorial|immersive] [--product-type <类别>] [--query <词>]   |   surface <id>
+- node scripts/contract.mjs init --dir <项目> [--palette <id>] [--surface <id>]   |   extract --dir <项目> [--design-md <DESIGN.md>] --out <草稿>   |   export-md <契约> [--out DESIGN.md]   |   validate <契约> [--dir <项目>]   |   map <契约> [--page <路径>]
 - node scripts/checks.mjs src/ --contract .vismith/contract.json [--json|--format sarif] [--rules CHK-01,CHK-06] [--strict]
 - node scripts/capture.mjs <file.html|url> [--viewports 1280x800,390x844] [--slices] [--scale 1|2] [--out .vismith/captures] [--json] [--strict]
 - node scripts/direction.mjs --help（方向抽签 roll [--register plain|safer|bolder] [--tone light|dark] / pick / recent）

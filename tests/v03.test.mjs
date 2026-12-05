@@ -389,3 +389,53 @@ Quiet architectural workbench built on cool stone surfaces and crisp 1px hairlin
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test('v0.3+: surfaces.json 全部 12 套表面材质语法合规 + contract init --surface + CHK-13 硬框立体语法不误报', async () => {
+  const sData = JSON.parse(await fs.readFile(path.join(ROOT, 'vismith', 'assets', 'surfaces.json'), 'utf8'));
+  const pData = JSON.parse(await fs.readFile(path.join(ROOT, 'vismith', 'assets', 'palettes.json'), 'utf8'));
+  const pIds = new Set(pData.palettes.map((p) => p.id));
+  assert.equal(sData.surfaces.length, 12);
+  assert.equal(sData.surfaces.filter((s) => s.default_eligible).length, 1);
+  for (const s of sData.surfaces) {
+    assert.ok(s.id && s.name && s.mood && s.summary && s.css_recipe && Array.isArray(s.a11y_guardrails) && s.a11y_guardrails.length > 0, `${s.id} 缺核心字段`);
+    assert.ok(Array.isArray(s.recommended_palettes) && s.recommended_palettes.length > 0, `${s.id} 缺推荐色板`);
+    for (const pid of s.recommended_palettes) assert.ok(pIds.has(pid), `${s.id} 引用了不存在的色板 ${pid}`);
+  }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-surf-'));
+  try {
+    const listTactile = runScript('contract.mjs', ['surfaces', '--mood', 'tactile', '--json']);
+    assert.equal(listTactile.code, 0, listTactile.stderr);
+    assert.equal(JSON.parse(listTactile.stdout).length, 4);
+
+    const initRes = runScript('contract.mjs', ['init', '--dir', dir, '--palette', 'marigold-studio', '--surface', 'neobrutalism']);
+    assert.equal(initRes.code, 0, initRes.stderr);
+    const cPath = path.join(dir, '.vismith', 'contract.json');
+    const valRes = runScript('contract.mjs', ['validate', cPath]);
+    assert.equal(valRes.code, 0, valRes.stderr);
+    const cJson = JSON.parse(await fs.readFile(cPath, 'utf8'));
+    assert.equal(cJson.style.surface, 'neobrutalism');
+    assert.ok(cJson.constraints.project.length >= 2, 'init --surface 应自动注入 a11y_guardrails');
+
+    const mapRes = runScript('contract.mjs', ['map', cPath]);
+    assert.equal(mapRes.code, 0, mapRes.stderr);
+    assert.ok(mapRes.stdout.includes('Surface Grammar: neobrutalism'));
+
+    // CHK-13：显式声明 neobrutalism 时不误报 heavy-border-on-shadow，但仍抓 side-stripe-border
+    const demoHtml = path.join(dir, 'neo.html');
+    await fs.writeFile(demoHtml, `<!doctype html><html lang="zh-CN"><head><style>.card{border:2px solid #111111;box-shadow:0 4px 8px rgba(0,0,0,0.2);}</style></head><body><h1>Neo</h1><div class="card">OK</div></body></html>`, 'utf8');
+    const chkNeo = runScript('checks.mjs', [demoHtml, '--contract', cPath, '--json']);
+    assert.equal(chkNeo.code, 0, chkNeo.stderr);
+    const neoRules = JSON.parse(chkNeo.stdout).findings.filter((f) => f.id === 'CHK-13').map((f) => f.rule);
+    assert.ok(!neoRules.includes('heavy-border-on-shadow'), 'neobrutalism 表面语法不应误报 heavy-border-on-shadow');
+
+    // 默认 clean-layered 契约下仍应抓 heavy-border-on-shadow
+    runScript('contract.mjs', ['init', '--dir', dir, '--palette', 'swiss-mono', '--surface', 'clean-layered', '--force']);
+    const chkClean = runScript('checks.mjs', [demoHtml, '--contract', cPath, '--json']);
+    assert.equal(chkClean.code, 0, chkClean.stderr);
+    const cleanRules = JSON.parse(chkClean.stdout).findings.filter((f) => f.id === 'CHK-13').map((f) => f.rule);
+    assert.ok(cleanRules.includes('heavy-border-on-shadow'), 'clean-layered 仍应捕获 heavy-border-on-shadow');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

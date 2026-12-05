@@ -44,11 +44,34 @@ To avoid apples-to-oranges light-vs-dark bias, both pairs below hold theme polar
 
 *Disclosure (ADR-9): Matched single-prompt, single-model isolated pairs—shown to illustrate differences in visual craft, direction restraint, and rendered gates rather than statistical proof. Multi-arm blind evaluations are in the Evidence section below.*
 
+### Surface Grammars: 12 Orthogonal Tactile, Playful & Media Treatments
+
+Beyond clean modern layering, when a project calls for **tactile depth, liquid glass, playful 3D craft, hardware instrumentation, or print/retro personality**, Vismith ships **12 orthogonal Surface Grammars** (`contract.mjs surfaces` / `init --surface <id>`), decoupled from its 30 color palettes. Everyday SaaS and enterprise dashboards default safely to `clean-layered`; expressive surfaces are queried on demand with zero prompt bloat and come bundled with built-in `css_recipe` and `a11y_guardrails`.
+
+Below is the **exact same interactive page ("Acoustic Focus Desk")** rendered at `1280×800` across different Surface Grammars (all passing `capture.mjs` with 0 contrast errors):
+
+| `clean-layered` (Default Baseline) | `neumorphism` (Soft UI 2.0) | `glassmorphism` (Liquid Glass) |
+|---|---|---|
+| <img src="docs/images/surfaces/clean-layered.png" alt="clean-layered default baseline: warm stone canvas, crisp 1px hairlines, single deep-pine signal" width="100%"> | <img src="docs/images/surfaces/neumorphism.png" alt="neumorphism Soft UI 2.0: monochrome extruded matte chassis with opposing light and shadow reliefs" width="100%"> | <img src="docs/images/surfaces/glassmorphism.png" alt="glassmorphism Liquid Glass: frosted translucent panels over soft ambient light with luminous top edges" width="100%"> |
+| **`neobrutalism` (Neo-Brutalism)** | **`tactile-hardware` (Braun × TE Hardware)** | **`crt-synth` (Phosphor Oscilloscope)** |
+| <img src="docs/images/surfaces/neobrutalism.png" alt="neobrutalism: 2.5px solid ink borders, hard zero-blur offset shadows, bold poster contrast" width="100%"> | <img src="docs/images/surfaces/tactile-hardware.png" alt="tactile-hardware: machined warm aluminum panel, recessed OLED readout wells, physical orange key and LED" width="100%"> | <img src="docs/images/surfaces/crt-synth.png" alt="crt-synth: dark analog synth rack with subtle scanline oscilloscope face, phosphor green and amber readouts" width="100%"> |
+
+<details>
+<summary>View the other 6 Surface Grammars (Claymorphism / Paper Cut / Candy Arcade / Risograph / Retro OS / E-Ink)</summary>
+
+| `claymorphism` (3D Soft Clay) | `paper-cut` (Layered Cardstock) | `candy-arcade` (3D Push-Buttons) |
+|---|---|---|
+| <img src="docs/images/surfaces/claymorphism.png" alt="claymorphism: inflated 28px rounded forms with dual inner highlight and shade shadows" width="100%"> | <img src="docs/images/surfaces/paper-cut.png" alt="paper-cut: matte layered stationery cardstock with realistic thick paper-edge shadows" width="100%"> | <img src="docs/images/surfaces/candy-arcade.png" alt="candy-arcade: chunky 5px solid bottom-edge 3D push-buttons with WCAG-calibrated bright accents" width="100%"> |
+| **`risograph-bauhaus` (Risograph Print)** | **`retro-os` (Classic 90s Chrome)** | **`e-ink-paper` (E-Ink Stationery)** |
+| <img src="docs/images/surfaces/risograph-bauhaus.png" alt="risograph-bauhaus: halftone dot paper ground with offset red, cobalt, and gold ink shadows" width="100%"> | <img src="docs/images/surfaces/retro-os.png" alt="retro-os: nostalgic 90s navy titlebars with classic 2px 3D beveled window chrome" width="100%"> | <img src="docs/images/surfaces/e-ink-paper.png" alt="e-ink-paper: matte pearl e-paper, zero shadows, dashed ink borders, stipple timer face" width="100%"> |
+
+</details>
+
 ## The problem it solves
 
 Agents usually design by feel. They reinvent the design every time, judge hard metrics such as contrast by eye, and forget last session's decisions. Vismith turns design into files your project can **read, check, and carry forward**:
 
-- **Design Contract, 30 calibrated palettes & `DESIGN.md` interop.** `.vismith/contract.json` is a machine-readable design contract: tokens, invariants (lines that must not be crossed), constraints, and a fixed order of precedence. Ships with **30** OKLCH/WCAG/APCA-calibrated material palettes (**18 light + 12 dark** spanning dimmed-comfort, precision-dark, and optically calibrated OLED tiers, queried on demand via `contract.mjs palettes --product-type <type> --limit 12` for zero prompt bloat). `contract.mjs extract` natively parses **`DESIGN.md`** files (compatible with `VoltAgent/awesome-design-md` & Google Stitch 9-section specs), Tailwind v3/v4 `@theme`, or CSS variables, and `export-md` exports `.vismith/contract.json` back to `DESIGN.md`.
+- **Design Contract, 30 palettes, 12 surface grammars & `DESIGN.md` interop.** `.vismith/contract.json` is a machine-readable design contract: tokens, invariants (lines that must not be crossed), constraints, and a fixed order of precedence. Ships with **30** OKLCH/WCAG/APCA-calibrated palettes (**18 light + 12 dark**) and **12 orthogonal Surface Grammars** (`surfaces.json`: `clean-layered` default plus `neumorphism`, `glassmorphism`, `neobrutalism`, `claymorphism`, `tactile-hardware`, `paper-cut`, `candy-arcade`, `risograph-bauhaus`, `retro-os`, `e-ink-paper`, and `crt-synth`, queried on demand via CLI with zero prompt bloat and bundled `a11y_guardrails`). `contract.mjs extract` natively parses **`DESIGN.md`** files (compatible with `VoltAgent/awesome-design-md` & Google Stitch 9-section specs), Tailwind v3/v4 `@theme`, or CSS variables, and `export-md` exports `.vismith/contract.json` back to `DESIGN.md`.
 - **Direction roll.** For a from-scratch build the model lists 5–6 candidate directions and a script assigns one by lot (`plain` skips the model's top two; supports `--tone light|dark` and `--register safer|bolder`). Diversity comes from layout skeleton, material family, typography voice, and distinct calibrated palettes—never from forcing gaudy colored wallpaper. Side-by-side preview cards render CTA contrast badges, and a number in reply switches direction.
 - **Static + rendered + visual-inspection layers.** 14 source rules in `checks.mjs` (including `CHK-13` visual craft-floor anti-patterns, `CHK-14` palette discipline, `--format sarif`, and `unused-ignore` alerts), **9 zero-dependency browser render gates (`V-01~V-09`)** in `capture.mjs` (including SVG `fill` contrast, WCAG 1.4.11 non-text/SVG stroke contrast, APCA dark-surface perceptual readability, and fold-clipping/occlusion), plus the **`references/visual-check.md` 6-dimension visual polish protocol** (`0 error ≠ ship`; degrades honestly when no browser or vision tool is available).
 - **Scoped retrieval & visual craft floor.** 48 design knowledge entries with scope metadata (19 original—including the Visual Craft Floor / Surface Ladder and 6 calibrated modern UI archetypes—plus 29 adapted from unslop / ui-ux-pro-max / hallmark / impeccable), retrieved by product category. When nothing matches well, the search abstains instead of pushing generic advice into the context.
@@ -112,7 +135,8 @@ Your project gains a `.vismith/` directory:
 ```bash
 node <skill dir>/scripts/search.mjs "table density" --product-type data-intensive
 node <skill dir>/scripts/contract.mjs palettes --product-type saas-dashboard --limit 10 --dir <project>
-node <skill dir>/scripts/contract.mjs init --dir <project> --palette <palette-id>
+node <skill dir>/scripts/contract.mjs surfaces --mood tactile
+node <skill dir>/scripts/contract.mjs init --dir <project> --palette <palette-id> [--surface <surface-id>]
 node <skill dir>/scripts/contract.mjs extract --dir <project> [--design-md DESIGN.md] --out .vismith/contract.draft.json
 node <skill dir>/scripts/contract.mjs export-md .vismith/contract.json --out DESIGN.md
 node <skill dir>/scripts/contract.mjs map .vismith/contract.json --page src/Dashboard.tsx
@@ -168,7 +192,7 @@ How to read these numbers:
 
 ## Status and roadmap
 
-**Done (v0.3).** Six-mode × six-category routing; contract creation (with 30 OKLCH/WCAG/APCA-calibrated material palettes across 18 light + 12 dark 3-tier surfaces via compact on-demand `contract.mjs palettes`), extraction (natively supporting `VoltAgent/awesome-design-md`-style `DESIGN.md`, Tailwind v3/v4 `@theme`, and CSS variables), `export-md`, staleness validation, and `map` compact view; scoped knowledge retrieval (48 entries, including Visual Craft Floor & modern UI archetypes); 14 static checks (including JSX heading order, DOM ref mismatch, craft-floor `CHK-13`, palette discipline `CHK-14`, SARIF, and unused-ignore alerts) with tiered waivers; **zero-dependency browser visual gates (`capture.mjs`, `V-01~V-09` covering SVG `fill`, non-text/SVG strokes, APCA dark readability, and fold clipping) & `visual-check.md` 6-dimension inspection loop**; de-anchored critique protocol & refine micro-operations; direction roll (`--tone light|dark`, `--register safer|bolder`, palette anti-convergence, and contrast preview cards); project design memory; 66 tests; tested end-to-end install path.
+**Done (v0.3).** Six-mode × six-category routing; contract creation (with 30 OKLCH/WCAG/APCA-calibrated palettes + **12 orthogonal Surface Grammars** via compact on-demand `contract.mjs palettes` / `surfaces` / `init --surface`), extraction (natively supporting `VoltAgent/awesome-design-md`-style `DESIGN.md`, Tailwind v3/v4 `@theme`, and CSS variables), `export-md`, staleness validation, and `map` compact view; scoped knowledge retrieval (48 entries, including Visual Craft Floor & modern UI archetypes); 14 static checks (including JSX heading order, DOM ref mismatch, surface-aware `CHK-13`, palette discipline `CHK-14`, SARIF, and unused-ignore alerts) with tiered waivers; **zero-dependency browser visual gates (`capture.mjs`, `V-01~V-09` covering SVG `fill`, non-text/SVG strokes, APCA dark readability, and fold clipping) & `visual-check.md` 6-dimension inspection loop**; de-anchored critique protocol & refine micro-operations; direction roll (`--tone light|dark`, `--register safer|bolder`, palette anti-convergence, and contrast preview cards); project design memory; 67 tests; tested end-to-end install path.
 
 **Next (v0.4).** Cross-page design consistency checks and a full E6 four-arm blind benchmark covering the direction roll and visual loop.
 
@@ -181,7 +205,7 @@ Known limitations:
 ## Development
 
 ```bash
-npm test          # 66 tests: unit + CLI integration + 30 palettes + DESIGN.md interop + V-01~V-09 live browser gates
+npm test          # 67 tests: unit + CLI integration + 30 palettes + 12 surfaces + DESIGN.md + V-01~V-09 gates
 npm run budget    # enforce the size budget for model-facing files
 ```
 

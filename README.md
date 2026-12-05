@@ -43,11 +43,34 @@ npx skills add icetomoyo/Design-Skills --agent claude-code -y
 
 *诚实说明（ADR-9）：以上为同极性单题、单模型、两两独立会话的对照展示，用于直观说明技能在视觉工艺、方向克制与渲染门禁上的差异，非统计显著性结论；多臂盲评数据见下方「证据」节。*
 
+### 表面材质语法（Surface Grammars）：12 套正交质感按需切换
+
+除了常规的极简分层，当项目需要**立体触觉、液态通透、趣味游戏化、硬件仪器或纸媒复古感**时，Vismith 内置了与 30 套色板正交解耦的 **12 套表面材质语法**（`contract.mjs surfaces` / `init --surface <id>`）：日常企业与 SaaS 后台默认稳守 `clean-layered`，用户点名或创意探索时按需拉取单套 `css_recipe` 与 `a11y_guardrails`（零 prompt 膨胀）。
+
+以下为**完全同一个交互页面（「声景专注台」）**仅切换表面材质语法时的真实 `1280×800` 渲染效果（全部经 `capture.mjs` `V-01~V-09` 清零对比度 error）：
+
+| `clean-layered`（默认极简分层） | `neumorphism`（新拟态 Soft UI 2.0） | `glassmorphism`（液态毛玻璃） |
+|---|---|---|
+| <img src="docs/images/surfaces/clean-layered.png" alt="clean-layered 现代极简分层：浅石白画布配 1px 低语边与深松绿单信号" width="100%"> | <img src="docs/images/surfaces/neumorphism.png" alt="neumorphism 新拟态 Soft UI 2.0：同色哑光雾灰与双向光影浮雕凹凸" width="100%"> | <img src="docs/images/surfaces/glassmorphism.png" alt="glassmorphism 液态毛玻璃：柔和环境光底配磨砂半透明浮层与高光边" width="100%"> |
+| **`neobrutalism`（新粗野主义）** | **`tactile-hardware`（精密工业硬件）** | **`crt-synth`（磷光示波器机架）** |
+| <img src="docs/images/surfaces/neobrutalism.png" alt="neobrutalism 新粗野主义：2.5px 实黑硬描边、零模糊硬投影与海报平涂" width="100%"> | <img src="docs/images/surfaces/tactile-hardware.png" alt="tactile-hardware 精密工业硬件：暖铝机身、物理下沉 OLED 读数屏与信号橙实体键" width="100%"> | <img src="docs/images/surfaces/crt-synth.png" alt="crt-synth 磷光示波器机架：暗色模拟合成器机箱、微扫描线与磷光绿/琥珀读数" width="100%"> |
+
+<details>
+<summary>展开查看其余 6 套表面材质语法（Claymorphism / Paper Cut / Candy Arcade / Risograph / Retro OS / E-Ink）</summary>
+
+| `claymorphism`（黏土 3D 软胶） | `paper-cut`（立体卡纸纸艺） | `candy-arcade`（糖果 3D 按键） |
+|---|---|---|
+| <img src="docs/images/surfaces/claymorphism.png" alt="claymorphism 黏土拟态：28px 饱满圆角与双层内阴影充气软胶感" width="100%"> | <img src="docs/images/surfaces/paper-cut.png" alt="paper-cut 立体卡纸纸艺：多层暖色卡纸与厚纸边实影" width="100%"> | <img src="docs/images/surfaces/candy-arcade.png" alt="candy-arcade 糖果 3D 按键：5px 厚底按压立体键与高对比游戏化交互" width="100%"> |
+| **`risograph-bauhaus`（孔版包豪斯）** | **`retro-os`（复古桌面窗口）** | **`e-ink-paper`（电子墨水手账）** |
+| <img src="docs/images/surfaces/risograph-bauhaus.png" alt="risograph-bauhaus 孔版印刷包豪斯：网点底纸与三原色错位叠印投影" width="100%"> | <img src="docs/images/surfaces/retro-os.png" alt="retro-os 复古桌面系统：经典 90s 深蓝标题栏与 2px 3D 斜面浮雕边框" width="100%"> | <img src="docs/images/surfaces/e-ink-paper.png" alt="e-ink-paper 电子墨水手账：珍珠灰哑光纸屏、零阴影虚实墨线与点阵表盘" width="100%"> |
+
+</details>
+
 ## 它解决什么问题
 
 Agent 生成界面时往往靠“感觉”：每次重新设计一遍，对比度这类硬指标靠肉眼，上次定下的决策下次就忘。Vismith 把设计变成项目里**可读、可查、可延续**的文件：
 
-- **Design Contract、30 套预校准色板与 `DESIGN.md` 互通**：`.vismith/contract.json`，机器可读的项目设计契约——tokens、invariants（不可破坏的红线）、约束与固定优先级；内置 **30 套**经 OKLCH/WCAG/APCA 校验的现代材质色板（**18 浅 + 12 深**，覆盖纯白通栏、温润纸面、柔暗/精密深暗/纯黑 OLED 三梯队与轻快消费/版画等独立审美簇，按需用 `contract.mjs palettes --product-type <类别> --limit 12` 紧凑检索，零 prompt 膨胀）；`contract.mjs extract` 原生支持从 **社区 `DESIGN.md`（兼容 `VoltAgent/awesome-design-md` / Google Stitch 9 节格式）**、Tailwind v3/v4 `@theme` 或 CSS 变量提取草稿，并支持 `export-md` 反向导出 `DESIGN.md` 与 `map` 压成 ≤2KB 摘要视图。
+- **Design Contract、30 套色板、12 套表面语法与 `DESIGN.md` 互通**：`.vismith/contract.json`，机器可读的项目设计契约——tokens、invariants（不可破坏的红线）、约束与固定优先级；内置 **30 套**经 OKLCH/WCAG/APCA 校验的现代材质色板（**18 浅 + 12 深**）与 **12 套**正交表面材质语法（`surfaces.json`：默认 `clean-layered`，可选 `neumorphism` / `glassmorphism` / `neobrutalism` / `claymorphism` / `tactile-hardware` / `paper-cut` / `candy-arcade` / `risograph-bauhaus` / `retro-os` / `e-ink-paper` / `crt-synth`，按需用 CLI 检索零 prompt 膨胀并自带 `a11y_guardrails`）；`contract.mjs extract` 原生支持从 **社区 `DESIGN.md`（兼容 `VoltAgent/awesome-design-md` / Google Stitch 9 节格式）**、Tailwind v3/v4 `@theme` 或 CSS 变量提取草稿，并支持 `export-md` 反向导出与 `map` ≤2KB 摘要视图。
 - **方向抽签**：从零生成时先列 5–6 个候选方向，由脚本抽签指派（`plain` 默认跳过模型前两名，支持 `--tone light|dark` 与 `--register safer|bolder`）；靠结构骨架、材质族、字体气质与不重复的预校准色板拉差异，不再强迫候选页塞入刺眼彩色底纸；示意卡内嵌主行动按钮与 WCAG 对比度预览，回复序号即可改向。
 - **静态 + 渲染 + 视觉巡检三层保障**：`checks.mjs` 14 条源码规则（含 `CHK-13` 视觉工艺反模式、`CHK-14` 配色克制门禁、`--format sarif` 与死豁免提醒）+ `capture.mjs` 零依赖本地浏览器渲染门禁（**`V-01~V-09`**，含 SVG `fill` 真实对比度、WCAG 1.4.11 非文本/SVG 线条对比度、APCA 暗底感知可读性、首屏腰斩/遮挡与高彩度面积占比）+ **`references/visual-check.md` 强制六维看图巡检闭环**（`0 error ≠ ship`，无浏览器/无看图能力自动降级并声明）。
 - **按需检索与视觉工艺底线**：48 条带适用范围元数据的设计知识（19 条原创——含「视觉工艺底线与表面阶梯」及 6 套现代产品视觉语法原型，29 条改编自 unslop / ui-ux-pro-max / hallmark / impeccable），按产品类别检索；匹配不足时返回“弃答”，不把泛化建议塞进上下文。
@@ -111,7 +134,8 @@ agent 每次都走同一条流程：判定模式与产品类别 → 读取或建
 ```bash
 node <技能目录>/scripts/search.mjs "表格 密度" --product-type data-intensive
 node <技能目录>/scripts/contract.mjs palettes --product-type saas-dashboard --limit 10 --dir <项目目录>
-node <技能目录>/scripts/contract.mjs init --dir <项目目录> --palette <色板ID>
+node <技能目录>/scripts/contract.mjs surfaces --mood tactile
+node <技能目录>/scripts/contract.mjs init --dir <项目目录> --palette <色板ID> [--surface <表面语法ID>]
 node <技能目录>/scripts/contract.mjs extract --dir <项目目录> [--design-md DESIGN.md] --out .vismith/contract.draft.json
 node <技能目录>/scripts/contract.mjs export-md .vismith/contract.json --out DESIGN.md
 node <技能目录>/scripts/contract.mjs map .vismith/contract.json --page src/Dashboard.tsx
@@ -167,7 +191,7 @@ E4 的确定性检查（错误 / 警告）：A 1/7、B 1/10、C 1/9、**D 0/0**�
 
 ## 现状与路线
 
-**已完成（v0.3）**：六种任务模式 × 六类产品路由；设计契约建立（内置 30 套 OKLCH/WCAG/APCA 预校准材质色板，支持 `--product-type`/`--query`/`--limit` 紧凑按需检索）、提取（原生支持 `VoltAgent/awesome-design-md` 风格 `DESIGN.md` + Tailwind v3/v4 `@theme` + CSS 变量）、`export-md` 反向导出、过期校验与 `map` 摘要；知识检索（48 条，含视觉工艺底线与现代产品视觉语法原型）；14 条静态检查（含 JSX 标题层级、DOM 引用错配、视觉工艺反模式 `CHK-13`、配色克制门禁 `CHK-14`、SARIF 与死豁免提醒）+ 分级豁免；**零依赖渲染检查（`capture.mjs`，`V-01~V-09` 含 SVG `fill` / 非文本线条 / APCA 暗面可读性 / 首屏裁切）与 `visual-check.md` 六维看图巡检闭环**；去锚定审查协议与精修微操作；方向抽签（支持 `--tone light|dark`、`--register safer|bolder`、色板防撞脸与对比度示意卡）；项目设计记忆；66 个测试；安装链路实测通过。
+**已完成（v0.3）**：六种任务模式 × 六类产品路由；设计契约建立（内置 30 套 OKLCH/WCAG/APCA 预校准材质色板 + **12 套正交表面材质语法 `contract.mjs surfaces` / `init --surface`**，按需检索零 prompt 膨胀）、提取（原生支持 `VoltAgent/awesome-design-md` 风格 `DESIGN.md` + Tailwind v3/v4 `@theme` + CSS 变量）、`export-md` 反向导出、过期校验与 `map` 摘要；知识检索（48 条，含视觉工艺底线与现代产品视觉语法原型）；14 条静态检查（含 JSX 标题层级、DOM 引用错配、表面感知 `CHK-13`、配色克制门禁 `CHK-14`、SARIF 与死豁免提醒）+ 分级豁免；**零依赖渲染检查（`capture.mjs`，`V-01~V-09` 含 SVG `fill` / 非文本线条 / APCA 暗面可读性 / 首屏裁切）与 `visual-check.md` 六维看图巡检闭环**；去锚定审查协议与精修微操作；方向抽签（支持 `--tone light|dark`、`--register safer|bolder`、色板防撞脸与对比度示意卡）；项目设计记忆；67 个测试；安装链路实测通过。
 
 **之后（v0.4）**：跨页面的设计一致性校验、多页面契约演进与带方向抽签/视觉闭环的 E6 完整四臂盲评。
 
@@ -180,7 +204,7 @@ E4 的确定性检查（错误 / 警告）：A 1/7、B 1/10、C 1/9、**D 0/0**�
 ## 开发
 
 ```bash
-npm test          # 66 个测试：单元 + CLI 集成 + 30 套色板 + DESIGN.md 互通 + V-01~V-09 真实渲染门禁
+npm test          # 67 个测试：单元 + CLI 集成 + 30 色板 + 12 表面语法 + DESIGN.md 互通 + V-01~V-09 渲染门禁
 npm run budget    # 校验面向模型文件的体积预算
 ```
 

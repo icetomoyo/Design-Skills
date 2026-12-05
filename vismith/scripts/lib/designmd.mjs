@@ -242,6 +242,7 @@ export function exportDesignMd(contract) {
     '',
     '## 1. Visual Theme & Atmosphere',
     (contract.style && contract.style.direction) || 'Defined by Vismith `.vismith/contract.json`.',
+    contract.style && contract.style.surface ? `- **Surface Grammar**: \`${contract.style.surface}\`` : '',
     '',
     '## 2. Color Palette & Roles',
     '### Surface & Background',

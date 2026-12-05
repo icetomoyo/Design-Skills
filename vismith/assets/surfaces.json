@@ -1,0 +1,272 @@
+{
+  "version": 1,
+  "description": "Vismith 12 套正交表面材质语法（Surface Grammars），与 30 套 palettes.json 色彩体系解耦。日常默认稳守 clean-layered；当用户点名趣味性/立体感/玻璃/复古/硬件风，或在 creative / consumer-app 探索方向时，按需检索单套 css_recipe 与 a11y_guardrails 注入契约。",
+  "surfaces": [
+    {
+      "id": "clean-layered",
+      "name": "现代极简分层（默认基线）",
+      "mood": "clean",
+      "default_eligible": true,
+      "recommended_for": ["saas-dashboard", "admin-console", "marketing-site", "consumer-app", "creative", "data-intensive"],
+      "best_for": ["日常 SaaS 与企业后台", "高密度数据表格与文档", "现代官网与工具控制台", "所有未指定特殊材质的默认界面"],
+      "avoid_for": ["用户明确要求强 3D 触觉/复古/游戏化戏剧感时"],
+      "summary": "表面明度阶梯 + 1px 低语边线（或 0 0 0 1px 轻影代边），最高信噪比与最低视觉疲劳。",
+      "css_recipe": {
+        "card_surface": "浅底白卡配 1px rgba 低语边或 0 0 0 1px 轻影；深底纯明度阶梯零投影",
+        "interactive_state": "hover 轻抬表面色或加深 6–10% 边框，active 微缩或加深填充",
+        "radius": { "sm": 6, "md": 8, "lg": 12 },
+        "shadow": "0 1px 2px rgba(0,0,0,0.04), 0 4px 10px rgba(0,0,0,0.03)",
+        "allows_framed_shadow": false
+      },
+      "a11y_guardrails": [
+        "输入框与描边按钮保持清晰边界（V-07 >= 1.45:1，表单目标 >= 3:1）",
+        "严禁卡片套卡片与无意义实色边框叠厚重投影"
+      ],
+      "recommended_palettes": ["swiss-mono", "warm-studio", "fintech-cool", "graphite-console", "dimmed-slate"]
+    },
+    {
+      "id": "neumorphism",
+      "name": "新拟态浮雕（Soft UI 2.0）",
+      "mood": "tactile",
+      "default_eligible": false,
+      "recommended_for": ["consumer-app", "creative"],
+      "best_for": ["智能家居控台", "音频混音器/计时器/计算器", "轻量健康与生活微件", "少控件强触觉交互面板"],
+      "avoid_for": ["多列复杂数据表格", "企业级后台表单", "高密度文字阅读页", "强日光户外界面"],
+      "summary": "元素与哑光画布同色，靠左上白高光 + 右下冷灰阴影雕刻凸起态，用 inset 内阴影形成滑槽与按下凹陷态。",
+      "css_recipe": {
+        "card_surface": "同色哑光雾灰（如 #E4E9F2），box-shadow: -8px -8px 18px rgba(255,255,255,0.92), 8px 8px 18px rgba(163,177,198,0.62)；辅以 1px rgba(255,255,255,0.52) 微高光边",
+        "interactive_state": "凹槽/输入框/按下态切为 inset -4px -4px 8px rgba(255,255,255,0.9), inset 4px 4px 8px rgba(163,177,198,0.62)；主行动钮改用高对比实色渐变",
+        "radius": { "sm": 12, "md": 16, "lg": 22 },
+        "shadow": "-8px -8px 18px rgba(255,255,255,0.92), 8px 8px 18px rgba(163,177,198,0.62)",
+        "allows_framed_shadow": false
+      },
+      "a11y_guardrails": [
+        "正文与数字墨阶必须 >= 7:1（深炭/深海蓝字），禁止灰字配灰底",
+        "主 CTA 与激活态必须给清晰高对比信号色，不能只靠微弱阴影区隔状态",
+        "输入框与次级按钮务必补 1px 清晰可辨微边框（或明显凹槽边）并保留高对比 :focus-visible 焦点环",
+        "卡片间距留足 >= 20px 以防双向大阴影互相粘连"
+      ],
+      "recommended_palettes": ["fintech-cool", "swiss-mono", "flagship-platinum"]
+    },
+    {
+      "id": "tactile-hardware",
+      "name": "精密工业硬件拟物（Braun × Teenage Engineering）",
+      "mood": "tactile",
+      "default_eligible": false,
+      "recommended_for": ["creative", "consumer-app", "data-intensive", "marketing-site"],
+      "best_for": ["音频/合成器/乐理交互工具", "硬件与物联网控制台", "极客计算器/仪表/计时器", "工业设计美学专题页"],
+      "avoid_for": ["温情生活社区", "常规资讯流", "传统电商商品墙"],
+      "summary": "阳极氧化暖铝机身面板 + 物理下沉黑底 OLED/LCD 读数屏 + 带底厚度的实体按键、刻字微标与发光 LED 状态灯。",
+      "css_recipe": {
+        "card_surface": "微渐变磨砂金属机身（#E8E6E0→#DFDDD6）+ 1px 实感边框 + 顶部 1px 白高光内边与 8px 机身投影",
+        "interactive_state": "读数屏/KPI 下沉为 #171A18 深黑内凹屏（inset 0 4px 12px rgba(0,0,0,0.85)）；主按键带 3px 底部物理厚度并在 :active 下沉 2px",
+        "radius": { "sm": 4, "md": 6, "lg": 10 },
+        "shadow": "0 8px 20px rgba(24,24,20,0.14), inset 0 1px 0 rgba(255,255,255,0.85)",
+        "allows_framed_shadow": true
+      },
+      "a11y_guardrails": [
+        "下沉黑屏内文字必须使用高明度浅白/雾绿（APCA |Lc| >= 70），小标签最低 11px 500 字重",
+        "LED 状态灯必须配合文字或位置变化表达状态，不单独靠红绿辨色"
+      ],
+      "recommended_palettes": ["tangerine-craft", "industrial-console", "obsidian-instrument", "warm-studio"]
+    },
+    {
+      "id": "glassmorphism",
+      "name": "液态毛玻璃（Glassmorphism / Liquid Glass）",
+      "mood": "spatial",
+      "default_eligible": false,
+      "recommended_for": ["marketing-site", "consumer-app", "creative", "saas-dashboard"],
+      "best_for": ["空间感/OS 风格面板", "天气/媒体/金融卡片展示", "现代科技品牌首页与功能预览"],
+      "avoid_for": ["背景花哨杂乱的图片叠加密集文字", "需要低 GPU 消耗的超长表格"],
+      "summary": "柔和低饱和环境光底 + 半透明磨砂玻璃面板（backdrop-filter blur）+ 1px 顶部镜面亮边，通透轻盈且层次清晰。",
+      "css_recipe": {
+        "card_surface": "background: rgba(255,255,255,0.56); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.78); 叠顶部 inset 0 1px 0 rgba(255,255,255,0.9)",
+        "interactive_state": "激活胶囊提亮至 rgba(255,255,255,0.92) 配深墨字，背景光斑大半径模糊（>=60px）且保持低饱和柔光",
+        "radius": { "sm": 12, "md": 16, "lg": 20 },
+        "shadow": "0 8px 32px rgba(15,23,42,0.08), inset 0 1px 0 rgba(255,255,255,0.9)",
+        "allows_framed_shadow": false
+      },
+      "a11y_guardrails": [
+        "玻璃面板不透明度不得低于 0.52（浅玻璃）或 0.62（暗玻璃），保证其上所有文字在任意光斑位置均 >= 4.5:1",
+        "输入框与次级按钮增加清晰的深色微边框（rgba(15,23,42,0.22–0.28)），避免白边融进亮背景"
+      ],
+      "recommended_palettes": ["flagship-platinum", "fintech-cool", "electric-indigo", "cobalt-clarity"]
+    },
+    {
+      "id": "neobrutalism",
+      "name": "新粗野主义（Neo-Brutalism）",
+      "mood": "playful",
+      "default_eligible": false,
+      "recommended_for": ["creative", "marketing-site", "consumer-app"],
+      "best_for": ["独立产品官网与创作者工具", "社区榜单与活动专题页", "强观点编辑站与个人作品集"],
+      "avoid_for": ["温和医疗/银行保守表单", "长时间低视觉压力的专业文档阅读"],
+      "summary": "2–3px 实黑硬描边 + 零模糊硬偏移投影（5px 5px 0 #111）+ 高饱和海报平涂色块，冲击力强且天然高无障碍对比度。",
+      "css_recipe": {
+        "card_surface": "暖纸/纯白底配 2.5px solid #111111 硬描边与 5px 5px 0 #111111 零模糊硬投影，小圆角 4–6px",
+        "interactive_state": "主 CTA 用高对比明黄/电蓝配纯黑字或纯白字；:active 位移 translate(3px, 3px) 同时缩减硬投影实现真实按压感",
+        "radius": { "sm": 2, "md": 4, "lg": 6 },
+        "shadow": "5px 5px 0 #111111",
+        "allows_framed_shadow": true
+      },
+      "a11y_guardrails": [
+        "高饱和色块只给主钮、状态徽章与少量关键卡片，大面积工作区仍守住浅纸/纯白底避免视觉过载",
+        "严格保证色块内文字 >= 4.5:1（明黄配 #111 黑字，绝不黄底白字）"
+      ],
+      "recommended_palettes": ["marigold-studio", "broadsheet-press", "cobalt-clarity", "solar-atelier"]
+    },
+    {
+      "id": "claymorphism",
+      "name": "黏土拟态（Claymorphism · 3D 软胶）",
+      "mood": "tactile",
+      "default_eligible": false,
+      "recommended_for": ["consumer-app", "creative", "marketing-site"],
+      "best_for": ["教育启蒙与轻学习 App", "AI 伴侣与生活习惯小工具", "面向大众的友好消费引导页"],
+      "avoid_for": ["专业金融交易终端", "企业运维与审计后台", "严肃出版物"],
+      "summary": "24–28px 超饱满圆角 + 顶部柔白高光与底部彩色内阴影营造 3D 充气软胶质感，柔和亲切。",
+      "css_recipe": {
+        "card_surface": "超大圆角 24–28px，三层复合影：外浮影 0 18px 34px rgba(79,70,229,0.10) + 底部内暗影 inset 0 -8px 16px + 顶部内亮影 inset 0 6px 10px #FFF",
+        "interactive_state": "主操作为饱满 3D 软胶胶囊；统计小块可用柔和马卡龙浅底配深墨字",
+        "radius": { "sm": 14, "md": 20, "lg": 28 },
+        "shadow": "0 18px 34px rgba(79,70,229,0.10), inset 0 -8px 16px rgba(199,210,254,0.42), inset 0 6px 10px rgba(255,255,255,0.95)",
+        "allows_framed_shadow": false
+      },
+      "a11y_guardrails": [
+        "文字必须深沉清晰（如深靛黑 #1E1B4B），严禁用浅马卡龙色写正文",
+        "输入框与次级按钮补 1.5px 柔色实边（>= 1.8:1），弥补软胶投影边界偏柔的问题"
+      ],
+      "recommended_palettes": ["electric-indigo", "studio-aubergine", "crisp-coral", "fresh-lime"]
+    },
+    {
+      "id": "paper-cut",
+      "name": "立体卡纸纸艺（Paper Cut / Origami）",
+      "mood": "tactile",
+      "default_eligible": false,
+      "recommended_for": ["consumer-app", "creative", "marketing-site"],
+      "best_for": ["手账/日记/习惯养成应用", "生活方式与手作文化品牌", "温润科普与交互绘本"],
+      "avoid_for": ["冷感高密度开发控制台", "金融实时行情大屏"],
+      "summary": "多层哑光暖色卡纸（宣白/鼠尾草/陶粉/雾蓝）叠放，以厚卡纸实边底影与柔和漫射投影营造手作纸雕立体感。",
+      "css_recipe": {
+        "card_surface": "哑光暖纸 #FAF6EE + 4px 卡纸厚度实影（0 4px 0 #DDD4C3）+ 柔和漫射底影（0 12px 24px rgba(58,46,30,0.12)）",
+        "interactive_state": "不同区块可采用低饱和同纸系彩卡（鼠尾草绿/淡陶粉/雾灰蓝），每层自带更深一号的卡纸边缘厚度影",
+        "radius": { "sm": 8, "md": 12, "lg": 14 },
+        "shadow": "0 4px 0 #DDD4C3, 0 12px 24px rgba(58,46,30,0.12)",
+        "allows_framed_shadow": false
+      },
+      "a11y_guardrails": [
+        "彩卡底色保持高明度低彩度（类似染纸），保证深炭墨字在每张卡纸上均 >= 7:1",
+        "输入框与次级按钮给清晰纸边描线（>= 1.5px #BCAE96），保证表单可识别"
+      ],
+      "recommended_palettes": ["literary-parchment", "warm-studio", "botanical-paper", "gallery-stone"]
+    },
+    {
+      "id": "candy-arcade",
+      "name": "糖果 3D 实体按键（Candy Arcade）",
+      "mood": "playful",
+      "default_eligible": false,
+      "recommended_for": ["consumer-app", "creative", "marketing-site"],
+      "best_for": ["语言与学科互动学习", "测验/打卡/游戏化产品", "面向大众的高亲和力消费落地页"],
+      "avoid_for": ["严肃企业后台", "奢侈品画册", "传统金融政务"],
+      "summary": "清晰 2px 描边 + 4–5px 实体厚底立体按钮（按下直接位移消影），兼具游戏化趣味触感与极高可读性。",
+      "css_recipe": {
+        "card_surface": "纯白圆润卡片（16–20px）配 2px 清晰冷灰边框与 0 5px 0 同色厚底边；按钮用深一号实色做 5px 底部实体厚度",
+        "interactive_state": "hover 微提亮；:active 直接 translateY(4px) 并将底影缩为 0 1px 0，还原掌机实体键按压反馈",
+        "radius": { "sm": 10, "md": 14, "lg": 20 },
+        "shadow": "0 5px 0 #D8E2EC",
+        "allows_framed_shadow": true
+      },
+      "a11y_guardrails": [
+        "彩色按钮白字必须校对 WCAG >= 4.5:1（如绿钮用 #1B7E00 而非亮荧光绿 #58CC02 配白字，蓝钮用 #0369A1）",
+        "遵循 prefers-reduced-motion，减弱按压位移动画"
+      ],
+      "recommended_palettes": ["playful-mint", "fresh-lime", "marigold-studio", "cobalt-clarity"]
+    },
+    {
+      "id": "risograph-bauhaus",
+      "name": "孔版印刷包豪斯（Risograph × Bauhaus）",
+      "mood": "editorial",
+      "default_eligible": false,
+      "recommended_for": ["creative", "marketing-site"],
+      "best_for": ["艺术展览与文化出版", "科学/数学交互科普", "设计工作室与创意发布页"],
+      "avoid_for": ["常规 ERP 管理后台", "柔和消费工具表单"],
+      "summary": "纯 CSS 网点肌理纸底 + 2px 实墨栏框 + 朱红/群青/鹅黄三原色错位叠印投影，美术馆海报级的平面张力。",
+      "css_recipe": {
+        "card_surface": "暖新闻纸底配 12px 极淡点阵（radial-gradient）；卡片 2px solid #161822 + 彩色错位叠印实影（6px 6px 0 rgba(29,59,139,0.24)）",
+        "interactive_state": "主钮朱红配群青错位影，极小圆角 0–2px，辅助标签用等宽字模拟印刷配准标记",
+        "radius": { "sm": 0, "md": 2, "lg": 2 },
+        "shadow": "6px 6px 0 rgba(29,59,139,0.24)",
+        "allows_framed_shadow": true
+      },
+      "a11y_guardrails": [
+        "点阵背景保持极低透明度（<= 0.16），且文字容器内部用纯不透明纸底承托，绝不让文字直接压在重噪点上",
+        "叠印专色限 2–3 色，避免沦为杂乱彩虹色"
+      ],
+      "recommended_palettes": ["broadsheet-press", "archival-ink", "solar-atelier"]
+    },
+    {
+      "id": "retro-os",
+      "name": "复古桌面系统（Retro OS · 90s Chrome）",
+      "mood": "playful",
+      "default_eligible": false,
+      "recommended_for": ["creative", "consumer-app", "marketing-site"],
+      "best_for": ["独立音乐/电台播放器", "创意个人主页与作品集", "极客怀旧小工具与趣味活动页"],
+      "avoid_for": ["正式商业金融/医疗系统", "严肃 B2B 企业控制台"],
+      "summary": "经典 90s 桌面系统标题栏、零圆角 2px 3D 斜面浮雕边框（白亮上左 + 暗灰下右）与高对比深蓝窗口框架，辨识度极强。",
+      "css_recipe": {
+        "card_surface": "暖灰机身 #D4D0C8 + 2px solid #000 外框 + inset 2px 2px 0 #FFF, inset -2px -2px 0 #808080 经典 3D 斜面；窗口顶部嵌深蓝标题条",
+        "interactive_state": "输入框与滑轨使用反向凹陷斜面（inset 2px 2px 0 #808080）；按下态反转斜面方向；配等宽辅助文字",
+        "radius": { "sm": 0, "md": 0, "lg": 0 },
+        "shadow": "inset 2px 2px 0 #FFFFFF, inset -2px -2px 0 #808080, 4px 4px 0 rgba(0,0,0,0.38)",
+        "allows_framed_shadow": true
+      },
+      "a11y_guardrails": [
+        "正文与按钮在 #D4D0C8 灰底上使用纯黑 #111（12.5:1），深蓝标题栏配纯白字（13+:1）",
+        "移动端 390px 窄屏时精简窗口冗余装饰，保持触控热区 >= 40px"
+      ],
+      "recommended_palettes": ["archival-ink", "swiss-mono", "fintech-cool"]
+    },
+    {
+      "id": "e-ink-paper",
+      "name": "电子墨水手账（E-Ink Paper）",
+      "mood": "editorial",
+      "default_eligible": false,
+      "recommended_for": ["creative", "consumer-app", "marketing-site"],
+      "best_for": ["深度阅读与写作工具", "极简手账/待办/知识库", "学术论文与无干扰科普页"],
+      "avoid_for": ["多媒体视频展示", "需要多色状态告警的复杂监控台"],
+      "summary": "珍珠灰哑光电子纸底、零投影、实线与虚线墨框交替、点阵填充肌理与衬线排印，极致安静零干扰。",
+      "css_recipe": {
+        "card_surface": "纸屏底 #ECECE5 + 面板 #F4F4EE，纯 1px 实墨或虚线墨框（border: 1px dashed #55554E），零 box-shadow，0–2px 锐角",
+        "interactive_state": "选中/激活直接纯黑墨反白（#161614 底 + #F4F4EE 字）；输入框可用底部单下划线手账样式",
+        "radius": { "sm": 0, "md": 2, "lg": 2 },
+        "shadow": "none",
+        "allows_framed_shadow": false
+      },
+      "a11y_guardrails": [
+        "单色高对比下务必用虚实线、反白实块与字体尺度建立清晰交互区分，不让按钮和纯文本混淆",
+        "保持 >= 15px 舒适正文与 1.65 行高"
+      ],
+      "recommended_palettes": ["archival-ink", "swiss-mono", "warm-studio"]
+    },
+    {
+      "id": "crt-synth",
+      "name": "复古磷光示波器机架（CRT Synth）",
+      "mood": "immersive",
+      "default_eligible": false,
+      "recommended_for": ["creative", "data-intensive", "consumer-app"],
+      "best_for": ["合成器/音频/声学工具", "暗色极客仪器与物理科普", "硬核实时遥测与终端风格控制台"],
+      "avoid_for": ["日间文档阅读", "温和生活方式或医疗应用"],
+      "summary": "暗色模拟音频机箱 + 极克制 4px 微扫描线示波器读数盘 + 磷光绿与琥珀双仪器读数（彻底避开廉价赛博霓虹青）。",
+      "css_recipe": {
+        "card_surface": "哑光深炭机箱 #161B19→#121614 + 1px rgba(167,243,208,0.18) 细边；读数屏下沉为 #08120E 并叠 4px 极淡水平扫描线（opacity <= 0.05）",
+        "interactive_state": "主操作用高对比哑光琥珀实键 #F5B942 配深黑字与 3px 实底；磷光绿 #4ADE80 专做核心波形/进度读数",
+        "radius": { "sm": 4, "md": 6, "lg": 8 },
+        "shadow": "0 12px 28px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)",
+        "allows_framed_shadow": true
+      },
+      "a11y_guardrails": [
+        "扫描线不透明度严控 <= 0.05，绝不干扰正文识别；严禁滥用大面积霓虹外发光与赛博青（CHK-14b）",
+        "机箱所有辅助标注维持 APCA |Lc| >= 60（#9CB6AA 以上，font-weight >= 500）"
+      ],
+      "recommended_palettes": ["emerald-studio", "industrial-console", "obsidian-instrument", "deep-forest-teal"]
+    }
+  ]
+}
