@@ -6,7 +6,7 @@ product_types: [saas-dashboard, admin-console, marketing-site, consumer-app, cre
 tech_stacks: [html, react, vue, tailwind, css]
 kind: principle
 source: original
-scope_note: 从零生成或重设计时的现代视觉数值标杆与明暗梯队分工；具体色值从 contract.mjs palettes（26 套）选取
+scope_note: 从零生成或重设计时的现代视觉数值标杆与明暗梯队分工；具体色值从 contract.mjs palettes（30 套）选取
 ---
 
 顶级现代产品的精致感来自**准确的明度梯队、匹配的边线与字重、以及克制的信号面积**。先按场景落对大类，再用 `contract.mjs palettes` 选定具体预校准色板：
@@ -23,7 +23,7 @@ scope_note: 从零生成或重设计时的现代视觉数值标杆与明暗梯�
 4. **精密深暗控制台与仪器（Precision Dark，`#090A0C`–`#12110F`）**（`graphite-console` / `obsidian-instrument` / `emerald-studio` / `warm-charcoal` / `deep-forest-teal`）
    - 四阶无彩/微染明度阶梯（无投影），边线 `12%–14%` 雾白，次级文字保住 APCA `|Lc| >= 60`（`#AAB4C2`+），图表/仪器主线条 `>= 1.25px`。
 
-5. **纯黑 OLED 剧场（True-Black OLED，`#000000`–`#050505`）**（`high-contrast-noir` / `void-editorial` / `velocity-volt`）
+5. **纯黑 OLED 剧场（True-Black OLED，`#000000`–`#050505`）**（`high-contrast-noir` / `void-editorial` / `velocity-volt` / `cobalt-noir`）
    - **仅适配旗舰发布、摄影/硬件展示、极简宣言等强视觉场景**，默认避开长文与多态微字图谱；使用时必须配套：**表面跃迁 `ΔL* >= +5`（`#050505→#141416→#202024`）、实感边线 `16%–19%`、SVG 结构线 `>= 1.25px` 且 `>= 22%` 白、`<= 13px` 小字字重 `500–600`**。
 
 6. **高密工程骨架与强氛围首屏**

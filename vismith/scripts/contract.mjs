@@ -24,7 +24,7 @@ function usage() {
     '  node scripts/contract.mjs map <contract.json> [--page <path>]',
     '  node scripts/contract.mjs palettes [--tone light|dark] [--posture restrained|committed] [--intent <intent>] [--product-type <type>] [--query <kw>] [--limit <N>] [--dir <project>] [--json]',
     '  node scripts/contract.mjs palette <id>',
-    '  node scripts/contract.mjs surfaces [--mood clean|tactile|spatial|playful|editorial|immersive] [--product-type <type>] [--query <kw>] [--json]',
+    '  node scripts/contract.mjs surfaces [--mood clean|tactile|spatial|playful|editorial|immersive] [--product-type <type>] [--query <kw>] [--dir <project>] [--json]',
     '  node scripts/contract.mjs surface <id>'
   ].join('\n');
 }
@@ -39,16 +39,18 @@ async function loadSurfaces() {
   return Array.isArray(raw.surfaces) ? raw.surfaces : [];
 }
 
-async function recentPaletteIds(dir) {
+async function recentBuildIds(dir, field) {
   if (!dir) return new Set();
   try {
     const raw = JSON.parse(await fs.readFile(path.join(dir, '.vismith', 'builds.json'), 'utf8'));
     const list = Array.isArray(raw.builds) ? raw.builds.slice(-3) : [];
     const used = new Set();
     for (const b of list) {
-      const idx = (b.picked !== null && b.picked !== undefined) ? b.picked : b.assigned_index;
+      const hasPicked = b.picked !== null && b.picked !== undefined;
+      const idx = hasPicked ? b.picked : b.assigned_index;
       const c = Array.isArray(b.candidates) ? b.candidates[(idx || 0) - 1] : null;
-      if (c && c.palette) used.add(c.palette);
+      const val = (c && c[field]) || (hasPicked ? b['picked_' + field] : b['assigned_' + field]);
+      if (val) used.add(val);
     }
     return used;
   } catch { return new Set(); }
@@ -189,7 +191,7 @@ async function cmdInit(dir, force, paletteId, surfaceId) {
 
 async function cmdPalettes(opts) {
   let list = await loadPalettes();
-  const used = await recentPaletteIds(opts.dir || '.');
+  const used = await recentBuildIds(opts.dir || '.', 'palette');
   if (opts.tone) list = list.filter((p) => p.tone === opts.tone.toLowerCase());
   if (opts.posture) list = list.filter((p) => p.posture === opts.posture.toLowerCase());
   if (opts.intent) list = list.filter((p) => Array.isArray(p.intents) && p.intents.includes(opts.intent.toLowerCase()));
@@ -230,18 +232,21 @@ async function cmdPalette(id) {
 
 async function cmdSurfaces(opts) {
   let list = await loadSurfaces();
+  const used = await recentBuildIds(opts.dir || '.', 'surface');
   if (opts.mood) list = list.filter((s) => s.mood === opts.mood.toLowerCase());
   if (opts.productType) list = list.filter((s) => Array.isArray(s.recommended_for) && s.recommended_for.includes(opts.productType.toLowerCase()));
   if (opts.query) {
     const q = opts.query.toLowerCase();
     list = list.filter((s) => [s.id, s.name, s.mood, s.summary, ...(s.best_for || [])].join(' ').toLowerCase().includes(q));
   }
-  if (opts.json) { console.log(JSON.stringify(list, null, 2)); return 0; }
-  console.log(`Vismith 表面材质语法（共 ${list.length} 套；日常默认 clean-layered，其余按需启用并自带 a11y 护栏）：`);
-  for (const s of list) {
+  const enriched = list.map((s) => ({ ...s, recently_used: used.has(s.id) }));
+  if (opts.json) { console.log(JSON.stringify(enriched, null, 2)); return 0; }
+  console.log(`Vismith 表面材质语法（共 ${enriched.length} 套；日常默认 clean-layered，其余按需启用并自带 a11y 护栏）：`);
+  for (const s of enriched) {
     const def = s.default_eligible ? '·默认' : '';
     const tones = Array.isArray(s.supported_tones) && s.supported_tones.length ? '/' + s.supported_tones.join('+') : '';
-    console.log(`- ${s.id.padEnd(18)} [${s.mood}${tones}${def}] ${s.name} | ${s.summary}`);
+    const mark = s.recently_used ? ' [近期已用]' : '';
+    console.log(`- ${s.id.padEnd(18)} [${s.mood}${tones}${def}] ${s.name}${mark} | ${s.summary}`);
   }
   console.log('提示：运行 contract.mjs surface <id> 查看完整 css_recipe、a11y_guardrails 与推荐搭配色板。');
   return 0;
@@ -457,7 +462,7 @@ async function main() {
   if (cmd === 'map' && argv[1]) return cmdMap(argv[1], get('--page'));
   if (cmd === 'palettes') return cmdPalettes({ tone: get('--tone'), posture: get('--posture'), intent: get('--intent'), productType: get('--product-type'), query: get('--query'), limit: get('--limit'), dir: get('--dir'), json: argv.includes('--json') });
   if (cmd === 'palette' && argv[1]) return cmdPalette(argv[1]);
-  if (cmd === 'surfaces') return cmdSurfaces({ mood: get('--mood'), productType: get('--product-type'), query: get('--query'), json: argv.includes('--json') });
+  if (cmd === 'surfaces') return cmdSurfaces({ mood: get('--mood'), productType: get('--product-type'), query: get('--query'), dir: get('--dir'), json: argv.includes('--json') });
   if (cmd === 'surface' && argv[1]) return cmdSurface(argv[1]);
   console.log(usage());
   return cmd ? 2 : 0;

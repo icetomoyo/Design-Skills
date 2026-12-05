@@ -4,9 +4,31 @@
 // Commands: roll --file F [--dir D] [--key K] | pick --file F --index N [--dir D] | recent [--dir D] [--limit N]
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { runMain } from './lib/cli.mjs';
+import { SKILL_ROOT, runMain } from './lib/cli.mjs';
+
+const SURFACES_PATH = path.join(SKILL_ROOT, 'assets', 'surfaces.json');
+const PALETTES_PATH = path.join(SKILL_ROOT, 'assets', 'palettes.json');
+let _surfaceMap = null;
+let _paletteMap = null;
+
+function getSurfaceMap() {
+  if (!_surfaceMap) {
+    const raw = JSON.parse(fsSync.readFileSync(SURFACES_PATH, 'utf8'));
+    _surfaceMap = new Map((Array.isArray(raw.surfaces) ? raw.surfaces : []).map((s) => [s.id, s]));
+  }
+  return _surfaceMap;
+}
+
+function getPaletteMap() {
+  if (!_paletteMap) {
+    const raw = JSON.parse(fsSync.readFileSync(PALETTES_PATH, 'utf8'));
+    _paletteMap = new Map((Array.isArray(raw.palettes) ? raw.palettes : []).map((p) => [p.id, p]));
+  }
+  return _paletteMap;
+}
 
 const BUILD_DIR = '.vismith';
 const BUILDS_FILE = 'builds.json';
@@ -19,7 +41,7 @@ const MAX_PER_AXIS_VALUE = 2;
 const FIRST_ASSIGNABLE = 3;
 const DEFAULT_RECENT_LIMIT = 3;
 
-// 候选必填字段（全部非空字符串）；另支持可选字段 palette（引用 assets/palettes.json 的预校准色板 id）
+// 候选必填字段（全部非空字符串）；另支持可选字段 surface（引用 assets/surfaces.json）与 palette（引用 assets/palettes.json）
 export const CANDIDATE_FIELDS = ['title', 'family', 'idea', 'paper', 'display_font', 'accent', 'skeleton', 'paper_tone', 'paper_hue', 'display_class', 'accent_band', 'commitment'];
 // 受控多样性轴（display_class / accent_band 同取值 <= 2；paper_hue 仅对非 neutral 取值限 <= 2，允许全部采用高级中性画布；不再限制 restrained 数量）
 const STRICT_AXIS_FIELDS = ['display_class', 'accent_band'];
@@ -87,7 +109,7 @@ function usage() {
     ...Object.keys(TAG_VALUES).map((k) => '  ' + k + '：' + TAG_VALUES[k].join(' | ')),
     '',
     '校验规则（任一不满足即退出码 2，不抽签）：',
-    '  1. candidates 数量 ' + MIN_CANDIDATES + '-' + MAX_CANDIDATES + ' 个；每个候选 ' + CANDIDATE_FIELDS.length + ' 个字段齐全且非空（可另附 palette 字段引用 palettes.json）',
+    '  1. candidates 数量 ' + MIN_CANDIDATES + '-' + MAX_CANDIDATES + ' 个；每个候选 ' + CANDIDATE_FIELDS.length + ' 个字段齐全且非空（可另附 surface / palette 字段分别引用 surfaces.json / palettes.json，并须与 paper_tone 极性兼容）',
     '  2. 同一 family 出现 <= ' + MAX_PER_FAMILY + ' 次',
     '  3. display_class / accent_band 同取值各 <= ' + MAX_PER_AXIS_VALUE + ' 次；paper_hue 非 neutral 色相各 <= ' + MAX_PER_AXIS_VALUE + ' 次（允许全部用 neutral 中性画布与 restrained 克制用色）',
     '  4. skeleton 互不相同；若填了 palette 字段则彼此不重复；若指定 --tone light|dark 则全部候选须匹配该明暗极性',
@@ -178,6 +200,53 @@ export function validateCandidates(input, opts) {
       const v = normTag(c[f]);
       if (!TAG_VALUES[f].includes(v)) {
         errors.push(at + '：' + f + ' 取值 "' + v + '" 不在允许范围（' + TAG_VALUES[f].join(' | ') + '）');
+        ok = false;
+      }
+    }
+    const tone = isNonEmptyString(c.paper_tone) ? normTag(c.paper_tone) : null;
+    let surfObj = null;
+    let palObj = null;
+    if (c.surface !== undefined && c.surface !== null) {
+      if (!isNonEmptyString(c.surface)) {
+        errors.push(at + '：surface 必须是非空字符串');
+        ok = false;
+      } else {
+        const sid = normTag(c.surface);
+        const sMap = getSurfaceMap();
+        surfObj = sMap.get(sid) || null;
+        if (!surfObj) {
+          errors.push(at + '：surface "' + sid + '" 不存在于 assets/surfaces.json');
+          ok = false;
+        } else if (tone === 'light' || tone === 'dark') {
+          const supported = Array.isArray(surfObj.supported_tones) && surfObj.supported_tones.length ? surfObj.supported_tones : ['light', 'dark'];
+          if (!supported.includes(tone)) {
+            errors.push(at + '：surface "' + sid + '" 仅支持 [' + supported.join(', ') + ']，与 paper_tone "' + tone + '" 不兼容');
+            ok = false;
+          }
+        }
+      }
+    }
+    if (c.palette !== undefined && c.palette !== null) {
+      if (!isNonEmptyString(c.palette)) {
+        errors.push(at + '：palette 必须是非空字符串');
+        ok = false;
+      } else {
+        const pid = normTag(c.palette);
+        const pMap = getPaletteMap();
+        palObj = pMap.get(pid) || null;
+        if (!palObj) {
+          errors.push(at + '：palette "' + pid + '" 不存在于 assets/palettes.json');
+          ok = false;
+        } else if ((tone === 'light' || tone === 'dark') && palObj.tone !== tone) {
+          errors.push(at + '：palette "' + pid + '"（tone=' + palObj.tone + '）与 paper_tone "' + tone + '" 不兼容');
+          ok = false;
+        }
+      }
+    }
+    if (surfObj && palObj) {
+      const supported = Array.isArray(surfObj.supported_tones) && surfObj.supported_tones.length ? surfObj.supported_tones : ['light', 'dark'];
+      if (!supported.includes(palObj.tone)) {
+        errors.push(at + '：surface "' + surfObj.id + '" 仅支持 [' + supported.join(', ') + ']，与 palette "' + palObj.id + '"（tone=' + palObj.tone + '）不兼容');
         ok = false;
       }
     }
@@ -500,10 +569,12 @@ function headHtml(c, no, assignedIndex) {
 const demoHtml = (c, brief) => '<h2 class="demo" style="' + escapeHtml(demoStyle(c)) + '">' + escapeHtml(brief) + '</h2>';
 const ideaHtml = (c) => '<p class="idea">' + escapeHtml(c.idea) + '</p>';
 const skelHtml = (c) => '<p class="skel">骨架：' + escapeHtml(c.skeleton) + '</p>';
-const tagsHtml = (c) => '<div class="tags">'
-  + ['纸面 ' + c.paper_tone, '色相 ' + c.paper_hue, '标题字 ' + c.display_class, '强调色带 ' + c.accent_band, '投入 ' + c.commitment]
-    .map((t) => '<span class="tag">' + escapeHtml(t) + '</span>').join('')
-  + '</div>';
+const tagsHtml = (c) => {
+  const tags = ['纸面 ' + c.paper_tone, '色相 ' + c.paper_hue, '标题字 ' + c.display_class, '强调色带 ' + c.accent_band, '投入 ' + c.commitment];
+  if (isNonEmptyString(c.surface)) tags.push('材质 ' + c.surface.trim());
+  if (isNonEmptyString(c.palette)) tags.push('色板 ' + c.palette.trim());
+  return '<div class="tags">' + tags.map((t) => '<span class="tag">' + escapeHtml(t) + '</span>').join('') + '</div>';
+};
 
 function swatchHtml(c) {
   const bgHex = paperColor(c.paper);
@@ -602,7 +673,7 @@ async function cmdRoll(opts) {
   const cardsFile = path.join(dir, BUILD_DIR, CARDS_FILE);
 
   const store = await readBuilds(dir);
-  store.data.builds.push({
+  const record = {
     at,
     brief: data.brief,
     first_idea: data.first_idea,
@@ -611,14 +682,18 @@ async function cmdRoll(opts) {
     register: reg,
     assigned_index: index,
     assigned_title: assigned.title,
+    ...(isNonEmptyString(assigned.surface) ? { assigned_surface: assigned.surface.trim() } : {}),
+    ...(isNonEmptyString(assigned.palette) ? { assigned_palette: assigned.palette.trim() } : {}),
     candidates: data.candidates.map((c) => {
       const out = {};
       for (const f of RECORD_CANDIDATE_FIELDS) out[f] = c[f];
       if (isNonEmptyString(c.palette)) out.palette = c.palette.trim();
+      if (isNonEmptyString(c.surface)) out.surface = c.surface.trim();
       return out;
     }),
     picked: null
-  });
+  };
+  store.data.builds.push(record);
   await writeBuilds(store.file, store.data);
   await writeTextAtomic(cardsFile, renderCards(data, index, key, at));
 
@@ -626,10 +701,13 @@ async function cmdRoll(opts) {
   console.log('');
   data.candidates.forEach((c, i) => {
     console.log((i + 1) + '. ' + c.title + (i + 1 === index ? '   ← 抽中' : ''));
-    console.log('   材料族 ' + c.family + ' · 纸面 ' + c.paper_tone + '/' + c.paper_hue + ' · 标题字 ' + c.display_class + ' · 强调色带 ' + c.accent_band + ' · 投入 ' + c.commitment);
+    const extras = [];
+    if (isNonEmptyString(c.surface)) extras.push('材质 ' + c.surface.trim());
+    if (isNonEmptyString(c.palette)) extras.push('色板 ' + c.palette.trim());
+    console.log('   材料族 ' + c.family + ' · 纸面 ' + c.paper_tone + '/' + c.paper_hue + ' · 标题字 ' + c.display_class + ' · 强调色带 ' + c.accent_band + ' · 投入 ' + c.commitment + (extras.length ? ' · ' + extras.join(' · ') : ''));
   });
   console.log('');
-  console.log('被指派：#' + index + ' ' + assigned.title);
+  console.log('被指派：#' + index + ' ' + assigned.title + (isNonEmptyString(assigned.surface) ? ' [材质 ' + assigned.surface.trim() + ']' : '') + (isNonEmptyString(assigned.palette) ? ' [色板 ' + assigned.palette.trim() + ']' : ''));
   console.log('模型首选：#1 ' + first.title + '（仅供用户改向）');
   console.log('key：' + key);
   console.log('复现：node ' + quoteArg(fileURLToPath(import.meta.url)) + ' roll --file ' + quoteArg(abs) + ' --key ' + key + ' --dir ' + quoteArg(dir));
@@ -661,10 +739,14 @@ async function cmdPick(opts) {
     console.error('[warn] 候选文件有 ' + n + ' 个方向，但最近一条抽签记录有 ' + last.candidates.length + ' 个；序号含义可能不一致。');
   }
   const prev = last.picked;
-  last.picked = index;
-  await writeBuilds(store.file, store.data);
   const chosen = data.candidates[index - 1];
-  console.log('已记录改向：#' + index + ' ' + chosen.title + '（原抽中 #' + last.assigned_index + ' ' + last.assigned_title + '）');
+  last.picked = index;
+  if (isNonEmptyString(chosen.surface)) last.picked_surface = chosen.surface.trim();
+  else delete last.picked_surface;
+  if (isNonEmptyString(chosen.palette)) last.picked_palette = chosen.palette.trim();
+  else delete last.picked_palette;
+  await writeBuilds(store.file, store.data);
+  console.log('已记录改向：#' + index + ' ' + chosen.title + (isNonEmptyString(chosen.surface) ? ' [材质 ' + chosen.surface.trim() + ']' : '') + '（原抽中 #' + last.assigned_index + ' ' + last.assigned_title + '）');
   if (prev !== null && prev !== undefined) console.log('（覆盖此前改向 #' + prev + '）');
   console.log('记录：' + store.file);
   return 0;
@@ -688,11 +770,17 @@ async function cmdRecent(opts) {
   const list = store.data.builds.slice(-limit).reverse(); // 新 -> 旧
   console.log('最近 ' + list.length + ' 条抽签记录（新到旧，记录文件 ' + store.file + '）：');
   list.forEach((b, i) => {
-    const picked = (b.picked === null || b.picked === undefined) ? '未改向' : '已改向 → #' + b.picked;
     const cands = Array.isArray(b.candidates) ? b.candidates : [];
     const assigned = cands[(b.assigned_index || 0) - 1] || {};
+    const assignedSurface = assigned.surface || b.assigned_surface;
+    const assignedPalette = assigned.palette || b.assigned_palette;
+    const pickedCand = (b.picked !== null && b.picked !== undefined) ? (cands[b.picked - 1] || {}) : null;
+    const pickedSurface = pickedCand ? (pickedCand.surface || b.picked_surface) : null;
+    const picked = (b.picked === null || b.picked === undefined)
+      ? '未改向'
+      : ('已改向 → #' + b.picked + (pickedSurface ? ' [材质 ' + pickedSurface + ']' : ''));
     const t = (v) => (v === undefined || v === null || v === '') ? '-' : v;
-    console.log((i + 1) + '. ' + b.at + ' | ' + b.brief + ' | 抽中 #' + b.assigned_index + ' ' + b.assigned_title + (assigned.palette ? ' [色板 ' + assigned.palette + ']' : '') + '（材料族 ' + t(assigned.family) + '） | 纸面 ' + t(assigned.paper_tone) + '/' + t(assigned.paper_hue) + ' · 标题字 ' + t(assigned.display_class) + ' · 强调色带 ' + t(assigned.accent_band) + ' · 投入 ' + t(assigned.commitment) + ' | ' + picked + ' | key ' + b.key);
+    console.log((i + 1) + '. ' + b.at + ' | ' + b.brief + ' | 抽中 #' + b.assigned_index + ' ' + b.assigned_title + (assignedPalette ? ' [色板 ' + assignedPalette + ']' : '') + (assignedSurface ? ' [材质 ' + assignedSurface + ']' : '') + '（材料族 ' + t(assigned.family) + '） | 纸面 ' + t(assigned.paper_tone) + '/' + t(assigned.paper_hue) + ' · 标题字 ' + t(assigned.display_class) + ' · 强调色带 ' + t(assigned.accent_band) + ' · 投入 ' + t(assigned.commitment) + ' | ' + picked + ' | key ' + b.key);
   });
   return 0;
 }

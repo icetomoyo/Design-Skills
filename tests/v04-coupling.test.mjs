@@ -6,6 +6,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { parseDesignMd, exportDesignMd } from '../vismith/scripts/lib/designmd.mjs';
 import { findBrowser } from '../vismith/scripts/capture.mjs';
+import { validateCandidates, renderCards } from '../vismith/scripts/direction.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const SCRIPTS = path.join(ROOT, 'vismith', 'scripts');
@@ -816,4 +817,190 @@ test('v0.4 #4: CHK-01 增补 text_on_accent × accent 与 neutrals × surface_pa
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('v0.4 #5: Seam 2 — direction.mjs validateCandidates 校验 surface/palette 合法性与极性，renderCards 展示 surface', async () => {
+  const base = JSON.parse((await fs.readFile(path.join(ROOT, 'tests', 'fixtures', 'direction-candidates.json'), 'utf8')).replace(/^\uFEFF/, ''));
+
+  // 1. 合法的 surface 与 palette（含 light / dark / saturated）全部通过
+  const ok = structuredClone(base);
+  ok.candidates[0].surface = 'paper-cut';        // light -> supported_tones: ['light']
+  ok.candidates[0].palette = 'warm-studio';      // light
+  ok.candidates[1].surface = 'neumorphism';      // light -> supported_tones: ['light']
+  ok.candidates[1].palette = 'fintech-cool';     // light
+  ok.candidates[2].surface = 'tactile-hardware'; // dark -> supported_tones: ['light', 'dark']
+  ok.candidates[2].palette = 'graphite-console'; // dark
+  ok.candidates[3].surface = 'crt-synth';        // dark -> supported_tones: ['dark']
+  ok.candidates[3].palette = 'emerald-studio';   // dark
+  ok.candidates[4].surface = 'risograph-bauhaus'; // saturated -> 放行
+  assert.deepEqual(validateCandidates(ok), [], '合法 surface × palette × paper_tone 应全部通过');
+
+  // saturated + 单独 palette（dark 或 light）放行
+  const okSatPal = structuredClone(ok);
+  delete okSatPal.candidates[4].surface;
+  okSatPal.candidates[4].palette = 'void-editorial';
+  assert.deepEqual(validateCandidates(okSatPal), [], 'paper_tone=saturated 搭配合法 palette 应放行');
+
+  // 2. 不存在的 surface 被拦截
+  const badSurf = structuredClone(base);
+  badSurf.candidates[0].surface = 'frosted-lava-99';
+  const badSurfErrs = validateCandidates(badSurf);
+  assert.ok(badSurfErrs.some((e) => /surface/.test(e) && /frosted-lava-99/.test(e)), '未知 surface 应报错：' + JSON.stringify(badSurfErrs));
+
+  // 3. 跨极性 surface × paper_tone 被拦截（dark + neumorphism；light + crt-synth）
+  const clashDarkNeu = structuredClone(base);
+  clashDarkNeu.candidates[2].surface = 'neumorphism'; // #3 is paper_tone: dark
+  const darkNeuErrs = validateCandidates(clashDarkNeu);
+  assert.ok(darkNeuErrs.some((e) => /neumorphism/.test(e) && /dark/.test(e)), 'dark + neumorphism 应报极性不兼容：' + JSON.stringify(darkNeuErrs));
+
+  const clashLightCrt = structuredClone(base);
+  clashLightCrt.candidates[0].surface = 'crt-synth'; // #1 is paper_tone: light
+  const lightCrtErrs = validateCandidates(clashLightCrt);
+  assert.ok(lightCrtErrs.some((e) => /crt-synth/.test(e) && /light/.test(e)), 'light + crt-synth 应报极性不兼容：' + JSON.stringify(lightCrtErrs));
+
+  // 4. 不存在的 palette 被拦截
+  const badPal = structuredClone(base);
+  badPal.candidates[1].palette = 'nonexistent-palette-42';
+  const badPalErrs = validateCandidates(badPal);
+  assert.ok(badPalErrs.some((e) => /palette/.test(e) && /nonexistent-palette-42/.test(e)), '未知 palette 应报错：' + JSON.stringify(badPalErrs));
+
+  // 5. 跨极性 palette × paper_tone 被拦截（light + graphite-console；dark + swiss-mono）
+  const clashLightDarkPal = structuredClone(base);
+  clashLightDarkPal.candidates[0].palette = 'graphite-console'; // #1 light, palette dark
+  const ldpErrs = validateCandidates(clashLightDarkPal);
+  assert.ok(ldpErrs.some((e) => /graphite-console/.test(e) && /light/.test(e)), 'light + 暗色色板应报错：' + JSON.stringify(ldpErrs));
+
+  const clashDarkLightPal = structuredClone(base);
+  clashDarkLightPal.candidates[3].palette = 'swiss-mono'; // #4 dark, palette light
+  const dlpErrs = validateCandidates(clashDarkLightPal);
+  assert.ok(dlpErrs.some((e) => /swiss-mono/.test(e) && /dark/.test(e)), 'dark + 浅色色板应报错：' + JSON.stringify(dlpErrs));
+
+  // 5b. paper_tone=saturated 同时指定互斥的 surface 与 palette 时仍拦截
+  const clashSatPair = structuredClone(base);
+  clashSatPair.candidates[4].surface = 'neumorphism';      // light-only
+  clashSatPair.candidates[4].palette = 'graphite-console'; // dark
+  const satPairErrs = validateCandidates(clashSatPair);
+  assert.ok(satPairErrs.some((e) => /neumorphism/.test(e) && /graphite-console/.test(e)), 'saturated 下 surface × palette 跨极性应报错：' + JSON.stringify(satPairErrs));
+
+  // 6. renderCards 在主卡（hero）与网格卡中展示 surface，且零脚本/零外链
+  const html = renderCards(ok, 4, 'surf-key-1', '2026-12-05T10:00:00Z');
+  assert.ok(html.includes('crt-synth'), '被抽中的 hero 卡片应展示 surface');
+  assert.ok(html.includes('paper-cut') && html.includes('neumorphism') && html.includes('tactile-hardware'), '其余网格卡片应展示 surface');
+  assert.ok(!/<script\b/i.test(html) && !/https?:\/\//i.test(html), '示意卡保持零脚本零外链');
+});
+
+test('v0.4 #5: Seam 1 — direction.mjs roll/pick/recent 透传持久化 surface，contract.mjs surfaces --dir 标出近期已用材质', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-dir-surf-'));
+  try {
+    const base = JSON.parse((await fs.readFile(path.join(ROOT, 'tests', 'fixtures', 'direction-candidates.json'), 'utf8')).replace(/^\uFEFF/, ''));
+    base.candidates[0].surface = 'paper-cut';
+    base.candidates[0].palette = 'warm-studio';
+    base.candidates[1].surface = 'neumorphism';
+    base.candidates[1].palette = 'fintech-cool';
+    base.candidates[2].surface = 'tactile-hardware';
+    base.candidates[2].palette = 'graphite-console';
+    base.candidates[3].surface = 'crt-synth';
+    base.candidates[3].palette = 'emerald-studio';
+    base.candidates[4].surface = 'risograph-bauhaus';
+
+    const candFile = path.join(dir, 'candidates.json');
+    await fs.writeFile(candFile, JSON.stringify(base, null, 2), 'utf8');
+
+    // 1. 非法组合 CLI 退出码 2
+    const invalid = structuredClone(base);
+    invalid.candidates[2].surface = 'neumorphism';
+    const badFile = path.join(dir, 'bad.json');
+    await fs.writeFile(badFile, JSON.stringify(invalid, null, 2), 'utf8');
+    const badRoll = runScript('direction.mjs', ['roll', '--file', badFile, '--dir', dir, '--key', 'k-bad']);
+    assert.equal(badRoll.code, 2, '跨极性 surface 应令 roll 退出码 2');
+    assert.match(badRoll.stderr, /neumorphism/);
+
+    // 2. 合法 roll 持久化 surface 到 builds.json 并在 stdout / cards / recent 展示
+    const roll = runScript('direction.mjs', ['roll', '--file', candFile, '--dir', dir, '--key', 'surf-roll-1']);
+    assert.equal(roll.code, 0, roll.stderr);
+    const assignedIdx = parseInt(/被指派：#(\d+)/.exec(roll.stdout)[1], 10);
+    const assignedSurf = base.candidates[assignedIdx - 1].surface;
+    assert.ok(roll.stdout.includes(assignedSurf), 'roll stdout 应展示被指派材质：' + roll.stdout);
+
+    const builds = JSON.parse(await fs.readFile(path.join(dir, '.vismith', 'builds.json'), 'utf8'));
+    assert.equal(builds.builds.length, 1);
+    const rec = builds.builds[0];
+    assert.equal(rec.candidates[0].surface, 'paper-cut');
+    assert.equal(rec.candidates[0].palette, 'warm-studio');
+    assert.equal(rec.candidates[assignedIdx - 1].surface, assignedSurf);
+    assert.equal(rec.assigned_surface, assignedSurf);
+
+    const cardsHtml = await fs.readFile(path.join(dir, '.vismith', 'direction-cards.html'), 'utf8');
+    assert.ok(cardsHtml.includes(assignedSurf), 'direction-cards.html 应包含材质名');
+
+    const recent = runScript('direction.mjs', ['recent', '--dir', dir, '--limit', '1']);
+    assert.equal(recent.code, 0, recent.stderr);
+    assert.ok(recent.stdout.includes(assignedSurf), 'recent stdout 应展示材质：' + recent.stdout);
+
+    // 3. contract.mjs surfaces --dir 标出近期已用材质（文本 + JSON）
+    const surfText = runScript('contract.mjs', ['surfaces', '--dir', dir]);
+    assert.equal(surfText.code, 0, surfText.stderr);
+    const assignedLine = surfText.stdout.split('\n').find((l) => l.includes(assignedSurf));
+    assert.ok(assignedLine && assignedLine.includes('[近期已用]'), `surfaces 文本输出应对 ${assignedSurf} 标出 [近期已用]：${assignedLine}`);
+
+    const surfJson = runScript('contract.mjs', ['surfaces', '--dir', dir, '--json']);
+    assert.equal(surfJson.code, 0, surfJson.stderr);
+    const surfList = JSON.parse(surfJson.stdout);
+    assert.equal(surfList.find((s) => s.id === assignedSurf).recently_used, true);
+    assert.equal(surfList.find((s) => s.id === 'clean-layered').recently_used, false);
+
+    // 4. pick 改向到 #2（neumorphism）后，surfaces --dir 跟随切换为 neumorphism
+    const pick = runScript('direction.mjs', ['pick', '--file', candFile, '--index', '2', '--dir', dir]);
+    assert.equal(pick.code, 0, pick.stderr);
+    const buildsAfterPick = JSON.parse(await fs.readFile(path.join(dir, '.vismith', 'builds.json'), 'utf8'));
+    assert.equal(buildsAfterPick.builds[0].picked_surface, 'neumorphism');
+
+    const surfAfterPick = JSON.parse(runScript('contract.mjs', ['surfaces', '--dir', dir, '--json']).stdout);
+    assert.equal(surfAfterPick.find((s) => s.id === 'neumorphism').recently_used, true, 'pick 改向后 surfaces --dir 应标记改向后的材质');
+    assert.equal(surfAfterPick.find((s) => s.id === assignedSurf).recently_used, false, '原抽中材质在被 pick 覆盖后不再标记为近期已用');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #5: Seam 1 — search.mjs 中英文新能力关键词稳定召回（无弃权）且旧基线不回退', () => {
+  const surfaceQueries = ['neumorphism', '新拟态', '毛玻璃', 'glassmorphism', '新粗野', 'neobrutalism', '复古桌面', 'retro-os', 'surfaces', 'tactile-hardware', 'claymorphism', 'e-ink', 'crt'];
+  for (const q of surfaceQueries) {
+    const r = runScript('search.mjs', [q, '--json']);
+    assert.equal(r.code, 0, `${q}: ${r.stderr}`);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.abstain, false, `查询 "${q}" 不应弃权，输出：${r.stdout}`);
+    assert.equal(out.results[0].id, 'surface-grammars', `查询 "${q}" 应首选 surface-grammars，实际：${JSON.stringify(out.results.slice(0, 2))}`);
+  }
+
+  for (const q of ['视觉检查', 'APCA']) {
+    const r = runScript('search.mjs', [q, '--json']);
+    assert.equal(r.code, 0, `${q}: ${r.stderr}`);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.abstain, false, `查询 "${q}" 不应弃权，输出：${r.stdout}`);
+    assert.equal(out.results[0].id, 'visual-check-gate', `查询 "${q}" 应首选 visual-check-gate，实际：${JSON.stringify(out.results.slice(0, 2))}`);
+  }
+
+  const dmd = runScript('search.mjs', ['DESIGN.md', '--json']);
+  assert.equal(dmd.code, 0, dmd.stderr);
+  const dmdOut = JSON.parse(dmd.stdout);
+  assert.equal(dmdOut.abstain, false, `查询 "DESIGN.md" 不应弃权：${dmd.stdout}`);
+  assert.equal(dmdOut.results[0].id, 'contract-usage', `查询 "DESIGN.md" 应首选 contract-usage，实际：${JSON.stringify(dmdOut.results.slice(0, 2))}`);
+
+  // 既有高频查询不回退
+  const contrast = JSON.parse(runScript('search.mjs', ['对比度', '--json']).stdout);
+  assert.equal(contrast.abstain, false);
+  assert.equal(contrast.results[0].id, 'contrast-principle');
+});
+
+test('v0.4 #5: Seam 1 — archetypes-modern-ui.md 计数校正为 30 套并包含 cobalt-noir，且 budget.mjs 全绿', async () => {
+  const archPath = path.join(ROOT, 'vismith', 'assets', 'knowledge', 'archetypes-modern-ui.md');
+  const text = await fs.readFile(archPath, 'utf8');
+  assert.ok(!text.includes('26 套'), 'archetypes-modern-ui.md 不应残留过时的 "26 套"');
+  assert.ok(text.includes('30 套'), 'archetypes-modern-ui.md 应更新为 "30 套"');
+  assert.ok(text.includes('cobalt-noir'), 'archetypes-modern-ui.md 应补齐 cobalt-noir');
+
+  const budgetRes = runScript('budget.mjs', []);
+  assert.equal(budgetRes.code, 0, budgetRes.stdout + budgetRes.stderr);
+  assert.ok(budgetRes.stdout.includes('全部在预算内'), budgetRes.stdout);
 });
