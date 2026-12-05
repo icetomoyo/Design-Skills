@@ -71,7 +71,21 @@
           "type": "string"
         },
         "surface": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "clean-layered",
+            "neumorphism",
+            "tactile-hardware",
+            "glassmorphism",
+            "neobrutalism",
+            "claymorphism",
+            "paper-cut",
+            "candy-arcade",
+            "risograph-bauhaus",
+            "retro-os",
+            "e-ink-paper",
+            "crt-synth"
+          ]
         },
         "do_not": {
           "type": "array",

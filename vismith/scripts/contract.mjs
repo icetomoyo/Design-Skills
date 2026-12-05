@@ -116,13 +116,6 @@ async function cmdValidate(file, projectDir) {
 }
 
 async function cmdInit(dir, force, paletteId, surfaceId) {
-  const vdir = path.join(dir, '.vismith');
-  const target = path.join(vdir, 'contract.json');
-  try { await fs.access(target); if (!force) { console.error('已存在 ' + target + '（用 --force 覆盖）'); process.exit(1); } } catch {}
-  await fs.mkdir(vdir, { recursive: true });
-  const tpl = JSON.parse(await fs.readFile(TEMPLATE_PATH, 'utf8'));
-  const stamp = new Date().toISOString().slice(0, 10);
-  if (tpl.provenance) { tpl.provenance.created = stamp; tpl.provenance.updated = stamp; }
   let appliedPalette = null;
   let appliedSurface = null;
   if (paletteId) {
@@ -130,21 +123,56 @@ async function cmdInit(dir, force, paletteId, surfaceId) {
     const p = palettes.find((x) => x.id === paletteId);
     if (!p) { console.error('未找到色板 id: ' + paletteId + '（运行 contract.mjs palettes 查看可用色板）'); process.exit(2); }
     appliedPalette = p;
-    tpl.tokens.colors = Object.assign({}, tpl.tokens.colors, p.tokens);
-    tpl.tokens.radius = Object.assign({}, tpl.tokens.radius, p.radius);
-    tpl.tokens.shadow = Object.assign({}, tpl.tokens.shadow, { card: p.shadow });
   }
   if (surfaceId) {
     const surfaces = await loadSurfaces();
     const s = surfaces.find((x) => x.id === surfaceId);
     if (!s) { console.error('未找到表面语法 id: ' + surfaceId + '（运行 contract.mjs surfaces 查看可用表面材质）'); process.exit(2); }
     appliedSurface = s;
-    tpl.style = Object.assign({}, tpl.style, { surface: s.id });
-    if (s.css_recipe && s.css_recipe.radius) tpl.tokens.radius = Object.assign({}, tpl.tokens.radius, s.css_recipe.radius);
-    if (s.css_recipe && s.css_recipe.shadow !== undefined) tpl.tokens.shadow = Object.assign({}, tpl.tokens.shadow, { card: s.css_recipe.shadow });
-    if (Array.isArray(s.a11y_guardrails) && s.a11y_guardrails.length) {
+  }
+  if (appliedPalette && appliedSurface) {
+    const supported = Array.isArray(appliedSurface.supported_tones) && appliedSurface.supported_tones.length
+      ? appliedSurface.supported_tones
+      : ['light', 'dark'];
+    if (!supported.includes(appliedPalette.tone)) {
+      const rec = Array.isArray(appliedSurface.recommended_palettes) && appliedSurface.recommended_palettes.length
+        ? appliedSurface.recommended_palettes.join(', ')
+        : '(none)';
+      const msg = `极性冲突：表面材质 ${appliedSurface.id} 仅支持 [${supported.join(', ')}]，与色板 ${appliedPalette.id}（tone=${appliedPalette.tone}）不兼容；推荐搭配色板：[${rec}]`;
+      if (!force) {
+        console.error(msg + '（如确需强制组合请加 --force）');
+        process.exit(2);
+      }
+      console.error('警告：' + msg + '（已通过 --force 强制放行）');
+    }
+  }
+  const vdir = path.join(dir, '.vismith');
+  const target = path.join(vdir, 'contract.json');
+  try { await fs.access(target); if (!force) { console.error('已存在 ' + target + '（用 --force 覆盖）'); process.exit(1); } } catch {}
+  await fs.mkdir(vdir, { recursive: true });
+  const tpl = JSON.parse(await fs.readFile(TEMPLATE_PATH, 'utf8'));
+  const stamp = new Date().toISOString().slice(0, 10);
+  if (tpl.provenance) { tpl.provenance.created = stamp; tpl.provenance.updated = stamp; }
+  if (appliedPalette) {
+    tpl.tokens.colors = Object.assign({}, tpl.tokens.colors, appliedPalette.tokens);
+    tpl.tokens.radius = Object.assign({}, tpl.tokens.radius, appliedPalette.radius);
+    tpl.tokens.shadow = Object.assign({}, tpl.tokens.shadow, { card: appliedPalette.shadow });
+  }
+  if (appliedSurface) {
+    tpl.style = Object.assign({}, tpl.style, { surface: appliedSurface.id });
+    if (appliedSurface.id === 'glassmorphism' && Array.isArray(tpl.style.do_not)) {
+      tpl.style.do_not = tpl.style.do_not.filter((item) => !/玻璃拟态|毛玻璃|glassmorph/i.test(String(item)));
+    }
+    if (appliedSurface.css_recipe && appliedSurface.css_recipe.radius) {
+      tpl.tokens.radius = Object.assign({}, tpl.tokens.radius, appliedSurface.css_recipe.radius);
+    }
+    const preserveDarkCleanShadow = appliedSurface.id === 'clean-layered' && appliedPalette && appliedPalette.tone === 'dark';
+    if (!preserveDarkCleanShadow && appliedSurface.css_recipe && appliedSurface.css_recipe.shadow !== undefined) {
+      tpl.tokens.shadow = Object.assign({}, tpl.tokens.shadow, { card: appliedSurface.css_recipe.shadow });
+    }
+    if (Array.isArray(appliedSurface.a11y_guardrails) && appliedSurface.a11y_guardrails.length) {
       tpl.constraints = tpl.constraints || { project: [], pages: {} };
-      tpl.constraints.project = [...new Set([...(tpl.constraints.project || []), ...s.a11y_guardrails])];
+      tpl.constraints.project = [...new Set([...(tpl.constraints.project || []), ...appliedSurface.a11y_guardrails])];
     }
   }
   const noteParts = [];
@@ -212,7 +240,8 @@ async function cmdSurfaces(opts) {
   console.log(`Vismith 表面材质语法（共 ${list.length} 套；日常默认 clean-layered，其余按需启用并自带 a11y 护栏）：`);
   for (const s of list) {
     const def = s.default_eligible ? '·默认' : '';
-    console.log(`- ${s.id.padEnd(18)} [${s.mood}${def}] ${s.name} | ${s.summary}`);
+    const tones = Array.isArray(s.supported_tones) && s.supported_tones.length ? '/' + s.supported_tones.join('+') : '';
+    console.log(`- ${s.id.padEnd(18)} [${s.mood}${tones}${def}] ${s.name} | ${s.summary}`);
   }
   console.log('提示：运行 contract.mjs surface <id> 查看完整 css_recipe、a11y_guardrails 与推荐搭配色板。');
   return 0;

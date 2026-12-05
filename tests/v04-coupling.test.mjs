@@ -3,21 +3,17 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { parseDesignMd, exportDesignMd } from '../vismith/scripts/lib/designmd.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const SCRIPTS = path.join(ROOT, 'vismith', 'scripts');
 
 function runScript(script, args, opts = {}) {
-  try {
-    const out = execFileSync(process.execPath, [path.join(SCRIPTS, script), ...args], {
-      cwd: opts.cwd || ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
-    });
-    return { code: 0, stdout: out, stderr: '' };
-  } catch (e) {
-    return { code: e.status ?? 1, stdout: String(e.stdout || ''), stderr: String(e.stderr || '') };
-  }
+  const res = spawnSync(process.execPath, [path.join(SCRIPTS, script), ...args], {
+    cwd: opts.cwd || ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+  });
+  return { code: res.status ?? 1, stdout: String(res.stdout || ''), stderr: String(res.stderr || '') };
 }
 
 test('v0.4 #1: exportDesignMd 与 contract.mjs map 正确格式化对象型 invariants 且兼容旧字符串（无 [object Object]）', async () => {
@@ -271,6 +267,183 @@ Editorial warmth meets precision engineering with restrained paper tones.
     assert.equal(ext.code, 0, ext.stderr);
     const val = runScript('contract.mjs', ['validate', draftPath]);
     assert.equal(val.code, 0, '社区 DESIGN.md 的 extract 产物应直接通过 validate：' + val.stderr);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #2: surfaces.json 12 套材质均声明 supported_tones 且 recommended_palettes 100% 合法同极性', () => {
+  const sRes = runScript('contract.mjs', ['surfaces', '--json']);
+  assert.equal(sRes.code, 0, sRes.stderr);
+  const surfaces = JSON.parse(sRes.stdout);
+  assert.equal(surfaces.length, 12);
+
+  const pRes = runScript('contract.mjs', ['palettes', '--json']);
+  assert.equal(pRes.code, 0, pRes.stderr);
+  const palettes = JSON.parse(pRes.stdout);
+  const paletteById = new Map(palettes.map((p) => [p.id, p]));
+
+  const expectedLightOnly = ['neumorphism', 'paper-cut', 'e-ink-paper', 'risograph-bauhaus', 'claymorphism', 'candy-arcade', 'retro-os', 'neobrutalism'];
+  const expectedDarkOnly = ['crt-synth'];
+  const expectedDual = ['clean-layered', 'glassmorphism', 'tactile-hardware'];
+
+  for (const s of surfaces) {
+    assert.ok(Array.isArray(s.supported_tones) && s.supported_tones.length > 0, `${s.id} 缺少非空 supported_tones`);
+    assert.equal(new Set(s.supported_tones).size, s.supported_tones.length, `${s.id} supported_tones 不得重复`);
+    for (const tone of s.supported_tones) {
+      assert.ok(tone === 'light' || tone === 'dark', `${s.id} supported_tones 含非法极性 ${tone}`);
+    }
+    if (expectedLightOnly.includes(s.id)) assert.deepEqual(s.supported_tones, ['light'], `${s.id} 应为纯浅色材质`);
+    if (expectedDarkOnly.includes(s.id)) assert.deepEqual(s.supported_tones, ['dark'], `${s.id} 应为纯暗色材质`);
+    if (expectedDual.includes(s.id)) {
+      assert.ok(s.supported_tones.includes('light') && s.supported_tones.includes('dark'), `${s.id} 应同时支持 light 与 dark`);
+    }
+
+    assert.ok(Array.isArray(s.recommended_palettes) && s.recommended_palettes.length > 0, `${s.id} 缺少 recommended_palettes`);
+    for (const pid of s.recommended_palettes) {
+      const p = paletteById.get(pid);
+      assert.ok(p, `${s.id} 推荐了不存在的色板 ${pid}`);
+      assert.ok(
+        s.supported_tones.includes(p.tone),
+        `${s.id}（supported_tones=${s.supported_tones.join('/')}）推荐了极性不匹配的色板 ${pid}（tone=${p.tone}）`
+      );
+    }
+  }
+
+  // neumorphism 依赖左上白高光，推荐色板画布不应为纯白 #FFFFFF
+  const neu = surfaces.find((s) => s.id === 'neumorphism');
+  for (const pid of neu.recommended_palettes) {
+    const p = paletteById.get(pid);
+    assert.notEqual(String(p.surface_page).toUpperCase(), '#FFFFFF', `neumorphism 推荐色板 ${pid} 的 surface_page 不应为纯白 #FFFFFF`);
+  }
+});
+
+test('v0.4 #2: contract.schema.json 校验 style.surface 枚举（合法 12 值与省略通过，非法值失败）', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-schema-'));
+  try {
+    const tpl = JSON.parse(await fs.readFile(path.join(ROOT, 'vismith', 'assets', 'templates', 'contract.template.json'), 'utf8'));
+    tpl.style.direction = '精密工业工作台';
+    tpl.tokens.typography.display = 'Inter';
+
+    // 省略 style.surface 仍合法
+    const omitPath = path.join(dir, 'omit.json');
+    await fs.writeFile(omitPath, JSON.stringify(tpl, null, 2), 'utf8');
+    assert.equal(runScript('contract.mjs', ['validate', omitPath]).code, 0);
+
+    // 合法 surface 枚举通过
+    const okContract = structuredClone(tpl);
+    okContract.style.surface = 'crt-synth';
+    const okPath = path.join(dir, 'ok.json');
+    await fs.writeFile(okPath, JSON.stringify(okContract, null, 2), 'utf8');
+    assert.equal(runScript('contract.mjs', ['validate', okPath]).code, 0);
+
+    // 非法 surface 字符串被枚举拦截
+    const badContract = structuredClone(tpl);
+    badContract.style.surface = 'cyber-neon-99';
+    const badPath = path.join(dir, 'bad.json');
+    await fs.writeFile(badPath, JSON.stringify(badContract, null, 2), 'utf8');
+    const badRes = runScript('contract.mjs', ['validate', badPath]);
+    assert.equal(badRes.code, 1, '非法 style.surface 应被 validate 拦截');
+    assert.match(badRes.stderr, /style\.surface/, '错误信息应指向 contract.style.surface');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #2: contract.mjs init 极性护栏默认退出码 2 且不写文件，--force 打印告警并放行', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-polarity-'));
+  try {
+    // 1. 暗色色板 + 浅色专属材质（未传 --force）：退出 2，stderr 含推荐色板，不创建 contract.json
+    const d1 = path.join(dir, 'dark-on-neu');
+    await fs.mkdir(d1, { recursive: true });
+    const r1 = runScript('contract.mjs', ['init', '--dir', d1, '--palette', 'graphite-console', '--surface', 'neumorphism']);
+    assert.equal(r1.code, 2, `期望退出码 2，实际 ${r1.code}，stderr=${r1.stderr}`);
+    assert.match(r1.stderr, /neumorphism/, 'stderr 应说明冲突的材质');
+    assert.match(r1.stderr, /graphite-console/, 'stderr 应说明冲突的色板');
+    assert.match(r1.stderr, /fintech-cool/, 'stderr 应给出 recommended_palettes 建议');
+    await assert.rejects(() => fs.access(path.join(d1, '.vismith', 'contract.json')), '极性冲突时不得创建 contract.json');
+
+    // 2. 浅色色板 + 暗色专属材质（未传 --force）：退出 2，stderr 含推荐暗色板
+    const d2 = path.join(dir, 'light-on-crt');
+    await fs.mkdir(d2, { recursive: true });
+    const r2 = runScript('contract.mjs', ['init', '--dir', d2, '--palette', 'swiss-mono', '--surface', 'crt-synth']);
+    assert.equal(r2.code, 2, `期望退出码 2，实际 ${r2.code}，stderr=${r2.stderr}`);
+    assert.match(r2.stderr, /emerald-studio/, 'stderr 应给出 crt-synth 推荐暗色板');
+    await assert.rejects(() => fs.access(path.join(d2, '.vismith', 'contract.json')), '极性冲突时不得创建 contract.json');
+
+    // 3. 已有 contract.json 时，不兼容组合（未传 --force）退出 2 且不得覆盖原文件
+    const d3 = path.join(dir, 'no-overwrite');
+    await fs.mkdir(d3, { recursive: true });
+    const seed = runScript('contract.mjs', ['init', '--dir', d3, '--palette', 'swiss-mono', '--surface', 'clean-layered']);
+    assert.equal(seed.code, 0, seed.stderr);
+    const cPath3 = path.join(d3, '.vismith', 'contract.json');
+    const before = await fs.readFile(cPath3, 'utf8');
+    const r3 = runScript('contract.mjs', ['init', '--dir', d3, '--palette', 'graphite-console', '--surface', 'paper-cut']);
+    assert.equal(r3.code, 2, '已有文件时极性冲突也应返回退出码 2');
+    assert.equal(await fs.readFile(cPath3, 'utf8'), before, '极性冲突不得覆盖既有 contract.json');
+
+    // 4. 传 --force：打印告警至 stderr 并成功写入契约（exit 0）
+    const d4 = path.join(dir, 'force-allow');
+    await fs.mkdir(d4, { recursive: true });
+    const r4 = runScript('contract.mjs', ['init', '--dir', d4, '--palette', 'graphite-console', '--surface', 'neumorphism', '--force']);
+    assert.equal(r4.code, 0, r4.stderr);
+    assert.match(r4.stderr, /警告|warning|极性/i, '--force 放行跨极性组合时应在 stderr 打印告警');
+    const cPath4 = path.join(d4, '.vismith', 'contract.json');
+    const c4 = JSON.parse(await fs.readFile(cPath4, 'utf8'));
+    assert.equal(c4.style.surface, 'neumorphism');
+    assert.equal(c4.tokens.colors.surface_page, '#090A0C');
+    assert.equal(runScript('contract.mjs', ['validate', cPath4]).code, 0);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #2: init 暗色 clean-layered 保留暗底阴影策略，glassmorphism 自动清理 style.do_not 冲突项', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-init-rules-'));
+  try {
+    // 1. dark palette (shadow: "none") + clean-layered -> 保留 shadow.card === "none"
+    const d1 = path.join(dir, 'dark-clean');
+    await fs.mkdir(d1, { recursive: true });
+    const r1 = runScript('contract.mjs', ['init', '--dir', d1, '--palette', 'graphite-console', '--surface', 'clean-layered']);
+    assert.equal(r1.code, 0, r1.stderr);
+    const c1 = JSON.parse(await fs.readFile(path.join(d1, '.vismith', 'contract.json'), 'utf8'));
+    assert.equal(c1.style.surface, 'clean-layered');
+    assert.equal(c1.tokens.shadow.card, 'none', '暗色色板配 clean-layered 必须保留 shadow: "none"');
+    assert.equal(runScript('contract.mjs', ['validate', path.join(d1, '.vismith', 'contract.json')]).code, 0);
+
+    // 2. OLED dark palette (inset highlight shadow) + clean-layered -> 保留色板自带暗底阴影
+    const d2 = path.join(dir, 'oled-clean');
+    await fs.mkdir(d2, { recursive: true });
+    const r2 = runScript('contract.mjs', ['init', '--dir', d2, '--palette', 'void-editorial', '--surface', 'clean-layered']);
+    assert.equal(r2.code, 0, r2.stderr);
+    const c2 = JSON.parse(await fs.readFile(path.join(d2, '.vismith', 'contract.json'), 'utf8'));
+    assert.equal(c2.tokens.shadow.card, '0 1px 0 0 rgba(214,235,253,0.09) inset');
+
+    // 3. light palette + clean-layered -> 仍使用浅底阴影
+    const d3 = path.join(dir, 'light-clean');
+    await fs.mkdir(d3, { recursive: true });
+    const r3 = runScript('contract.mjs', ['init', '--dir', d3, '--palette', 'swiss-mono', '--surface', 'clean-layered']);
+    assert.equal(r3.code, 0, r3.stderr);
+    const c3 = JSON.parse(await fs.readFile(path.join(d3, '.vismith', 'contract.json'), 'utf8'));
+    assert.notEqual(c3.tokens.shadow.card, 'none');
+
+    // 4. glassmorphism（浅色/暗色均合法）-> 自动移除 style.do_not 中的玻璃拟态冲突项，保留其他项
+    const d4 = path.join(dir, 'glass-light');
+    await fs.mkdir(d4, { recursive: true });
+    const r4 = runScript('contract.mjs', ['init', '--dir', d4, '--palette', 'flagship-platinum', '--surface', 'glassmorphism']);
+    assert.equal(r4.code, 0, r4.stderr);
+    const c4 = JSON.parse(await fs.readFile(path.join(d4, '.vismith', 'contract.json'), 'utf8'));
+    assert.equal(c4.style.surface, 'glassmorphism');
+    assert.ok(!c4.style.do_not.some((x) => /玻璃拟态|毛玻璃|glassmorph/i.test(x)), 'glassmorphism 初始化应移除 do_not 中矛盾的玻璃拟态禁令');
+    assert.ok(c4.style.do_not.includes('大面积渐变'), '非冲突的 do_not 条目应保留');
+    assert.equal(runScript('contract.mjs', ['validate', path.join(d4, '.vismith', 'contract.json')]).code, 0);
+
+    const d5 = path.join(dir, 'glass-dark');
+    await fs.mkdir(d5, { recursive: true });
+    const r5 = runScript('contract.mjs', ['init', '--dir', d5, '--palette', 'dimmed-slate', '--surface', 'glassmorphism']);
+    assert.equal(r5.code, 0, r5.stderr);
+    const c5 = JSON.parse(await fs.readFile(path.join(d5, '.vismith', 'contract.json'), 'utf8'));
+    assert.ok(!c5.style.do_not.some((x) => /玻璃拟态|毛玻璃|glassmorph/i.test(x)));
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

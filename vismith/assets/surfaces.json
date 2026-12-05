@@ -6,6 +6,7 @@
       "id": "clean-layered",
       "name": "现代极简分层（默认基线）",
       "mood": "clean",
+      "supported_tones": ["light", "dark"],
       "default_eligible": true,
       "recommended_for": ["saas-dashboard", "admin-console", "marketing-site", "consumer-app", "creative", "data-intensive"],
       "best_for": ["日常 SaaS 与企业后台", "高密度数据表格与文档", "现代官网与工具控制台", "所有未指定特殊材质的默认界面"],
@@ -28,6 +29,7 @@
       "id": "neumorphism",
       "name": "新拟态浮雕（Soft UI 2.0）",
       "mood": "tactile",
+      "supported_tones": ["light"],
       "default_eligible": false,
       "recommended_for": ["consumer-app", "creative"],
       "best_for": ["智能家居控台", "音频混音器/计时器/计算器", "轻量健康与生活微件", "少控件强触觉交互面板"],
@@ -46,12 +48,13 @@
         "输入框与次级按钮务必补 1px 清晰可辨微边框（或明显凹槽边）并保留高对比 :focus-visible 焦点环",
         "卡片间距留足 >= 20px 以防双向大阴影互相粘连"
       ],
-      "recommended_palettes": ["fintech-cool", "swiss-mono", "flagship-platinum"]
+      "recommended_palettes": ["fintech-cool", "warm-studio", "gallery-stone", "archival-ink"]
     },
     {
       "id": "tactile-hardware",
       "name": "精密工业硬件拟物（Braun × Teenage Engineering）",
       "mood": "tactile",
+      "supported_tones": ["light", "dark"],
       "default_eligible": false,
       "recommended_for": ["creative", "consumer-app", "data-intensive", "marketing-site"],
       "best_for": ["音频/合成器/乐理交互工具", "硬件与物联网控制台", "极客计算器/仪表/计时器", "工业设计美学专题页"],
@@ -68,12 +71,13 @@
         "下沉黑屏内文字必须使用高明度浅白/雾绿（APCA |Lc| >= 70），小标签最低 11px 500 字重",
         "LED 状态灯必须配合文字或位置变化表达状态，不单独靠红绿辨色"
       ],
-      "recommended_palettes": ["tangerine-craft", "industrial-console", "obsidian-instrument", "warm-studio"]
+      "recommended_palettes": ["tangerine-craft", "warm-studio", "industrial-console", "obsidian-instrument"]
     },
     {
       "id": "glassmorphism",
       "name": "液态毛玻璃（Glassmorphism / Liquid Glass）",
       "mood": "spatial",
+      "supported_tones": ["light", "dark"],
       "default_eligible": false,
       "recommended_for": ["marketing-site", "consumer-app", "creative", "saas-dashboard"],
       "best_for": ["空间感/OS 风格面板", "天气/媒体/金融卡片展示", "现代科技品牌首页与功能预览"],
@@ -90,12 +94,13 @@
         "玻璃面板不透明度不得低于 0.52（浅玻璃）或 0.62（暗玻璃），保证其上所有文字在任意光斑位置均 >= 4.5:1",
         "输入框与次级按钮增加清晰的深色微边框（rgba(15,23,42,0.22–0.28)），避免白边融进亮背景"
       ],
-      "recommended_palettes": ["flagship-platinum", "fintech-cool", "electric-indigo", "cobalt-clarity"]
+      "recommended_palettes": ["flagship-platinum", "fintech-cool", "electric-indigo", "cobalt-clarity", "dimmed-slate", "cobalt-noir"]
     },
     {
       "id": "neobrutalism",
       "name": "新粗野主义（Neo-Brutalism）",
       "mood": "playful",
+      "supported_tones": ["light"],
       "default_eligible": false,
       "recommended_for": ["creative", "marketing-site", "consumer-app"],
       "best_for": ["独立产品官网与创作者工具", "社区榜单与活动专题页", "强观点编辑站与个人作品集"],
@@ -118,6 +123,7 @@
       "id": "claymorphism",
       "name": "黏土拟态（Claymorphism · 3D 软胶）",
       "mood": "tactile",
+      "supported_tones": ["light"],
       "default_eligible": false,
       "recommended_for": ["consumer-app", "creative", "marketing-site"],
       "best_for": ["教育启蒙与轻学习 App", "AI 伴侣与生活习惯小工具", "面向大众的友好消费引导页"],
@@ -140,6 +146,7 @@
       "id": "paper-cut",
       "name": "立体卡纸纸艺（Paper Cut / Origami）",
       "mood": "tactile",
+      "supported_tones": ["light"],
       "default_eligible": false,
       "recommended_for": ["consumer-app", "creative", "marketing-site"],
       "best_for": ["手账/日记/习惯养成应用", "生活方式与手作文化品牌", "温润科普与交互绘本"],
@@ -162,6 +169,7 @@
       "id": "candy-arcade",
       "name": "糖果 3D 实体按键（Candy Arcade）",
       "mood": "playful",
+      "supported_tones": ["light"],
       "default_eligible": false,
       "recommended_for": ["consumer-app", "creative", "marketing-site"],
       "best_for": ["语言与学科互动学习", "测验/打卡/游戏化产品", "面向大众的高亲和力消费落地页"],
@@ -184,6 +192,7 @@
       "id": "risograph-bauhaus",
       "name": "孔版印刷包豪斯（Risograph × Bauhaus）",
       "mood": "editorial",
+      "supported_tones": ["light"],
       "default_eligible": false,
       "recommended_for": ["creative", "marketing-site"],
       "best_for": ["艺术展览与文化出版", "科学/数学交互科普", "设计工作室与创意发布页"],
@@ -206,6 +215,7 @@
       "id": "retro-os",
       "name": "复古桌面系统（Retro OS · 90s Chrome）",
       "mood": "playful",
+      "supported_tones": ["light"],
       "default_eligible": false,
       "recommended_for": ["creative", "consumer-app", "marketing-site"],
       "best_for": ["独立音乐/电台播放器", "创意个人主页与作品集", "极客怀旧小工具与趣味活动页"],
@@ -228,6 +238,7 @@
       "id": "e-ink-paper",
       "name": "电子墨水手账（E-Ink Paper）",
       "mood": "editorial",
+      "supported_tones": ["light"],
       "default_eligible": false,
       "recommended_for": ["creative", "consumer-app", "marketing-site"],
       "best_for": ["深度阅读与写作工具", "极简手账/待办/知识库", "学术论文与无干扰科普页"],
@@ -250,6 +261,7 @@
       "id": "crt-synth",
       "name": "复古磷光示波器机架（CRT Synth）",
       "mood": "immersive",
+      "supported_tones": ["dark"],
       "default_eligible": false,
       "recommended_for": ["creative", "data-intensive", "consumer-app"],
       "best_for": ["合成器/音频/声学工具", "暗色极客仪器与物理科普", "硬核实时遥测与终端风格控制台"],
