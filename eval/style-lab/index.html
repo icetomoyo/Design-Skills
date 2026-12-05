@@ -1,0 +1,2194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>声景专注台 — Vismith 12 套表面材质语法对照实验室</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+    button, input { font-family: inherit; color: inherit; }
+    :focus-visible { outline: 2.5px solid var(--focus, #0F5C4D); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    :root {
+      --font-sans: "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-serif: Georgia, "Songti SC", "SimSun", "STSong", "Noto Serif CJK SC", "Times New Roman", serif;
+      --font-mono: "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --grain-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.45'/%3E%3C/svg%3E");
+      --paper-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)' opacity='0.55'/%3E%3C/svg%3E");
+      --halftone-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='3' cy='3' r='1.05' fill='%23161822' fill-opacity='0.11'/%3E%3Ccircle cx='9' cy='9' r='0.95' fill='%231D3B8B' fill-opacity='0.12'/%3E%3C/svg%3E");
+      --bayer-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect x='0' y='0' width='1' height='1' fill='%23161614'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23161614'/%3E%3C/svg%3E");
+      --bayer-dense-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect x='0' y='0' width='1' height='1' fill='%23161614'/%3E%3Crect x='2' y='0' width='1' height='1' fill='%23161614'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23161614'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23161614'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%23161614'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23161614'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23161614'/%3E%3C/svg%3E");
+      --bayer-light-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect x='0' y='0' width='1' height='1' fill='%23161614' fill-opacity='0.28'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23161614' fill-opacity='0.28'/%3E%3C/svg%3E");
+    }
+
+    body {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 22px 32px;
+      position: relative;
+      overflow-x: hidden;
+      transition: background 220ms var(--ease), color 220ms var(--ease);
+    }
+
+    /* Interactive Lab Switcher Bar (hidden in ?clean=1 or ?capture=1 mode) */
+    .lab-bar {
+      position: relative;
+      z-index: 3;
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: #0F172A;
+      color: #F8FAFC;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    body.is-clean .lab-bar { display: none; }
+    .lab-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+    .lab-tabs button {
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      background: #1E293B;
+      color: #E2E8F0;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .lab-tabs button[aria-pressed="true"] {
+      background: #FFFFFF;
+      color: #0F172A;
+      border-color: #FFFFFF;
+      font-weight: 700;
+    }
+
+    /* Glassmorphism luminous multi-orb backdrop */
+    .ambient-bg { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .orb { position: absolute; border-radius: 50%; filter: blur(68px); }
+    .orb-1 { width: 520px; height: 520px; background: rgba(96, 165, 250, 0.56); top: -140px; left: -100px; }
+    .orb-2 { width: 480px; height: 480px; background: rgba(45, 212, 191, 0.48); bottom: -140px; right: -80px; }
+    .orb-3 { width: 380px; height: 380px; background: rgba(167, 139, 250, 0.44); top: 18%; left: 38%; }
+    .orb-4 { width: 300px; height: 300px; background: rgba(251, 191, 36, 0.24); bottom: 14%; left: 12%; }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 34px; height: 34px;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; margin: 0; line-height: 1.3; }
+    .brand-sub { font-size: 12px; font-weight: 500; margin: 0; line-height: 1.35; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .style-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 12px; font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .nav-pills { display: flex; align-items: center; gap: 4px; padding: 4px; }
+    .nav-pill {
+      border: 0; background: transparent; padding: 6px 14px;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+
+    /* Decorative Style-Specific Chrome (strictly hidden unless activated by a style) */
+    .win-controls { display: none; align-items: center; gap: 3px; flex-shrink: 0; }
+    .win-ctl {
+      width: 18px; height: 17px;
+      display: inline-grid; place-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px; font-weight: 700; line-height: 1;
+      user-select: none;
+    }
+    .crop-marks, .rack-screws, .riso-stamp { display: none; pointer-events: none; }
+    .dial-sticker, .oled-sheen, .retro-bar-wrap, .riso-overprint, .paper-ring-1, .paper-ring-2, .arcade-gloss {
+      display: none; pointer-events: none;
+    }
+
+    /* Main 2-column Studio Grid */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 1.02fr 1.18fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    .panel {
+      position: relative;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .panel-head-right { display: flex; align-items: center; gap: 10px; }
+    .panel-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .panel-meta { font-size: 12px; font-weight: 500; }
+
+    /* Mode Segmented Switch */
+    .seg-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px; }
+    .seg-btn {
+      border: 0; background: transparent; height: 34px;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      transition: all 140ms var(--ease);
+    }
+
+    /* Hero Timer Stage */
+    .dial-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0;
+      flex: 1;
+    }
+    .dial-housing {
+      position: relative;
+      width: 248px;
+      height: 248px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+    .dial-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .dial-ticks-g, .dial-crt-g, .dial-brutal-g, .dial-bayer-g, .dial-arcade-g, .dial-neu-dot-g {
+      display: none;
+    }
+    .dial-readout {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      width: 168px;
+      height: 168px;
+      border-radius: 50%;
+      overflow: hidden;
+    }
+    .dial-time {
+      font-family: var(--font-mono);
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums lining-nums;
+      line-height: 1.08;
+      position: relative;
+      z-index: 2;
+    }
+    .dial-caption {
+      font-size: 12px;
+      font-weight: 500;
+      margin-top: 6px;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Primary + Secondary Actions */
+    .action-row { display: grid; grid-template-columns: 1.45fr 1fr; gap: 12px; }
+    .btn {
+      position: relative;
+      height: 44px;
+      padding: 0 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 140ms var(--ease);
+    }
+
+    /* Right Column Stack */
+    .right-col { display: flex; flex-direction: column; gap: 20px; }
+
+    /* Sound Mixer Channels — NO CARD-IN-CARD! Channels sit directly on main panel */
+    .mixer-list { display: flex; flex-direction: column; gap: 0; }
+    .channel-row {
+      display: grid;
+      grid-template-columns: 128px 1fr 44px 50px;
+      align-items: center;
+      gap: 14px;
+      padding: 15px 4px;
+      background: transparent;
+    }
+    .channel-row:first-child { padding-top: 8px; }
+    .channel-row:last-child { padding-bottom: 6px; }
+    .ch-info { display: flex; flex-direction: column; gap: 2px; }
+    .ch-name { font-size: 14px; font-weight: 600; line-height: 1.3; }
+    .ch-sub { font-size: 12px; font-weight: 500; line-height: 1.3; }
+    .ch-pct {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .slider-track {
+      position: relative;
+      height: 8px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+    }
+    .slider-fill {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      pointer-events: none;
+    }
+    input[type="range"].ch-range {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      margin: 0;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+      height: 24px;
+    }
+    input[type="range"].ch-range::-webkit-slider-thumb {
+      appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    .toggle-btn {
+      position: relative;
+      width: 48px; height: 28px;
+      border-radius: 999px;
+      border: 0;
+      cursor: pointer;
+      padding: 0;
+      transition: all 150ms var(--ease);
+    }
+    .toggle-knob {
+      position: absolute;
+      top: 4px; left: 4px;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      transition: transform 150ms var(--ease);
+    }
+    .toggle-btn[aria-pressed="true"] .toggle-knob { transform: translateX(20px); }
+
+    /* KPI Metrics + Goal Input */
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+    .kpi-box { padding: 10px 16px; display: flex; flex-direction: column; gap: 4px; }
+    .kpi-box:first-child { padding-left: 4px; }
+    .kpi-box:last-child { padding-right: 4px; }
+    .kpi-label { font-size: 12px; font-weight: 500; }
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+    .kpi-unit { font-size: 12px; font-weight: 600; margin-left: 4px; }
+
+    .goal-row { display: flex; gap: 10px; align-items: center; }
+    .goal-input {
+      flex: 1;
+      height: 42px;
+      padding: 0 14px;
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 0;
+    }
+    .goal-save {
+      position: relative;
+      height: 42px;
+      padding: 0 18px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 140ms var(--ease);
+    }
+
+    /* =====================================================================
+       1. CLEAN-LAYERED (Default Baseline — Razor Hairline + Whisper Elevation)
+       ===================================================================== */
+    body[data-style="clean-layered"] {
+      --focus: #0F5C4D;
+      background: #F6F5F1;
+      color: #201F1C;
+    }
+    body[data-style="clean-layered"] .topbar,
+    body[data-style="clean-layered"] .panel {
+      background: #FFFFFF;
+      border: 1px solid rgba(32, 31, 28, 0.10);
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(32, 31, 28, 0.04), 0 4px 12px rgba(32, 31, 28, 0.03);
+    }
+    body[data-style="clean-layered"] .brand-icon {
+      background: #0F5C4D; color: #FFFFFF; border-radius: 8px;
+    }
+    body[data-style="clean-layered"] .brand-sub,
+    body[data-style="clean-layered"] .panel-meta,
+    body[data-style="clean-layered"] .ch-sub,
+    body[data-style="clean-layered"] .dial-caption,
+    body[data-style="clean-layered"] .kpi-label { color: #524E48; }
+    body[data-style="clean-layered"] .style-badge {
+      background: #EDF5F3; color: #0B4A3E; border: 1px solid rgba(15, 92, 77, 0.28); border-radius: 999px;
+    }
+    body[data-style="clean-layered"] .status-dot { background: #0F5C4D; }
+    body[data-style="clean-layered"] .nav-pills,
+    body[data-style="clean-layered"] .seg-group {
+      background: #F0EDE7; border-radius: 8px;
+    }
+    body[data-style="clean-layered"] .nav-pill,
+    body[data-style="clean-layered"] .seg-btn { color: #4A4640; border-radius: 6px; }
+    body[data-style="clean-layered"] .nav-pill[aria-pressed="true"],
+    body[data-style="clean-layered"] .seg-btn[aria-pressed="true"] {
+      background: #FFFFFF; color: #1C1B18; font-weight: 700;
+      border: 1px solid rgba(32, 31, 28, 0.24);
+      box-shadow: 0 1px 2px rgba(32, 31, 28, 0.08);
+    }
+    /* Hairline dial with crisp radial ticks */
+    body[data-style="clean-layered"] .dial-housing {
+      background: #FDFCFA;
+      border: 1px solid rgba(32, 31, 28, 0.14);
+      box-shadow: 0 2px 10px rgba(32, 31, 28, 0.04);
+    }
+    body[data-style="clean-layered"] .dial-ticks-g { display: block; }
+    body[data-style="clean-layered"] .dial-tick { stroke: rgba(32, 31, 28, 0.18); stroke-width: 1; }
+    body[data-style="clean-layered"] .dial-tick.major { stroke: rgba(32, 31, 28, 0.42); stroke-width: 1.5; }
+    body[data-style="clean-layered"] .dial-track { stroke: #E5E1D8; stroke-width: 4.5; }
+    body[data-style="clean-layered"] .dial-arc { stroke: #0F5C4D; stroke-width: 5.5; }
+    body[data-style="clean-layered"] .dial-neu-dot-g { display: block; }
+    body[data-style="clean-layered"] .dial-tip-dot { fill: #0F5C4D; stroke: #FFFFFF; stroke-width: 2; }
+    body[data-style="clean-layered"] .dial-readout {
+      background: #FFFFFF; border: 1px solid rgba(32, 31, 28, 0.08);
+      width: 158px; height: 158px;
+    }
+    body[data-style="clean-layered"] .btn-primary {
+      background: #0F5C4D; color: #FFFFFF; border: 1px solid #0B463B; border-radius: 8px;
+    }
+    body[data-style="clean-layered"] .btn-primary:hover { background: #0B4D40; }
+    body[data-style="clean-layered"] .btn-primary:active { transform: translateY(1px); }
+    body[data-style="clean-layered"] .btn-secondary,
+    body[data-style="clean-layered"] .goal-save {
+      background: #FFFFFF; color: #201F1C; border: 1px solid rgba(32, 31, 28, 0.34); border-radius: 8px;
+    }
+    body[data-style="clean-layered"] .btn-secondary:hover,
+    body[data-style="clean-layered"] .goal-save:hover { border-color: rgba(32, 31, 28, 0.56); background: #FAF9F6; }
+    body[data-style="clean-layered"] .channel-row + .channel-row { border-top: 1px solid rgba(32, 31, 28, 0.09); }
+    body[data-style="clean-layered"] .slider-track { background: #E3DFD6; border-radius: 999px; height: 5px; }
+    body[data-style="clean-layered"] .slider-fill { background: #0F5C4D; border-radius: 999px; }
+    body[data-style="clean-layered"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: #FFFFFF; border: 2px solid #0F5C4D; width: 16px; height: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    }
+    body[data-style="clean-layered"] .toggle-btn { background: #C8C2B6; }
+    body[data-style="clean-layered"] .toggle-btn[aria-pressed="true"] { background: #0F5C4D; }
+    body[data-style="clean-layered"] .toggle-knob { background: #FFFFFF; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24); }
+    body[data-style="clean-layered"] .kpi-box + .kpi-box { border-left: 1px solid rgba(32, 31, 28, 0.10); }
+    body[data-style="clean-layered"] .goal-row { padding-top: 14px; border-top: 1px solid rgba(32, 31, 28, 0.09); }
+    body[data-style="clean-layered"] .goal-input {
+      background: #FFFFFF; border: 1px solid rgba(32, 31, 28, 0.48); border-radius: 8px; color: #201F1C;
+    }
+
+    /* =====================================================================
+       2. NEUMORPHISM (Soft UI 2.0 — Carved Moat Dial + Dome Knobs + No Nested Cards)
+       ===================================================================== */
+    body[data-style="neumorphism"] {
+      --focus: #1D4ED8;
+      background: #E4E9F2;
+      color: #152033;
+    }
+    body[data-style="neumorphism"] .topbar,
+    body[data-style="neumorphism"] .panel {
+      background: #E4E9F2;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.62);
+      box-shadow: -8px -8px 18px rgba(255, 255, 255, 0.94), 8px 8px 18px rgba(154, 170, 196, 0.68);
+    }
+    body[data-style="neumorphism"] .brand-icon {
+      background: #E4E9F2; color: #1D4ED8; border-radius: 12px;
+      box-shadow: -4px -4px 9px rgba(255, 255, 255, 0.92), 4px 4px 9px rgba(154, 170, 196, 0.68);
+    }
+    body[data-style="neumorphism"] .brand-sub,
+    body[data-style="neumorphism"] .panel-meta,
+    body[data-style="neumorphism"] .ch-sub,
+    body[data-style="neumorphism"] .dial-caption,
+    body[data-style="neumorphism"] .kpi-label { color: #3D4E68; }
+    body[data-style="neumorphism"] .style-badge {
+      background: #E4E9F2; color: #1A43B8; border-radius: 999px;
+      box-shadow: inset -3px -3px 6px rgba(255, 255, 255, 0.88), inset 3px 3px 6px rgba(154, 170, 196, 0.65);
+    }
+    body[data-style="neumorphism"] .status-dot { background: #1D4ED8; box-shadow: 0 0 6px rgba(29, 78, 216, 0.5); }
+    body[data-style="neumorphism"] .nav-pills,
+    body[data-style="neumorphism"] .seg-group {
+      background: #E4E9F2; border-radius: 14px; padding: 5px;
+      box-shadow: inset -4px -4px 8px rgba(255, 255, 255, 0.9), inset 4px 4px 8px rgba(148, 163, 188, 0.68);
+    }
+    body[data-style="neumorphism"] .nav-pill,
+    body[data-style="neumorphism"] .seg-btn { color: #3D4E68; border-radius: 10px; }
+    body[data-style="neumorphism"] .nav-pill[aria-pressed="true"],
+    body[data-style="neumorphism"] .seg-btn[aria-pressed="true"] {
+      background: #E4E9F2; color: #1A43B8; font-weight: 700;
+      border: 1px solid rgba(100, 116, 139, 0.34);
+      box-shadow: -4px -4px 8px rgba(255, 255, 255, 0.96), 4px 4px 9px rgba(120, 138, 168, 0.72);
+    }
+    /* Deeply carved recessed moat + raised sculpted dome center */
+    body[data-style="neumorphism"] .dial-housing {
+      background: #DFE5F0;
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      box-shadow:
+        inset -9px -9px 18px rgba(255, 255, 255, 0.95),
+        inset 9px 9px 18px rgba(146, 162, 190, 0.76),
+        -4px -4px 10px rgba(255, 255, 255, 0.75),
+        4px 4px 10px rgba(154, 170, 196, 0.45);
+    }
+    body[data-style="neumorphism"] .dial-track { stroke: rgba(148, 163, 188, 0.32); stroke-width: 11; }
+    body[data-style="neumorphism"] .dial-arc { stroke: #1D4ED8; stroke-width: 11; }
+    body[data-style="neumorphism"] .dial-neu-dot-g { display: block; }
+    body[data-style="neumorphism"] .dial-tip-dot { fill: #FFFFFF; stroke: #1D4ED8; stroke-width: 3.5; }
+    body[data-style="neumorphism"] .dial-readout {
+      background: linear-gradient(145deg, #EDF1F8, #DCE3EE);
+      width: 162px; height: 162px;
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: -7px -7px 14px rgba(255, 255, 255, 0.96), 7px 7px 16px rgba(146, 162, 190, 0.78);
+    }
+    body[data-style="neumorphism"] .btn-primary {
+      background: linear-gradient(145deg, #1E4FD6, #193EA8);
+      color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 14px;
+      box-shadow: -5px -5px 12px rgba(255, 255, 255, 0.88), 5px 5px 14px rgba(118, 136, 168, 0.75);
+    }
+    body[data-style="neumorphism"] .btn-primary:active { transform: scale(0.985); }
+    body[data-style="neumorphism"] .btn-secondary,
+    body[data-style="neumorphism"] .goal-save {
+      background: #E4E9F2; color: #152033; border: 1px solid rgba(71, 85, 105, 0.36); border-radius: 14px;
+      box-shadow: -5px -5px 11px rgba(255, 255, 255, 0.94), 5px 5px 12px rgba(116, 134, 166, 0.78);
+    }
+    body[data-style="neumorphism"] .btn-secondary:active,
+    body[data-style="neumorphism"] .goal-save:active {
+      box-shadow: inset -4px -4px 8px rgba(255, 255, 255, 0.9), inset 4px 4px 8px rgba(148, 163, 188, 0.72);
+      transform: scale(0.985);
+    }
+    /* Channels sit directly on main matte panel with carved grooves */
+    body[data-style="neumorphism"] .channel-row + .channel-row {
+      border-top: 1px solid rgba(148, 163, 188, 0.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+    body[data-style="neumorphism"] .slider-track {
+      background: #DCE2EE; border-radius: 999px; height: 11px;
+      box-shadow: inset -3px -3px 5px rgba(255, 255, 255, 0.92), inset 3px 3px 6px rgba(146, 162, 190, 0.75);
+    }
+    body[data-style="neumorphism"] .slider-fill { background: linear-gradient(90deg, #2563EB, #1D4ED8); border-radius: 999px; }
+    body[data-style="neumorphism"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: radial-gradient(circle at 32% 30%, #FFFFFF 0%, #E4E9F2 65%, #CBD5E5 100%);
+      border: 2px solid #1D4ED8; width: 22px; height: 22px;
+      box-shadow: -3px -3px 6px rgba(255, 255, 255, 0.95), 3px 3px 7px rgba(120, 138, 168, 0.82);
+    }
+    body[data-style="neumorphism"] .toggle-btn {
+      background: #DCE2EE;
+      box-shadow: inset -3px -3px 6px rgba(255, 255, 255, 0.92), inset 3px 3px 6px rgba(146, 162, 190, 0.76);
+    }
+    body[data-style="neumorphism"] .toggle-btn[aria-pressed="true"] {
+      background: #1D4ED8;
+      box-shadow: inset -2px -2px 5px rgba(96, 165, 250, 0.45), inset 2px 2px 5px rgba(15, 23, 42, 0.45);
+    }
+    body[data-style="neumorphism"] .toggle-knob {
+      background: radial-gradient(circle at 35% 30%, #FFFFFF, #E2E8F0);
+      box-shadow: -2px -2px 4px rgba(255, 255, 255, 0.88), 2px 2px 5px rgba(71, 85, 105, 0.55);
+    }
+    body[data-style="neumorphism"] .kpi-grid { gap: 14px; }
+    body[data-style="neumorphism"] .kpi-box {
+      background: #E0E6F0; border-radius: 16px; padding: 13px 16px;
+      box-shadow: inset -4px -4px 8px rgba(255, 255, 255, 0.92), inset 4px 4px 8px rgba(154, 170, 196, 0.65);
+    }
+    body[data-style="neumorphism"] .goal-input {
+      background: #DFE5F0; border: 1.5px solid #64748B; border-radius: 14px; color: #152033;
+      box-shadow: inset -4px -4px 8px rgba(255, 255, 255, 0.92), inset 4px 4px 8px rgba(146, 162, 190, 0.70);
+    }
+
+    /* =====================================================================
+       3. TACTILE-HARDWARE (Braun × Teenage Engineering — 60-tick Bezel + OLED Sheen + Grain)
+       ===================================================================== */
+    body[data-style="tactile-hardware"] {
+      --focus: #B83B06;
+      background: #C5C2BA;
+      color: #191916;
+    }
+    body[data-style="tactile-hardware"] .topbar,
+    body[data-style="tactile-hardware"] .panel {
+      background-color: #E4E2DB;
+      background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(0, 0, 0, 0.04) 100%), var(--grain-svg);
+      border: 1px solid #9B988E;
+      border-radius: 10px;
+      box-shadow:
+        0 10px 22px rgba(24, 24, 20, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.88),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.09);
+    }
+    body[data-style="tactile-hardware"] .rack-screws { display: block; }
+    body[data-style="tactile-hardware"] .screw {
+      position: absolute; width: 7px; height: 7px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #B7B4AA, #78756C);
+      box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+    body[data-style="tactile-hardware"] .screw.tl { top: 8px; left: 8px; }
+    body[data-style="tactile-hardware"] .screw.tr { top: 8px; right: 8px; }
+    body[data-style="tactile-hardware"] .screw.bl { bottom: 8px; left: 8px; }
+    body[data-style="tactile-hardware"] .screw.br { bottom: 8px; right: 8px; }
+    body[data-style="tactile-hardware"] .brand-icon {
+      background: linear-gradient(180deg, #C2410C, #9A3412); color: #FFFFFF; border-radius: 6px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+    body[data-style="tactile-hardware"] .brand-sub,
+    body[data-style="tactile-hardware"] .panel-meta,
+    body[data-style="tactile-hardware"] .ch-sub,
+    body[data-style="tactile-hardware"] .kpi-label {
+      color: #42403A; font-family: var(--font-mono); font-size: 11.5px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    body[data-style="tactile-hardware"] .style-badge {
+      background: #171A18; color: #F2F5F0; border-radius: 4px; font-family: var(--font-mono);
+      border: 1px solid #3A3D39;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.72);
+    }
+    body[data-style="tactile-hardware"] .status-dot { background: #4ADE80; box-shadow: 0 0 7px rgba(74, 222, 128, 0.8); }
+    body[data-style="tactile-hardware"] .nav-pills,
+    body[data-style="tactile-hardware"] .seg-group {
+      background: #C7C4BB; border: 1px solid #969389; border-radius: 6px;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.18);
+    }
+    body[data-style="tactile-hardware"] .nav-pill,
+    body[data-style="tactile-hardware"] .seg-btn { color: #2E2C28; border-radius: 4px; font-weight: 600; }
+    body[data-style="tactile-hardware"] .nav-pill[aria-pressed="true"],
+    body[data-style="tactile-hardware"] .seg-btn[aria-pressed="true"] {
+      background: linear-gradient(180deg, #F5F4F0, #E0DDD5);
+      color: #191916; border: 1px solid #7E7B72;
+      box-shadow: 0 2px 3px rgba(0, 0, 0, 0.2), inset 0 1px 0 #FFFFFF;
+    }
+    /* Braun 60-tick anodized bezel + recessed OLED screen with 45deg glass sheen */
+    body[data-style="tactile-hardware"] .dial-housing {
+      background: linear-gradient(145deg, #CFCBC2, #EFEDE7);
+      border: 2px solid #8A877D;
+      box-shadow:
+        0 12px 22px rgba(0, 0, 0, 0.2),
+        inset 0 2px 3px rgba(255, 255, 255, 0.9),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.14);
+    }
+    body[data-style="tactile-hardware"] .dial-ticks-g { display: block; }
+    body[data-style="tactile-hardware"] .dial-tick { stroke: rgba(25, 25, 22, 0.42); stroke-width: 1.1; }
+    body[data-style="tactile-hardware"] .dial-tick.major { stroke: #191916; stroke-width: 2; }
+    body[data-style="tactile-hardware"] .dial-track { stroke: #A6A398; stroke-width: 6; }
+    body[data-style="tactile-hardware"] .dial-arc { stroke: #C2410C; stroke-width: 6.5; }
+    body[data-style="tactile-hardware"] .dial-readout {
+      background: #141715; color: #F4F7F2; width: 158px; height: 158px;
+      border: 3.5px solid #2D312E;
+      box-shadow: inset 0 5px 14px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+    body[data-style="tactile-hardware"] .oled-sheen {
+      display: block; position: absolute; inset: 0; z-index: 1;
+      background: linear-gradient(132deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 41%, transparent 41.5%);
+    }
+    body[data-style="tactile-hardware"] .dial-caption { color: #B4C8BC; font-family: var(--font-mono); font-size: 11.5px; }
+    body[data-style="tactile-hardware"] .btn-primary {
+      background: linear-gradient(180deg, #BD3E08 0%, #9A3206 100%);
+      color: #FFFFFF; border: 1px solid #752503; border-radius: 6px;
+      box-shadow: 0 3px 0 #6A2103, 0 5px 10px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    body[data-style="tactile-hardware"] .btn-primary:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #6A2103, inset 0 2px 4px rgba(0, 0, 0, 0.28);
+    }
+    body[data-style="tactile-hardware"] .btn-secondary,
+    body[data-style="tactile-hardware"] .goal-save {
+      background: linear-gradient(180deg, #F4F3EE 0%, #DCD9D0 100%);
+      color: #191916; border: 1px solid #7D7A71; border-radius: 6px;
+      box-shadow: 0 3px 0 #8E8B82, 0 4px 8px rgba(0, 0, 0, 0.15), inset 0 1px 0 #FFFFFF;
+    }
+    body[data-style="tactile-hardware"] .btn-secondary:active,
+    body[data-style="tactile-hardware"] .goal-save:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #8E8B82, inset 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+    /* Etched faceplate channels — no sub-cards */
+    body[data-style="tactile-hardware"] .channel-row + .channel-row {
+      border-top: 1px solid rgba(25, 25, 22, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+    body[data-style="tactile-hardware"] .slider-track {
+      background: #1E211E; border-radius: 3px; height: 8px;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+    body[data-style="tactile-hardware"] .slider-fill { background: #D94E0F; border-radius: 2px; }
+    body[data-style="tactile-hardware"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: repeating-linear-gradient(90deg, #F8F7F3 0 2px, #C7C3B9 2px 4px);
+      border: 1.5px solid #5F5D55; border-radius: 3px; width: 16px; height: 24px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4), inset 0 1px 0 #FFFFFF;
+    }
+    body[data-style="tactile-hardware"] .toggle-btn {
+      background: #353834; border: 1px solid #1C1E1B; border-radius: 5px;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.72);
+    }
+    body[data-style="tactile-hardware"] .toggle-btn[aria-pressed="true"] { background: #166534; }
+    body[data-style="tactile-hardware"] .toggle-knob {
+      background: linear-gradient(180deg, #F6F5F1, #CCC9BF); border-radius: 3px;
+      box-shadow: 0 2px 3px rgba(0, 0, 0, 0.48);
+    }
+    body[data-style="tactile-hardware"] .kpi-grid { gap: 12px; }
+    body[data-style="tactile-hardware"] .kpi-box {
+      background: #141715; color: #F0F4EE; border: 2px solid #353935; border-radius: 6px; padding: 12px 14px;
+      box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.82), 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+    body[data-style="tactile-hardware"] .kpi-box .kpi-label { color: #B4C4BA; }
+    body[data-style="tactile-hardware"] .goal-input {
+      background: #F6F5F0; border: 1.5px solid #6E6B62; border-radius: 6px; color: #191916;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.14);
+    }
+
+    /* =====================================================================
+       4. GLASSMORPHISM (Liquid Glass — Rich Multi-Orb + Crisp 1px Specular Rim + Solid V-07)
+       ===================================================================== */
+    body[data-style="glassmorphism"] {
+      --focus: #0369A1;
+      background: linear-gradient(135deg, #D5E4FA 0%, #E4ECFB 48%, #D2ECE9 100%);
+      color: #0F172A;
+    }
+    body[data-style="glassmorphism"] .ambient-bg { display: block; }
+    body[data-style="glassmorphism"] .topbar,
+    body[data-style="glassmorphism"] .panel {
+      background-color: rgba(255, 255, 255, 0.62);
+      background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 100%);
+      backdrop-filter: blur(24px) saturate(170%);
+      -webkit-backdrop-filter: blur(24px) saturate(170%);
+      border: 1px solid rgba(255, 255, 255, 0.86);
+      border-radius: 20px;
+      box-shadow:
+        0 10px 34px rgba(15, 23, 42, 0.10),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+        inset 1px 0 0 rgba(255, 255, 255, 0.72);
+    }
+    body[data-style="glassmorphism"] .brand-icon {
+      background: linear-gradient(135deg, #0369A1, #1D4ED8); color: #FFFFFF; border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(3, 105, 161, 0.34);
+    }
+    body[data-style="glassmorphism"] .brand-sub,
+    body[data-style="glassmorphism"] .panel-meta,
+    body[data-style="glassmorphism"] .ch-sub,
+    body[data-style="glassmorphism"] .dial-caption,
+    body[data-style="glassmorphism"] .kpi-label { color: #334155; }
+    body[data-style="glassmorphism"] .style-badge {
+      background: rgba(255, 255, 255, 0.80); color: #0369A1;
+      border: 1px solid rgba(3, 105, 161, 0.34); border-radius: 999px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07), inset 0 1px 0 #FFFFFF;
+    }
+    body[data-style="glassmorphism"] .status-dot { background: #0284C7; }
+    body[data-style="glassmorphism"] .nav-pills,
+    body[data-style="glassmorphism"] .seg-group {
+      background: rgba(255, 255, 255, 0.44);
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      border-radius: 999px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+    body[data-style="glassmorphism"] .nav-pill,
+    body[data-style="glassmorphism"] .seg-btn { color: #1E293B; border-radius: 999px; }
+    body[data-style="glassmorphism"] .nav-pill[aria-pressed="true"],
+    body[data-style="glassmorphism"] .seg-btn[aria-pressed="true"] {
+      background: rgba(255, 255, 255, 0.94); color: #0F172A; font-weight: 700;
+      border: 1px solid rgba(15, 23, 42, 0.30);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.10);
+    }
+    /* Optical crystal dial with specular crescent rim */
+    body[data-style="glassmorphism"] .dial-housing {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.28));
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        0 14px 32px rgba(15, 23, 42, 0.11),
+        inset 2px 2px 0 rgba(255, 255, 255, 0.98),
+        inset -1px -1px 0 rgba(15, 23, 42, 0.10);
+    }
+    body[data-style="glassmorphism"] .dial-track { stroke: rgba(15, 23, 42, 0.15); stroke-width: 8; }
+    body[data-style="glassmorphism"] .dial-arc { stroke: #0369A1; stroke-width: 8.5; }
+    body[data-style="glassmorphism"] .dial-neu-dot-g { display: block; }
+    body[data-style="glassmorphism"] .dial-tip-dot { fill: #FFFFFF; stroke: #0369A1; stroke-width: 3; }
+    body[data-style="glassmorphism"] .dial-readout {
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08), inset 0 1.5px 0 #FFFFFF;
+    }
+    body[data-style="glassmorphism"] .btn-primary {
+      background: linear-gradient(135deg, #0369A1, #1E40AF);
+      color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.42); border-radius: 999px;
+      box-shadow: 0 8px 20px rgba(3, 105, 161, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    body[data-style="glassmorphism"] .btn-secondary,
+    body[data-style="glassmorphism"] .goal-save {
+      background: rgba(255, 255, 255, 0.80); color: #0F172A;
+      border: 1.5px solid rgba(15, 23, 42, 0.42); border-radius: 999px;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07), inset 0 1px 0 #FFFFFF;
+    }
+    /* Single-layer frosted panel — etched dividers only, zero glass-in-glass */
+    body[data-style="glassmorphism"] .channel-row + .channel-row {
+      border-top: 1px solid rgba(15, 23, 42, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    }
+    body[data-style="glassmorphism"] .slider-track {
+      background: rgba(15, 23, 42, 0.16); border-radius: 999px; height: 8px;
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.16);
+    }
+    body[data-style="glassmorphism"] .slider-fill { background: linear-gradient(90deg, #0284C7, #1D4ED8); border-radius: 999px; }
+    body[data-style="glassmorphism"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: #FFFFFF; border: 2px solid #0369A1; width: 19px; height: 19px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+    }
+    body[data-style="glassmorphism"] .toggle-btn {
+      background: rgba(15, 23, 42, 0.26); border: 1px solid rgba(15, 23, 42, 0.20);
+    }
+    body[data-style="glassmorphism"] .toggle-btn[aria-pressed="true"] { background: #0369A1; border-color: #0369A1; }
+    body[data-style="glassmorphism"] .toggle-knob { background: #FFFFFF; top: 3px; left: 3px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.26); }
+    body[data-style="glassmorphism"] .kpi-box + .kpi-box {
+      border-left: 1px solid rgba(15, 23, 42, 0.12);
+    }
+    body[data-style="glassmorphism"] .goal-row {
+      padding-top: 14px;
+      border-top: 1px solid rgba(15, 23, 42, 0.11);
+    }
+    body[data-style="glassmorphism"] .goal-input {
+      background: rgba(255, 255, 255, 0.86); border: 1.5px solid rgba(15, 23, 42, 0.48); border-radius: 12px; color: #0F172A;
+    }
+
+    /* =====================================================================
+       5. NEOBRUTALISM (Bold Ink Frame + Mechanical Segmented Gauge + Sticker Badge)
+       ===================================================================== */
+    body[data-style="neobrutalism"] {
+      --focus: #111111;
+      background: #FAF4E4;
+      color: #111111;
+    }
+    body[data-style="neobrutalism"] .topbar,
+    body[data-style="neobrutalism"] .panel {
+      background: #FFFFFF;
+      border: 2.5px solid #111111;
+      border-radius: 6px;
+      box-shadow: 5px 5px 0 #111111;
+    }
+    body[data-style="neobrutalism"] .brand-icon {
+      background: #FFD43B; color: #111111; border: 2px solid #111111; border-radius: 4px;
+      box-shadow: 2px 2px 0 #111111;
+    }
+    body[data-style="neobrutalism"] .brand-title,
+    body[data-style="neobrutalism"] .panel-title { font-weight: 800; }
+    body[data-style="neobrutalism"] .brand-sub,
+    body[data-style="neobrutalism"] .panel-meta,
+    body[data-style="neobrutalism"] .ch-sub,
+    body[data-style="neobrutalism"] .dial-caption,
+    body[data-style="neobrutalism"] .kpi-label { color: #36363D; font-weight: 600; }
+    body[data-style="neobrutalism"] .style-badge {
+      background: #FFD43B; color: #111111; border: 2px solid #111111; border-radius: 4px;
+      box-shadow: 2px 2px 0 #111111; font-weight: 800;
+    }
+    body[data-style="neobrutalism"] .status-dot { background: #111111; }
+    body[data-style="neobrutalism"] .nav-pills,
+    body[data-style="neobrutalism"] .seg-group {
+      background: #FAF4E4; border: 2px solid #111111; border-radius: 4px;
+    }
+    body[data-style="neobrutalism"] .nav-pill,
+    body[data-style="neobrutalism"] .seg-btn { color: #111111; font-weight: 700; border-radius: 2px; }
+    body[data-style="neobrutalism"] .nav-pill[aria-pressed="true"],
+    body[data-style="neobrutalism"] .seg-btn[aria-pressed="true"] {
+      background: #111111; color: #FFD43B;
+    }
+    /* Mechanical segmented progress gauge + chunky sticker badge */
+    body[data-style="neobrutalism"] .dial-housing {
+      background: #FFF9DB; border: 3px solid #111111; box-shadow: 6px 6px 0 #111111;
+    }
+    body[data-style="neobrutalism"] .dial-base-rings { display: none; }
+    body[data-style="neobrutalism"] .dial-brutal-g { display: block; }
+    body[data-style="neobrutalism"] .dial-readout {
+      background: #FFFFFF; border: 2.5px solid #111111; width: 158px; height: 158px;
+      box-shadow: 3px 3px 0 #111111;
+    }
+    body[data-style="neobrutalism"] .dial-time { font-weight: 800; }
+    body[data-style="neobrutalism"] .dial-sticker {
+      display: inline-block; position: absolute; top: 4px; right: -10px; z-index: 4;
+      background: #FFD43B; color: #111111;
+      border: 2px solid #111111; border-radius: 3px;
+      box-shadow: 3px 3px 0 #111111;
+      padding: 3px 8px; font-family: var(--font-mono); font-size: 11.5px; font-weight: 800;
+      transform: rotate(7deg);
+    }
+    body[data-style="neobrutalism"] .btn-primary {
+      background: #FFD43B; color: #111111; border: 2.5px solid #111111; border-radius: 4px;
+      box-shadow: 4px 4px 0 #111111; font-weight: 800;
+    }
+    body[data-style="neobrutalism"] .btn-primary:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 #111111; }
+    body[data-style="neobrutalism"] .btn-primary:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #111111; }
+    body[data-style="neobrutalism"] .btn-secondary,
+    body[data-style="neobrutalism"] .goal-save {
+      background: #FFFFFF; color: #111111; border: 2.5px solid #111111; border-radius: 4px;
+      box-shadow: 3px 3px 0 #111111; font-weight: 700;
+    }
+    body[data-style="neobrutalism"] .btn-secondary:active,
+    body[data-style="neobrutalism"] .goal-save:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #111111; }
+    /* Full-bleed ink ruled mixer list — zero nested sub-cards */
+    body[data-style="neobrutalism"] .channel-row {
+      margin: 0 -24px; padding: 15px 24px;
+    }
+    body[data-style="neobrutalism"] .channel-row:first-child { border-top: 2px solid #111111; }
+    body[data-style="neobrutalism"] .channel-row + .channel-row { border-top: 2px solid #111111; }
+    body[data-style="neobrutalism"] .channel-row:last-child { padding-bottom: 4px; }
+    body[data-style="neobrutalism"] .slider-track {
+      background: #FAF4E4; border: 2px solid #111111; border-radius: 2px; height: 12px;
+    }
+    body[data-style="neobrutalism"] .slider-fill { background: #2B59FF; }
+    body[data-style="neobrutalism"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: #FFD43B; border: 2.5px solid #111111; border-radius: 2px; width: 18px; height: 22px;
+      box-shadow: 2px 2px 0 #111111;
+    }
+    body[data-style="neobrutalism"] .toggle-btn {
+      background: #E5E7EB; border: 2px solid #111111; border-radius: 4px;
+    }
+    body[data-style="neobrutalism"] .toggle-btn[aria-pressed="true"] { background: #2B59FF; }
+    body[data-style="neobrutalism"] .toggle-knob {
+      background: #FFFFFF; border: 2px solid #111111; border-radius: 2px; top: 2px; left: 2px;
+    }
+    body[data-style="neobrutalism"] .kpi-grid {
+      border: 2px solid #111111; border-radius: 4px; overflow: hidden;
+    }
+    body[data-style="neobrutalism"] .kpi-box { background: #DBEAFE; padding: 12px 14px; }
+    body[data-style="neobrutalism"] .kpi-box:nth-child(2) { background: #DCFCE7; border-left: 2px solid #111111; }
+    body[data-style="neobrutalism"] .kpi-box:nth-child(3) { background: #FFE4E6; border-left: 2px solid #111111; }
+    body[data-style="neobrutalism"] .goal-input {
+      background: #FFFFFF; border: 2.5px solid #111111; border-radius: 4px; color: #111111;
+      box-shadow: 3px 3px 0 #111111;
+    }
+
+    /* =====================================================================
+       6. CLAYMORPHISM (Plump 3D Clay Pillow + Crisp V-07 Rims + No Nested Sub-Cards)
+       ===================================================================== */
+    body[data-style="claymorphism"] {
+      --focus: #4338CA;
+      background: linear-gradient(155deg, #EAEEF9 0%, #F3ECFA 100%);
+      color: #1E1B4B;
+    }
+    body[data-style="claymorphism"] .topbar,
+    body[data-style="claymorphism"] .panel {
+      background: #FFFFFF;
+      border-radius: 28px;
+      border: 1.5px solid rgba(99, 102, 241, 0.22);
+      box-shadow:
+        0 18px 34px rgba(67, 56, 202, 0.13),
+        inset 0 -10px 18px rgba(165, 180, 252, 0.44),
+        inset 0 7px 12px rgba(255, 255, 255, 0.98);
+    }
+    body[data-style="claymorphism"] .brand-icon {
+      background: linear-gradient(180deg, #4F46E5, #3730A3); color: #FFFFFF; border-radius: 14px;
+      box-shadow: 0 8px 16px rgba(67, 56, 202, 0.30), inset 0 -4px 8px rgba(30, 27, 75, 0.30), inset 0 3px 6px rgba(255, 255, 255, 0.42);
+    }
+    body[data-style="claymorphism"] .brand-sub,
+    body[data-style="claymorphism"] .panel-meta,
+    body[data-style="claymorphism"] .ch-sub,
+    body[data-style="claymorphism"] .dial-caption,
+    body[data-style="claymorphism"] .kpi-label { color: #3730A3; }
+    body[data-style="claymorphism"] .style-badge {
+      background: #EDE9FE; color: #3730A3; border: 1.5px solid rgba(67, 56, 202, 0.34); border-radius: 999px;
+      box-shadow: 0 6px 12px rgba(67, 56, 202, 0.14), inset 0 -3px 6px rgba(165, 180, 252, 0.52), inset 0 2px 4px #FFFFFF;
+    }
+    body[data-style="claymorphism"] .status-dot { background: #4338CA; }
+    body[data-style="claymorphism"] .nav-pills,
+    body[data-style="claymorphism"] .seg-group {
+      background: #ECEFFE; border-radius: 999px; padding: 5px;
+      border: 1px solid rgba(99, 102, 241, 0.24);
+      box-shadow: inset 0 3px 7px rgba(67, 56, 202, 0.18), inset 0 -2px 4px rgba(255, 255, 255, 0.92);
+    }
+    body[data-style="claymorphism"] .nav-pill,
+    body[data-style="claymorphism"] .seg-btn { color: #3730A3; border-radius: 999px; font-weight: 600; }
+    body[data-style="claymorphism"] .nav-pill[aria-pressed="true"],
+    body[data-style="claymorphism"] .seg-btn[aria-pressed="true"] {
+      background: #FFFFFF; color: #1E1B4B; font-weight: 700;
+      border: 1.5px solid rgba(55, 48, 163, 0.42);
+      box-shadow: 0 6px 14px rgba(67, 56, 202, 0.20), inset 0 -3px 6px rgba(165, 180, 252, 0.48), inset 0 2px 4px #FFFFFF;
+    }
+    /* Plump inflated 3D clay pillow dial */
+    body[data-style="claymorphism"] .dial-housing {
+      background: radial-gradient(circle at 30% 24%, #FFFFFF 0%, #EEF1FF 60%, #DFE5FF 100%);
+      border: 1.5px solid rgba(99, 102, 241, 0.30);
+      box-shadow:
+        0 18px 34px rgba(67, 56, 202, 0.18),
+        inset 0 -14px 22px rgba(129, 140, 248, 0.48),
+        inset 0 10px 16px rgba(255, 255, 255, 0.98);
+    }
+    body[data-style="claymorphism"] .dial-track { stroke: rgba(99, 102, 241, 0.22); stroke-width: 12; }
+    body[data-style="claymorphism"] .dial-arc { stroke: #4338CA; stroke-width: 12; }
+    body[data-style="claymorphism"] .dial-neu-dot-g { display: block; }
+    body[data-style="claymorphism"] .dial-tip-dot { fill: #FFFFFF; stroke: #4338CA; stroke-width: 3.5; }
+    body[data-style="claymorphism"] .dial-readout {
+      background: radial-gradient(circle at 32% 26%, #FFFFFF 0%, #F7F8FF 78%, #E6EAFF 100%);
+      width: 162px; height: 162px;
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow:
+        0 12px 24px rgba(67, 56, 202, 0.18),
+        inset 0 -8px 14px rgba(165, 180, 252, 0.48),
+        inset 0 6px 10px #FFFFFF;
+    }
+    body[data-style="claymorphism"] .btn-primary {
+      background: linear-gradient(180deg, #4338CA 0%, #3730A3 100%);
+      color: #FFFFFF; border: 1px solid #312E81; border-radius: 18px;
+      box-shadow: 0 10px 22px rgba(55, 48, 163, 0.34), inset 0 -6px 10px rgba(30, 27, 75, 0.34), inset 0 4px 8px rgba(255, 255, 255, 0.36);
+    }
+    body[data-style="claymorphism"] .btn-primary:active { transform: scale(0.96); }
+    body[data-style="claymorphism"] .btn-secondary,
+    body[data-style="claymorphism"] .goal-save {
+      background: #F4F6FF; color: #1E1B4B;
+      border: 1.5px solid rgba(55, 48, 163, 0.50); border-radius: 18px;
+      box-shadow: 0 8px 16px rgba(55, 48, 163, 0.16), inset 0 -5px 9px rgba(165, 180, 252, 0.54), inset 0 3px 6px #FFFFFF;
+    }
+    body[data-style="claymorphism"] .btn-secondary:active,
+    body[data-style="claymorphism"] .goal-save:active { transform: scale(0.96); }
+    /* Mixer directly integrated on main clay cushion — no bloated sub-cards */
+    body[data-style="claymorphism"] .channel-row + .channel-row {
+      border-top: 1.5px solid rgba(99, 102, 241, 0.14);
+    }
+    body[data-style="claymorphism"] .slider-track {
+      background: #E2E7FF; border-radius: 999px; height: 13px;
+      box-shadow: inset 0 3px 5px rgba(67, 56, 202, 0.22), inset 0 -1px 2px #FFFFFF;
+    }
+    body[data-style="claymorphism"] .slider-fill { background: linear-gradient(90deg, #4F46E5, #4338CA); border-radius: 999px; }
+    body[data-style="claymorphism"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: radial-gradient(circle at 34% 30%, #FFFFFF, #EEF2FF);
+      border: 3px solid #4338CA; width: 22px; height: 22px;
+      box-shadow: 0 5px 10px rgba(55, 48, 163, 0.36), inset 0 -2px 4px rgba(165, 180, 252, 0.65);
+    }
+    body[data-style="claymorphism"] .toggle-btn {
+      background: #C7D0E4; box-shadow: inset 0 3px 5px rgba(30, 27, 75, 0.22);
+    }
+    body[data-style="claymorphism"] .toggle-btn[aria-pressed="true"] {
+      background: #4338CA; box-shadow: inset 0 -3px 6px rgba(30, 27, 75, 0.34), inset 0 2px 4px rgba(255, 255, 255, 0.32);
+    }
+    body[data-style="claymorphism"] .toggle-knob {
+      background: #FFFFFF; box-shadow: 0 3px 6px rgba(30, 27, 75, 0.26), inset 0 -2px 3px rgba(199, 210, 254, 0.55);
+    }
+    body[data-style="claymorphism"] .kpi-grid { gap: 12px; }
+    body[data-style="claymorphism"] .kpi-box {
+      background: #EEF1FF; border-radius: 20px; padding: 12px 15px;
+      border: 1px solid rgba(99, 102, 241, 0.22);
+      box-shadow: inset 0 3px 7px rgba(67, 56, 202, 0.14), inset 0 -3px 6px rgba(255, 255, 255, 0.9);
+    }
+    body[data-style="claymorphism"] .kpi-box:nth-child(2) {
+      background: #EAFBF3; border-color: rgba(16, 185, 129, 0.28);
+      box-shadow: inset 0 3px 7px rgba(16, 185, 129, 0.14), inset 0 -3px 6px rgba(255, 255, 255, 0.9);
+    }
+    body[data-style="claymorphism"] .kpi-box:nth-child(3) {
+      background: #FFF5EA; border-color: rgba(234, 88, 12, 0.28);
+      box-shadow: inset 0 3px 7px rgba(234, 88, 12, 0.14), inset 0 -3px 6px rgba(255, 255, 255, 0.9);
+    }
+    body[data-style="claymorphism"] .goal-input {
+      background: #F8F9FF; border: 1.5px solid rgba(55, 48, 163, 0.56); border-radius: 18px; color: #1E1B4B;
+      box-shadow: inset 0 3px 7px rgba(67, 56, 202, 0.12), inset 0 -2px 4px #FFFFFF;
+    }
+
+    /* =====================================================================
+       7. PAPER-CUT (Die-Cut Concentric Cardstock Rings + Inline Paper Grain + Crisp V-07 Edge)
+       ===================================================================== */
+    body[data-style="paper-cut"] {
+      --focus: #234B3E;
+      background-color: #E4DCD0;
+      background-image: var(--paper-svg);
+      color: #24201B;
+    }
+    body[data-style="paper-cut"] .topbar,
+    body[data-style="paper-cut"] .panel {
+      background-color: #FAF6EE;
+      background-image: var(--paper-svg);
+      border-radius: 14px;
+      border: 1px solid rgba(111, 95, 75, 0.28);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.92),
+        0 4px 0 #D8CEBC,
+        0 12px 24px rgba(58, 46, 30, 0.13);
+    }
+    body[data-style="paper-cut"] .brand-icon {
+      background: #234B3E; color: #FAF6EE; border-radius: 10px;
+      box-shadow: 0 3px 0 #16332A, 0 6px 12px rgba(22, 51, 42, 0.22);
+    }
+    body[data-style="paper-cut"] .brand-sub,
+    body[data-style="paper-cut"] .panel-meta,
+    body[data-style="paper-cut"] .ch-sub,
+    body[data-style="paper-cut"] .dial-caption,
+    body[data-style="paper-cut"] .kpi-label { color: #544B3F; }
+    body[data-style="paper-cut"] .style-badge {
+      background: #D9E6DF; color: #1A3E32; border: 1px solid #96B3A4; border-radius: 8px;
+      box-shadow: 0 2px 0 #AFC7BA;
+    }
+    body[data-style="paper-cut"] .status-dot { background: #234B3E; }
+    body[data-style="paper-cut"] .nav-pills,
+    body[data-style="paper-cut"] .seg-group {
+      background: #EBE3D5; border-radius: 10px; border: 1px solid rgba(111, 95, 75, 0.22);
+      box-shadow: inset 0 2px 4px rgba(68, 54, 34, 0.14);
+    }
+    body[data-style="paper-cut"] .nav-pill,
+    body[data-style="paper-cut"] .seg-btn { color: #4C4439; border-radius: 8px; }
+    body[data-style="paper-cut"] .nav-pill[aria-pressed="true"],
+    body[data-style="paper-cut"] .seg-btn[aria-pressed="true"] {
+      background: #FAF6EE; color: #24201B; font-weight: 700;
+      border: 1px solid #8A7A63;
+      box-shadow: 0 2px 0 #CEC2AE, 0 4px 8px rgba(58, 46, 30, 0.10);
+    }
+    /* 3-layer concentric die-cut cardstock rings */
+    body[data-style="paper-cut"] .dial-housing {
+      background: #D7E5DD;
+      border: 1px solid #A4BCAE;
+      box-shadow: 0 6px 0 #B3C9BC, 0 16px 26px rgba(34, 58, 48, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.7);
+    }
+    body[data-style="paper-cut"] .paper-ring-1 {
+      display: block; position: absolute; width: 214px; height: 214px; border-radius: 50%; z-index: 1;
+      background: #EFE7D8;
+      border: 1px solid #C6B9A3;
+      box-shadow: 0 5px 0 #CFC2AC, 0 10px 18px rgba(58, 46, 30, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+    body[data-style="paper-cut"] .dial-track { stroke: #C6D5CC; stroke-width: 9; }
+    body[data-style="paper-cut"] .dial-arc { stroke: #234B3E; stroke-width: 9.5; }
+    body[data-style="paper-cut"] .dial-readout {
+      background: #FAF6EE; width: 154px; height: 154px;
+      border: 1px solid #C8BCA6;
+      box-shadow: 0 4px 0 #D2C5AF, 0 9px 18px rgba(34, 58, 48, 0.14), inset 0 1px 0 #FFFFFF;
+    }
+    body[data-style="paper-cut"] .btn-primary {
+      background: #A83E24; color: #FAF6EE; border: 1px solid #7C2B17; border-radius: 10px;
+      box-shadow: 0 4px 0 #7C2B17, 0 8px 16px rgba(124, 43, 23, 0.24);
+    }
+    body[data-style="paper-cut"] .btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #7C2B17; }
+    body[data-style="paper-cut"] .btn-secondary,
+    body[data-style="paper-cut"] .goal-save {
+      background: #F4EDE0; color: #24201B; border: 1.5px solid #7A6A54; border-radius: 10px;
+      box-shadow: 0 3px 0 #C4B69E, 0 6px 12px rgba(58, 46, 30, 0.10);
+    }
+    body[data-style="paper-cut"] .btn-secondary:active,
+    body[data-style="paper-cut"] .goal-save:active { transform: translateY(2px); box-shadow: 0 1px 0 #C4B69E; }
+    /* Flush dyed stationery strips — zero floating sub-cards */
+    body[data-style="paper-cut"] .panel:has(.mixer-list) { overflow: hidden; }
+    body[data-style="paper-cut"] .channel-row {
+      margin: 0 -24px; padding: 15px 24px;
+      border-top: 1px solid rgba(111, 95, 75, 0.20);
+    }
+    body[data-style="paper-cut"] .channel-row:nth-child(1) { background: rgba(215, 229, 221, 0.36); }
+    body[data-style="paper-cut"] .channel-row:nth-child(2) { background: rgba(242, 223, 211, 0.34); }
+    body[data-style="paper-cut"] .channel-row:nth-child(3) {
+      background: rgba(220, 228, 239, 0.36);
+      margin-bottom: -24px; padding-bottom: 22px;
+      border-bottom-left-radius: 13px; border-bottom-right-radius: 13px;
+    }
+    body[data-style="paper-cut"] .slider-track {
+      background: #D6CCBA; border-radius: 999px; height: 9px;
+      box-shadow: inset 0 2px 3px rgba(58, 46, 30, 0.18);
+    }
+    body[data-style="paper-cut"] .slider-fill { background: #234B3E; border-radius: 999px; }
+    body[data-style="paper-cut"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: #FAF6EE; border: 2px solid #234B3E; width: 20px; height: 20px;
+      box-shadow: 0 2px 0 #16332A, 0 4px 8px rgba(0, 0, 0, 0.18);
+    }
+    body[data-style="paper-cut"] .toggle-btn { background: #C7BBA8; box-shadow: inset 0 2px 3px rgba(58, 46, 30, 0.22); }
+    body[data-style="paper-cut"] .toggle-btn[aria-pressed="true"] { background: #234B3E; }
+    body[data-style="paper-cut"] .toggle-knob { background: #FAF6EE; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.22); }
+    body[data-style="paper-cut"] .kpi-grid { gap: 12px; }
+    body[data-style="paper-cut"] .kpi-box {
+      background: #D9E6DF; border-radius: 10px; padding: 12px 14px;
+      border: 1px solid #A8C0B2; box-shadow: 0 3px 0 #B3C8BC;
+    }
+    body[data-style="paper-cut"] .kpi-box:nth-child(2) {
+      background: #F2DFD3; border-color: #D2B1A0; box-shadow: 0 3px 0 #D5B5A4;
+    }
+    body[data-style="paper-cut"] .kpi-box:nth-child(3) {
+      background: #DCE4EF; border-color: #AEBED4; box-shadow: 0 3px 0 #B7C5DA;
+    }
+    body[data-style="paper-cut"] .goal-input {
+      background: #FFFFFF; border: 1.5px solid #7A6A54; border-radius: 10px; color: #24201B;
+      box-shadow: inset 0 2px 4px rgba(58, 46, 30, 0.08);
+    }
+
+    /* =====================================================================
+       8. CANDY-ARCADE (Glossy Specular Arc + Chunky 5px Push Lip + V-01 MIN Safe)
+       ===================================================================== */
+    body[data-style="candy-arcade"] {
+      --focus: #166F00;
+      background: #EEF5FC;
+      color: #182230;
+    }
+    body[data-style="candy-arcade"] .topbar,
+    body[data-style="candy-arcade"] .panel {
+      background: #FFFFFF;
+      border: 2px solid #CBD5E1;
+      border-radius: 20px;
+      box-shadow: 0 5px 0 #CBD5E1;
+    }
+    body[data-style="candy-arcade"] .brand-icon {
+      background: #1A7E00; color: #FFFFFF; border-radius: 12px;
+      box-shadow: 0 4px 0 #125900, inset 0 2px 0 rgba(255, 255, 255, 0.38);
+    }
+    body[data-style="candy-arcade"] .brand-title,
+    body[data-style="candy-arcade"] .panel-title { font-weight: 800; }
+    body[data-style="candy-arcade"] .brand-sub,
+    body[data-style="candy-arcade"] .panel-meta,
+    body[data-style="candy-arcade"] .ch-sub,
+    body[data-style="candy-arcade"] .dial-caption,
+    body[data-style="candy-arcade"] .kpi-label { color: #475569; font-weight: 600; }
+    body[data-style="candy-arcade"] .style-badge {
+      background: #FFF3C4; color: #7C4D00; border: 2px solid #EAB308; border-radius: 12px;
+      box-shadow: 0 3px 0 #D99F00, inset 0 2px 0 rgba(255, 255, 255, 0.72);
+      font-weight: 800;
+    }
+    body[data-style="candy-arcade"] .status-dot { background: #1A7E00; }
+    body[data-style="candy-arcade"] .nav-pills,
+    body[data-style="candy-arcade"] .seg-group {
+      background: #EDF2F7; border: 2px solid #CBD5E1; border-radius: 14px; padding: 4px;
+    }
+    body[data-style="candy-arcade"] .nav-pill,
+    body[data-style="candy-arcade"] .seg-btn { color: #334155; font-weight: 700; border-radius: 10px; }
+    body[data-style="candy-arcade"] .nav-pill[aria-pressed="true"],
+    body[data-style="candy-arcade"] .seg-btn[aria-pressed="true"] {
+      background: #0369A1; color: #FFFFFF;
+      box-shadow: 0 3px 0 #075985, inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    }
+    /* Glossy candy energy dial bezel */
+    body[data-style="candy-arcade"] .dial-housing {
+      background: #EDFDF2;
+      border: 3px solid #86EFAC;
+      box-shadow: 0 6px 0 #86EFAC, inset 0 4px 0 rgba(255, 255, 255, 0.85);
+    }
+    body[data-style="candy-arcade"] .dial-arcade-g { display: block; }
+    body[data-style="candy-arcade"] .dial-track { stroke: #DCFCE7; stroke-width: 11; }
+    body[data-style="candy-arcade"] .dial-arc { stroke: #1A7E00; stroke-width: 11; }
+    body[data-style="candy-arcade"] .dial-readout {
+      background: #FFFFFF; width: 162px; height: 162px;
+      border: 2.5px solid #CBD5E1;
+      box-shadow: 0 5px 0 #D8E2EC, inset 0 6px 0 rgba(224, 242, 254, 0.72);
+    }
+    body[data-style="candy-arcade"] .arcade-gloss { display: none; }
+    /* V-01 MIN gradient safe glossy arcade CTA: both stops >= 5.2:1 against #FFF */
+    body[data-style="candy-arcade"] .btn-primary {
+      background: linear-gradient(180deg, #1B7F00 0%, #146300 100%);
+      color: #FFFFFF; border: 2px solid #104D00; border-radius: 14px;
+      box-shadow: 0 5px 0 #104D00, inset 0 3px 0 rgba(255, 255, 255, 0.36);
+      font-weight: 800;
+    }
+    body[data-style="candy-arcade"] .btn-primary::after {
+      content: ""; position: absolute; top: 4px; left: 14px; right: 14px; height: 7px;
+      border-radius: 999px; background: rgba(255, 255, 255, 0.22); pointer-events: none;
+    }
+    body[data-style="candy-arcade"] .btn-primary:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #104D00, inset 0 2px 0 rgba(255, 255, 255, 0.22);
+    }
+    body[data-style="candy-arcade"] .btn-secondary,
+    body[data-style="candy-arcade"] .goal-save {
+      background: #FFFFFF; color: #182230; border: 2px solid #94A3B8; border-radius: 14px;
+      box-shadow: 0 4px 0 #94A3B8, inset 0 2px 0 rgba(255, 255, 255, 0.9);
+      font-weight: 700;
+    }
+    body[data-style="candy-arcade"] .btn-secondary:active,
+    body[data-style="candy-arcade"] .goal-save:active { transform: translateY(3px); box-shadow: 0 1px 0 #94A3B8; }
+    /* Mixer sits cleanly in main arcade deck — zero nested cards */
+    body[data-style="candy-arcade"] .channel-row + .channel-row {
+      border-top: 2px dashed #E2E8F0;
+    }
+    body[data-style="candy-arcade"] .slider-track {
+      background: #DCE5EE; border: 1.5px solid #B8C7D9; border-radius: 999px; height: 14px;
+      box-shadow: inset 0 2px 0 rgba(15, 23, 42, 0.10);
+    }
+    body[data-style="candy-arcade"] .slider-fill {
+      background: #0284C7; border-radius: 999px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.36);
+    }
+    body[data-style="candy-arcade"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: #FFFFFF; border: 3px solid #0284C7; width: 22px; height: 22px;
+      box-shadow: 0 3px 0 #0369A1;
+    }
+    body[data-style="candy-arcade"] .toggle-btn {
+      background: #CBD5E1; border: 2px solid #94A3B8; box-shadow: 0 3px 0 #94A3B8;
+    }
+    body[data-style="candy-arcade"] .toggle-btn[aria-pressed="true"] {
+      background: #1B7F00; border-color: #104D00; box-shadow: 0 3px 0 #104D00;
+    }
+    body[data-style="candy-arcade"] .toggle-knob { background: #FFFFFF; top: 2px; left: 2px; }
+    body[data-style="candy-arcade"] .kpi-grid { gap: 12px; }
+    body[data-style="candy-arcade"] .kpi-box {
+      background: #E0F2FE; border: 2px solid #38BDF8; border-radius: 16px; padding: 12px 14px;
+      box-shadow: 0 4px 0 #38BDF8;
+    }
+    body[data-style="candy-arcade"] .kpi-box:nth-child(2) {
+      background: #FEF3C7; border-color: #F59E0B; box-shadow: 0 4px 0 #F59E0B;
+    }
+    body[data-style="candy-arcade"] .kpi-box:nth-child(3) {
+      background: #DCFCE7; border-color: #4ADE80; box-shadow: 0 4px 0 #4ADE80;
+    }
+    body[data-style="candy-arcade"] .goal-input {
+      background: #F8FAFC; border: 2px solid #64748B; border-radius: 14px; color: #182230;
+      box-shadow: inset 0 2px 0 rgba(15, 23, 42, 0.08);
+    }
+
+    /* =====================================================================
+       9. RISOGRAPH-BAUHAUS (Multiply Overprint Circles + Corner Crop Marks + Halftone)
+       ===================================================================== */
+    body[data-style="risograph-bauhaus"] {
+      --focus: #1D3B8B;
+      background-color: #F3EDE0;
+      background-image: var(--halftone-svg);
+      color: #161822;
+    }
+    body[data-style="risograph-bauhaus"] .topbar,
+    body[data-style="risograph-bauhaus"] .panel {
+      background: #FBF8F0;
+      border: 2px solid #161822;
+      border-radius: 2px;
+      box-shadow: 6px 6px 0 rgba(29, 59, 139, 0.24);
+    }
+    /* Registration crop marks at panel corners */
+    body[data-style="risograph-bauhaus"] .crop-marks { display: block; }
+    body[data-style="risograph-bauhaus"] .crop {
+      position: absolute; width: 10px; height: 10px;
+    }
+    body[data-style="risograph-bauhaus"] .crop.tl { top: -6px; left: -6px; border-top: 1.5px solid #161822; border-left: 1.5px solid #161822; }
+    body[data-style="risograph-bauhaus"] .crop.tr { top: -6px; right: -6px; border-top: 1.5px solid #161822; border-right: 1.5px solid #161822; }
+    body[data-style="risograph-bauhaus"] .crop.bl { bottom: -6px; left: -6px; border-bottom: 1.5px solid #161822; border-left: 1.5px solid #161822; }
+    body[data-style="risograph-bauhaus"] .crop.br { bottom: -6px; right: -6px; border-bottom: 1.5px solid #161822; border-right: 1.5px solid #161822; }
+    body[data-style="risograph-bauhaus"] .riso-stamp {
+      display: inline-block; position: absolute; bottom: 5px; right: 24px;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      color: #363C54; letter-spacing: 0.06em;
+    }
+    body[data-style="risograph-bauhaus"] .panel:first-child { padding-bottom: 30px; }
+    body[data-style="risograph-bauhaus"] .brand-icon {
+      background: #C42B1E; color: #FBF8F0; border-radius: 50%;
+      box-shadow: 3px 3px 0 #1D3B8B;
+    }
+    body[data-style="risograph-bauhaus"] .brand-title,
+    body[data-style="risograph-bauhaus"] .panel-title { font-weight: 800; letter-spacing: -0.02em; }
+    body[data-style="risograph-bauhaus"] .brand-sub,
+    body[data-style="risograph-bauhaus"] .panel-meta,
+    body[data-style="risograph-bauhaus"] .ch-sub,
+    body[data-style="risograph-bauhaus"] .dial-caption,
+    body[data-style="risograph-bauhaus"] .kpi-label { color: #363C54; font-family: var(--font-mono); font-size: 11.5px; }
+    body[data-style="risograph-bauhaus"] .style-badge {
+      background: #1D3B8B; color: #FBF8F0; border-radius: 2px;
+      box-shadow: 3px 3px 0 #C42B1E; font-family: var(--font-mono);
+    }
+    body[data-style="risograph-bauhaus"] .status-dot { background: #F5B82E; }
+    body[data-style="risograph-bauhaus"] .nav-pills,
+    body[data-style="risograph-bauhaus"] .seg-group {
+      background: #F3EDE0; border: 1.5px solid #161822; border-radius: 2px;
+    }
+    body[data-style="risograph-bauhaus"] .nav-pill,
+    body[data-style="risograph-bauhaus"] .seg-btn { color: #161822; font-weight: 700; border-radius: 0; }
+    body[data-style="risograph-bauhaus"] .nav-pill[aria-pressed="true"],
+    body[data-style="risograph-bauhaus"] .seg-btn[aria-pressed="true"] {
+      background: #1D3B8B; color: #FBF8F0;
+    }
+    /* Authentic mix-blend-mode: multiply overprint registration dial */
+    body[data-style="risograph-bauhaus"] .dial-housing {
+      background-color: #FBF8F0;
+      background-image: var(--halftone-svg);
+      border: 2px solid #161822;
+      box-shadow: 6px 6px 0 rgba(245, 184, 46, 0.72);
+    }
+    body[data-style="risograph-bauhaus"] .riso-overprint {
+      display: block; position: absolute; inset: -14px; z-index: 1;
+    }
+    body[data-style="risograph-bauhaus"] .riso-disc {
+      position: absolute; border-radius: 50%; mix-blend-mode: multiply;
+    }
+    body[data-style="risograph-bauhaus"] .riso-disc.red {
+      width: 140px; height: 140px; top: 8px; left: 8px;
+      background: rgba(217, 56, 41, 0.42);
+    }
+    body[data-style="risograph-bauhaus"] .riso-disc.blue {
+      width: 146px; height: 146px; bottom: 8px; right: 6px;
+      background: rgba(29, 59, 139, 0.36);
+    }
+    body[data-style="risograph-bauhaus"] .riso-disc.gold {
+      width: 108px; height: 108px; top: 14px; right: 16px;
+      background: rgba(245, 184, 46, 0.52);
+    }
+    body[data-style="risograph-bauhaus"] .dial-track { stroke: #D5CEBC; stroke-width: 8; }
+    body[data-style="risograph-bauhaus"] .dial-arc { stroke: #C42B1E; stroke-width: 9; }
+    body[data-style="risograph-bauhaus"] .dial-readout {
+      background: #FBF8F0; border: 2px solid #161822; width: 158px; height: 158px;
+      box-shadow: 4px 4px 0 #1D3B8B;
+    }
+    body[data-style="risograph-bauhaus"] .btn-primary {
+      background: #C42B1E; color: #FFFFFF; border: 2px solid #161822; border-radius: 2px;
+      box-shadow: 4px 4px 0 #1D3B8B; font-weight: 700;
+    }
+    body[data-style="risograph-bauhaus"] .btn-primary:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #1D3B8B; }
+    body[data-style="risograph-bauhaus"] .btn-secondary,
+    body[data-style="risograph-bauhaus"] .goal-save {
+      background: #FBF8F0; color: #161822; border: 2px solid #161822; border-radius: 2px;
+      box-shadow: 3px 3px 0 #161822; font-weight: 700;
+    }
+    /* Bauhaus full-width 2px ink grid rules — no card-in-card */
+    body[data-style="risograph-bauhaus"] .channel-row {
+      margin: 0 -24px; padding: 15px 24px;
+    }
+    body[data-style="risograph-bauhaus"] .channel-row:first-child { border-top: 2px solid #161822; }
+    body[data-style="risograph-bauhaus"] .channel-row + .channel-row { border-top: 1.5px solid #161822; }
+    body[data-style="risograph-bauhaus"] .channel-row:last-child { padding-bottom: 4px; }
+    body[data-style="risograph-bauhaus"] .slider-track {
+      background: #E7E0CE; border: 1.5px solid #161822; border-radius: 0; height: 10px;
+    }
+    body[data-style="risograph-bauhaus"] .slider-fill { background: #1D3B8B; }
+    body[data-style="risograph-bauhaus"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: #C42B1E; border: 2px solid #161822; border-radius: 50%; width: 20px; height: 20px;
+    }
+    body[data-style="risograph-bauhaus"] .toggle-btn { background: #E7E0CE; border: 1.5px solid #161822; border-radius: 999px; }
+    body[data-style="risograph-bauhaus"] .toggle-btn[aria-pressed="true"] { background: #1D3B8B; }
+    body[data-style="risograph-bauhaus"] .toggle-knob { background: #F5B82E; border: 1.5px solid #161822; top: 2px; left: 2px; }
+    body[data-style="risograph-bauhaus"] .kpi-grid {
+      border-bottom: 2px solid #161822;
+      margin: -24px -24px 0; padding: 0 24px;
+    }
+    body[data-style="risograph-bauhaus"] .kpi-box { padding: 14px 16px; }
+    body[data-style="risograph-bauhaus"] .kpi-box + .kpi-box { border-left: 1.5px solid #161822; }
+    body[data-style="risograph-bauhaus"] .goal-input {
+      background: #FFFFFF; border: 2px solid #161822; border-radius: 2px; color: #161822;
+    }
+
+    /* =====================================================================
+       10. RETRO-OS (Classic 90s Titlebar Buttons + Folder Tabs + Sunken LCD Timer)
+       ===================================================================== */
+    body[data-style="retro-os"] {
+      --focus: #0A246A;
+      background-color: #36699E;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+      background-size: 14px 14px;
+      color: #111111;
+    }
+    body[data-style="retro-os"] .topbar,
+    body[data-style="retro-os"] .panel {
+      background: #D4D0C8;
+      border-radius: 0;
+      border: 2px solid #000000;
+      box-shadow: inset 2px 2px 0 #FFFFFF, inset -2px -2px 0 #808080, 4px 4px 0 rgba(0, 0, 0, 0.42);
+    }
+    body[data-style="retro-os"] .topbar {
+      background: linear-gradient(90deg, #0A246A 0%, #1C4B8C 100%);
+      color: #FFFFFF;
+      padding: 12px 16px;
+      box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.42), inset -2px -2px 0 #041236, 4px 4px 0 rgba(0, 0, 0, 0.42);
+    }
+    body[data-style="retro-os"] .win-controls { display: inline-flex; }
+    body[data-style="retro-os"] .win-ctl {
+      background: #D4D0C8; color: #111111;
+      border: 1px solid #000000;
+      box-shadow: inset 1px 1px 0 #FFFFFF, inset -1px -1px 0 #808080;
+    }
+    body[data-style="retro-os"] .brand-icon {
+      background: #D4D0C8; color: #0A246A; border-radius: 0; border: 1px solid #000000;
+      box-shadow: inset 1px 1px 0 #FFFFFF, inset -1px -1px 0 #808080;
+    }
+    body[data-style="retro-os"] .topbar .brand-sub { color: #E2ECFA; font-family: var(--font-mono); font-size: 11.5px; }
+    body[data-style="retro-os"] .panel-meta,
+    body[data-style="retro-os"] .ch-sub,
+    body[data-style="retro-os"] .dial-caption,
+    body[data-style="retro-os"] .kpi-label { color: #2F2F2F; font-family: var(--font-mono); font-size: 11.5px; }
+    /* Classic 90s striped navy window titlebars */
+    body[data-style="retro-os"] .panel-head {
+      background-color: #0A246A;
+      background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 3px);
+      color: #FFFFFF;
+      margin: -20px -20px 2px;
+      padding: 6px 10px;
+      border-bottom: 2px solid #000000;
+      box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.34);
+    }
+    body[data-style="retro-os"] .panel-head .panel-meta { color: #DCE7F8; }
+    body[data-style="retro-os"] .style-badge {
+      background: #D4D0C8; color: #111111; border-radius: 0; border: 1px solid #000000;
+      box-shadow: inset 1px 1px 0 #FFFFFF, inset -1px -1px 0 #808080;
+      font-family: var(--font-mono);
+    }
+    body[data-style="retro-os"] .status-dot { background: #15803D; border-radius: 0; border: 1px solid #000000; }
+    body[data-style="retro-os"] .nav-pills {
+      background: #BDB9B0; border-radius: 0; padding: 3px;
+      box-shadow: inset 2px 2px 0 #808080, inset -2px -2px 0 #FFFFFF;
+    }
+    body[data-style="retro-os"] .nav-pill {
+      color: #111111; border-radius: 0; font-family: var(--font-mono); font-weight: 700;
+    }
+    body[data-style="retro-os"] .nav-pill[aria-pressed="true"] {
+      background: #D4D0C8; color: #0A246A;
+      box-shadow: inset 2px 2px 0 #FFFFFF, inset -2px -2px 0 #757575;
+    }
+    /* Authentic 90s beveled Folder Tabs for mode selector */
+    body[data-style="retro-os"] .seg-group {
+      background: transparent; padding: 0 2px; gap: 4px;
+      border-bottom: 2px solid #808080;
+      box-shadow: 0 1px 0 #FFFFFF;
+    }
+    body[data-style="retro-os"] .seg-btn {
+      background: #C3BFB6; color: #111111; border-radius: 0;
+      border: 1.5px solid #000000; border-bottom: 0;
+      font-family: var(--font-mono); font-weight: 700;
+      box-shadow: inset 2px 2px 0 #EAE7E0, inset -2px 0 0 #808080;
+    }
+    body[data-style="retro-os"] .seg-btn[aria-pressed="true"] {
+      position: relative; z-index: 2;
+      background: #D4D0C8; color: #0A246A;
+      margin-bottom: -3px; padding-bottom: 3px;
+      box-shadow: inset 2px 2px 0 #FFFFFF, inset -2px 0 0 #808080;
+    }
+    /* Deeply sunken classic 90s LCD timer well + segmented pixel bar */
+    body[data-style="retro-os"] .dial-housing {
+      width: 100%; height: 196px; border-radius: 0;
+      background: #ECEAE2;
+      border: 2px solid #000000;
+      box-shadow: inset 2px 2px 0 #808080, inset -2px -2px 0 #FFFFFF;
+      padding: 18px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    }
+    body[data-style="retro-os"] .dial-svg { display: none; }
+    body[data-style="retro-os"] .dial-readout {
+      width: 100%; height: auto; border-radius: 0;
+      background: #FFFFFF; border: 2px solid #808080; padding: 14px 16px;
+      box-shadow: inset 2px 2px 0 #404040, inset -2px -2px 0 #DFDFDF;
+    }
+    body[data-style="retro-os"] .dial-time { font-size: 46px; color: #0A246A; letter-spacing: 0.04em; }
+    body[data-style="retro-os"] .retro-bar-wrap {
+      display: flex; align-items: center; gap: 4px; width: 100%; height: 22px; padding: 3px;
+      background: #FFFFFF; border: 2px solid #808080;
+      box-shadow: inset 1px 1px 0 #404040;
+    }
+    body[data-style="retro-os"] .retro-seg {
+      flex: 1; height: 100%; background: #D4D0C8;
+    }
+    body[data-style="retro-os"] .retro-seg.on { background: #0A246A; }
+    body[data-style="retro-os"] .btn-primary {
+      background: #0A246A; color: #FFFFFF; border: 2px solid #000000; border-radius: 0;
+      box-shadow: inset 2px 2px 0 #4F78C8, inset -2px -2px 0 #041030;
+    }
+    body[data-style="retro-os"] .btn-primary:active {
+      box-shadow: inset 2px 2px 0 #041030, inset -2px -2px 0 #4F78C8; transform: translate(1px, 1px);
+    }
+    body[data-style="retro-os"] .btn-secondary,
+    body[data-style="retro-os"] .goal-save {
+      background: #D4D0C8; color: #111111; border: 2px solid #000000; border-radius: 0;
+      box-shadow: inset 2px 2px 0 #FFFFFF, inset -2px -2px 0 #808080;
+    }
+    body[data-style="retro-os"] .btn-secondary:active,
+    body[data-style="retro-os"] .goal-save:active {
+      box-shadow: inset 2px 2px 0 #808080, inset -2px -2px 0 #FFFFFF; transform: translate(1px, 1px);
+    }
+    /* Mixer inside single classic etched fieldset groove — zero nested cards */
+    body[data-style="retro-os"] .mixer-list {
+      border: 1px solid #808080; padding: 4px 12px;
+      box-shadow: 1px 1px 0 #FFFFFF, inset 1px 1px 0 #FFFFFF;
+    }
+    body[data-style="retro-os"] .channel-row + .channel-row {
+      border-top: 1px solid #808080;
+      box-shadow: inset 0 1px 0 #FFFFFF;
+    }
+    body[data-style="retro-os"] .slider-track {
+      background: #FFFFFF; border-radius: 0; height: 10px;
+      box-shadow: inset 2px 2px 0 #808080, inset -1px -1px 0 #FFFFFF;
+    }
+    body[data-style="retro-os"] .slider-fill { background: #0A246A; border-radius: 0; }
+    body[data-style="retro-os"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: #D4D0C8; border: 1.5px solid #000000; border-radius: 0; width: 14px; height: 22px;
+      box-shadow: inset 1px 1px 0 #FFFFFF, inset -1px -1px 0 #808080;
+    }
+    body[data-style="retro-os"] .toggle-btn {
+      background: #BDB9B0; border-radius: 0; border: 1.5px solid #000000;
+      box-shadow: inset 2px 2px 0 #808080, inset -1px -1px 0 #FFFFFF;
+    }
+    body[data-style="retro-os"] .toggle-btn[aria-pressed="true"] { background: #0A246A; }
+    body[data-style="retro-os"] .toggle-knob {
+      background: #D4D0C8; border-radius: 0; border: 1px solid #000000; top: 2px; left: 2px;
+      box-shadow: inset 1px 1px 0 #FFFFFF, inset -1px -1px 0 #808080;
+    }
+    body[data-style="retro-os"] .kpi-grid {
+      gap: 0; border: 1px solid #808080; background: #E4E1DA;
+      box-shadow: inset 1px 1px 0 #808080, 1px 1px 0 #FFFFFF;
+    }
+    body[data-style="retro-os"] .kpi-box { padding: 11px 14px; }
+    body[data-style="retro-os"] .kpi-box + .kpi-box { border-left: 1px solid #808080; box-shadow: inset 1px 0 0 #FFFFFF; }
+    body[data-style="retro-os"] .goal-input {
+      background: #FFFFFF; border: 2px solid #000000; border-radius: 0; color: #111111;
+      box-shadow: inset 2px 2px 0 #808080;
+    }
+
+    /* =====================================================================
+       11. E-INK-PAPER (Book-Grade Serif + Inline Bayer Stipple Dither + Zero Shadow)
+       ===================================================================== */
+    body[data-style="e-ink-paper"] {
+      --focus: #161614;
+      background: #EAEAE2;
+      color: #161614;
+      font-family: var(--font-serif);
+    }
+    body[data-style="e-ink-paper"] .topbar,
+    body[data-style="e-ink-paper"] .panel {
+      background: #F4F4EE;
+      border: 1px solid #161614;
+      border-radius: 2px;
+      box-shadow: none;
+    }
+    body[data-style="e-ink-paper"] .brand-icon {
+      background: #161614; color: #F4F4EE; border-radius: 2px;
+    }
+    body[data-style="e-ink-paper"] .brand-title,
+    body[data-style="e-ink-paper"] .panel-title { font-family: var(--font-serif); letter-spacing: 0.01em; }
+    body[data-style="e-ink-paper"] .brand-sub,
+    body[data-style="e-ink-paper"] .panel-meta,
+    body[data-style="e-ink-paper"] .ch-sub,
+    body[data-style="e-ink-paper"] .dial-caption,
+    body[data-style="e-ink-paper"] .kpi-label { color: #3F3F3A; font-family: var(--font-serif); font-size: 12.5px; }
+    body[data-style="e-ink-paper"] .style-badge {
+      background-color: #F4F4EE;
+      background-image: var(--bayer-light-svg);
+      color: #161614; border: 1px dashed #161614; border-radius: 2px;
+      font-family: var(--font-mono);
+    }
+    body[data-style="e-ink-paper"] .status-dot { background: #161614; }
+    body[data-style="e-ink-paper"] .nav-pills,
+    body[data-style="e-ink-paper"] .seg-group {
+      background: #ECECE4; border: 1px solid #161614; border-radius: 2px; padding: 3px;
+    }
+    body[data-style="e-ink-paper"] .nav-pill,
+    body[data-style="e-ink-paper"] .seg-btn { color: #161614; border-radius: 0; font-family: var(--font-serif); font-weight: 600; }
+    body[data-style="e-ink-paper"] .nav-pill[aria-pressed="true"],
+    body[data-style="e-ink-paper"] .seg-btn[aria-pressed="true"] {
+      background: #161614; color: #F4F4EE; font-weight: 700;
+    }
+    /* Editorial double-rule dial + inline SVG Bayer ordered-dither shading */
+    body[data-style="e-ink-paper"] .dial-housing {
+      background-color: #F4F4EE;
+      background-image: var(--bayer-light-svg);
+      border: 1.5px solid #161614;
+      box-shadow: none;
+    }
+    body[data-style="e-ink-paper"] .dial-base-rings { display: none; }
+    body[data-style="e-ink-paper"] .dial-bayer-g { display: block; }
+    body[data-style="e-ink-paper"] .dial-readout {
+      background: #F4F4EE;
+      border: 1px solid #161614;
+      outline: 1px dashed #4A4A44;
+      outline-offset: -5px;
+      width: 158px; height: 158px;
+    }
+    body[data-style="e-ink-paper"] .dial-time {
+      font-family: var(--font-serif); font-size: 44px; font-weight: 700; letter-spacing: 0.01em;
+    }
+    body[data-style="e-ink-paper"] .btn-primary {
+      background: #161614; color: #F4F4EE; border: 1.5px solid #161614; border-radius: 2px;
+      font-family: var(--font-serif); letter-spacing: 0.04em;
+    }
+    body[data-style="e-ink-paper"] .btn-secondary,
+    body[data-style="e-ink-paper"] .goal-save {
+      background: #F4F4EE; color: #161614; border: 1.5px solid #161614; border-radius: 2px;
+      font-family: var(--font-serif);
+    }
+    /* Clean book rules — zero nested boxes */
+    body[data-style="e-ink-paper"] .channel-row + .channel-row {
+      border-top: 1px dashed #4A4A44;
+    }
+    body[data-style="e-ink-paper"] .slider-track {
+      background: #F4F4EE; border: 1px solid #161614; border-radius: 0; height: 10px;
+    }
+    body[data-style="e-ink-paper"] .slider-fill {
+      background-color: #ECECE4;
+      background-image: var(--bayer-dense-svg);
+      border-right: 1.5px solid #161614;
+    }
+    body[data-style="e-ink-paper"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: #F4F4EE; border: 2px solid #161614; border-radius: 0; width: 14px; height: 20px;
+    }
+    body[data-style="e-ink-paper"] .toggle-btn { background: #EAEAE2; border: 1.5px solid #161614; border-radius: 2px; }
+    body[data-style="e-ink-paper"] .toggle-btn[aria-pressed="true"] {
+      background-color: #161614;
+    }
+    body[data-style="e-ink-paper"] .toggle-knob { background: #161614; border-radius: 0; top: 3px; left: 3px; width: 18px; height: 18px; }
+    body[data-style="e-ink-paper"] .toggle-btn[aria-pressed="true"] .toggle-knob { background: #F4F4EE; }
+    body[data-style="e-ink-paper"] .kpi-grid {
+      border-top: 1px solid #161614; border-bottom: 1px dashed #4A4A44;
+    }
+    body[data-style="e-ink-paper"] .kpi-box { padding: 12px 16px; }
+    body[data-style="e-ink-paper"] .kpi-box + .kpi-box { border-left: 1px dashed #4A4A44; }
+    body[data-style="e-ink-paper"] .kpi-val { font-family: var(--font-serif); }
+    body[data-style="e-ink-paper"] .goal-input {
+      background: #F4F4EE; border: 0; border-bottom: 1.5px solid #161614; border-radius: 0; color: #161614;
+      font-family: var(--font-serif); padding-left: 4px;
+    }
+
+    /* =====================================================================
+       12. CRT-SYNTH (Oscilloscope Graticule + Glowing Beam Tip + <=0.05 Scanlines)
+       ===================================================================== */
+    body[data-style="crt-synth"] {
+      --focus: #F5B942;
+      background: #0A0D0C;
+      color: #E8F3ED;
+    }
+    body[data-style="crt-synth"] .topbar,
+    body[data-style="crt-synth"] .panel {
+      background: linear-gradient(180deg, #161C19 0%, #111614 100%);
+      border: 1px solid rgba(167, 243, 208, 0.22);
+      border-radius: 8px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+    body[data-style="crt-synth"] .rack-screws { display: block; }
+    body[data-style="crt-synth"] .screw {
+      position: absolute; width: 7px; height: 7px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #44524B, #1D2421);
+      box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(167, 243, 208, 0.14);
+    }
+    body[data-style="crt-synth"] .screw.tl { top: 8px; left: 8px; }
+    body[data-style="crt-synth"] .screw.tr { top: 8px; right: 8px; }
+    body[data-style="crt-synth"] .screw.bl { bottom: 8px; left: 8px; }
+    body[data-style="crt-synth"] .screw.br { bottom: 8px; right: 8px; }
+    body[data-style="crt-synth"] .brand-icon {
+      background: #08130E; color: #4ADE80; border: 1px solid rgba(74, 222, 128, 0.48); border-radius: 6px;
+      box-shadow: inset 0 0 10px rgba(74, 222, 128, 0.22);
+    }
+    body[data-style="crt-synth"] .brand-sub,
+    body[data-style="crt-synth"] .panel-meta,
+    body[data-style="crt-synth"] .ch-sub,
+    body[data-style="crt-synth"] .kpi-label {
+      color: #B4CEC2; font-family: var(--font-mono); font-size: 11.5px; font-weight: 500;
+    }
+    body[data-style="crt-synth"] .style-badge {
+      background: #08130E; color: #4ADE80; border: 1px solid rgba(74, 222, 128, 0.48); border-radius: 4px;
+      font-family: var(--font-mono);
+    }
+    body[data-style="crt-synth"] .status-dot { background: #4ADE80; box-shadow: 0 0 8px #4ADE80; }
+    body[data-style="crt-synth"] .nav-pills,
+    body[data-style="crt-synth"] .seg-group {
+      background: #0B0F0D; border: 1px solid rgba(167, 243, 208, 0.20); border-radius: 6px;
+    }
+    body[data-style="crt-synth"] .nav-pill,
+    body[data-style="crt-synth"] .seg-btn { color: #B4CEC2; font-family: var(--font-mono); border-radius: 4px; }
+    body[data-style="crt-synth"] .nav-pill[aria-pressed="true"],
+    body[data-style="crt-synth"] .seg-btn[aria-pressed="true"] {
+      background: #1F2B25; color: #F5B942; border: 1px solid rgba(245, 185, 66, 0.56); font-weight: 700;
+    }
+    /* Phosphor oscilloscope screen: graticule grid + <=0.05 scanlines + glowing beam tip */
+    body[data-style="crt-synth"] .dial-housing {
+      background-color: #07110D;
+      background-image: repeating-linear-gradient(0deg, rgba(74, 222, 128, 0.045) 0 1px, transparent 1px 4px);
+      border: 2px solid rgba(74, 222, 128, 0.36);
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.9), 0 0 0 3px #0B0F0D, 0 0 18px rgba(74, 222, 128, 0.10);
+    }
+    body[data-style="crt-synth"] .dial-crt-g { display: block; }
+    body[data-style="crt-synth"] .dial-track { stroke: rgba(74, 222, 128, 0.18); stroke-width: 6; }
+    body[data-style="crt-synth"] .dial-arc {
+      stroke: #4ADE80; stroke-width: 6.5;
+      filter: drop-shadow(0 0 4px rgba(74, 222, 128, 0.55));
+    }
+    body[data-style="crt-synth"] .dial-readout {
+      background: rgba(7, 17, 13, 0.72);
+      border: 1px dashed rgba(74, 222, 128, 0.24);
+      width: 156px; height: 156px;
+    }
+    body[data-style="crt-synth"] .dial-time { color: #5CF292; text-shadow: 0 0 10px rgba(74, 222, 128, 0.36); }
+    body[data-style="crt-synth"] .dial-caption { color: #C2DEC9; font-family: var(--font-mono); font-size: 11.5px; }
+    body[data-style="crt-synth"] .btn-primary {
+      background: #F5B942; color: #0B0E0D; border: 1px solid #F5B942; border-radius: 6px;
+      box-shadow: 0 3px 0 #8F6510, inset 0 1px 0 rgba(255, 255, 255, 0.36);
+      font-weight: 700;
+    }
+    body[data-style="crt-synth"] .btn-primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #8F6510; }
+    body[data-style="crt-synth"] .btn-secondary,
+    body[data-style="crt-synth"] .goal-save {
+      background: #1B231F; color: #E8F3ED; border: 1.5px solid #5F8F77; border-radius: 6px;
+      box-shadow: 0 3px 0 #090D0B;
+    }
+    body[data-style="crt-synth"] .btn-secondary:active,
+    body[data-style="crt-synth"] .goal-save:active { transform: translateY(2px); box-shadow: 0 1px 0 #090D0B; }
+    /* Rack faceplate channels — zero nested sub-cards */
+    body[data-style="crt-synth"] .channel-row + .channel-row {
+      border-top: 1px solid rgba(167, 243, 208, 0.14);
+    }
+    body[data-style="crt-synth"] .slider-track {
+      background: #070B09; border: 1px solid rgba(167, 243, 208, 0.24); border-radius: 3px; height: 8px;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85);
+    }
+    body[data-style="crt-synth"] .slider-fill { background: #4ADE80; border-radius: 2px; }
+    body[data-style="crt-synth"] input[type="range"].ch-range::-webkit-slider-thumb {
+      background: #F5B942; border: 1px solid #0B0E0D; border-radius: 3px; width: 14px; height: 22px;
+      box-shadow: 0 0 6px rgba(245, 185, 66, 0.45);
+    }
+    body[data-style="crt-synth"] .toggle-btn {
+      background: #090D0B; border: 1px solid rgba(167, 243, 208, 0.34); border-radius: 4px;
+    }
+    body[data-style="crt-synth"] .toggle-btn[aria-pressed="true"] { background: #166534; border-color: #4ADE80; }
+    body[data-style="crt-synth"] .toggle-knob { background: #E8F3ED; border-radius: 2px; top: 3px; left: 3px; width: 18px; height: 18px; }
+    body[data-style="crt-synth"] .kpi-grid { gap: 12px; }
+    body[data-style="crt-synth"] .kpi-box {
+      background-color: #07110D;
+      background-image: repeating-linear-gradient(0deg, rgba(74, 222, 128, 0.04) 0 1px, transparent 1px 4px);
+      border: 1px solid rgba(74, 222, 128, 0.28); border-radius: 6px; padding: 12px 14px;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.8);
+    }
+    body[data-style="crt-synth"] .kpi-val { color: #F5B942; }
+    body[data-style="crt-synth"] .goal-input {
+      background: #08110D; border: 1.5px solid #5F8F77; border-radius: 6px; color: #E8F3ED;
+      font-family: var(--font-mono);
+    }
+  </style>
+</head>
+<body data-style="clean-layered">
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="orb orb-4"></div>
+  </div>
+
+  <div class="lab-bar">
+    <strong>Vismith Surface Lab · 12 套表面材质语法</strong>
+    <div class="lab-tabs" id="lab-tabs">
+      <button type="button" data-pick="clean-layered" aria-pressed="true">1. Clean Layered</button>
+      <button type="button" data-pick="neumorphism" aria-pressed="false">2. Neumorphism</button>
+      <button type="button" data-pick="tactile-hardware" aria-pressed="false">3. Tactile Hardware</button>
+      <button type="button" data-pick="glassmorphism" aria-pressed="false">4. Glassmorphism</button>
+      <button type="button" data-pick="neobrutalism" aria-pressed="false">5. Neo-Brutalism</button>
+      <button type="button" data-pick="claymorphism" aria-pressed="false">6. Claymorphism</button>
+      <button type="button" data-pick="paper-cut" aria-pressed="false">7. Paper Cut</button>
+      <button type="button" data-pick="candy-arcade" aria-pressed="false">8. Candy Arcade</button>
+      <button type="button" data-pick="risograph-bauhaus" aria-pressed="false">9. Risograph</button>
+      <button type="button" data-pick="retro-os" aria-pressed="false">10. Retro OS</button>
+      <button type="button" data-pick="e-ink-paper" aria-pressed="false">11. E-Ink Paper</button>
+      <button type="button" data-pick="crt-synth" aria-pressed="false">12. CRT Synth</button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="crop-marks" aria-hidden="true">
+        <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+      </div>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">声景专注台 · Acoustic Focus Desk</h1>
+          <p class="brand-sub">同一套交互结构与数据，仅切换表面材质语法</p>
+        </div>
+      </div>
+
+      <nav class="nav-pills" aria-label="主视图">
+        <button type="button" class="nav-pill" aria-pressed="true">专注台</button>
+        <button type="button" class="nav-pill" aria-pressed="false">声景库</button>
+        <button type="button" class="nav-pill" aria-pressed="false">周复盘</button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="style-badge" id="style-badge">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="style-label">Clean Layered · 现代极简分层</span>
+        </div>
+        <div class="win-controls" aria-hidden="true">
+          <span class="win-ctl">_</span>
+          <span class="win-ctl">□</span>
+          <span class="win-ctl">×</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="studio-grid">
+      <section class="panel" aria-label="专注计时器">
+        <div class="crop-marks" aria-hidden="true">
+          <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+        </div>
+        <div class="rack-screws" aria-hidden="true">
+          <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
+        </div>
+        <div class="panel-head">
+          <h2 class="panel-title">专注计时</h2>
+          <div class="panel-head-right">
+            <span class="panel-meta">第 3 / 4 轮 · 深度写作</span>
+            <div class="win-controls" aria-hidden="true">
+              <span class="win-ctl">_</span>
+              <span class="win-ctl">×</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="seg-group" role="group" aria-label="计时模式">
+          <button type="button" class="seg-btn" data-min="25" aria-pressed="true">番茄 25m</button>
+          <button type="button" class="seg-btn" data-min="50" aria-pressed="false">深度 50m</button>
+          <button type="button" class="seg-btn" data-min="10" aria-pressed="false">小憩 10m</button>
+        </div>
+
+        <div class="dial-wrap">
+          <div class="dial-housing">
+            <!-- Paper Cut middle die-cut cardstock ring -->
+            <div class="paper-ring-1" aria-hidden="true"></div>
+            <!-- Risograph multiply overprint discs -->
+            <div class="riso-overprint" aria-hidden="true">
+              <span class="riso-disc red"></span>
+              <span class="riso-disc blue"></span>
+              <span class="riso-disc gold"></span>
+            </div>
+            <!-- Neo-Brutalism chunky sticker badge -->
+            <div class="dial-sticker" aria-hidden="true">72% LIVE</div>
+            <!-- Candy Arcade top gloss highlight -->
+            <div class="arcade-gloss" aria-hidden="true"></div>
+
+            <svg class="dial-svg" viewBox="0 0 248 248" aria-hidden="true">
+              <defs>
+                <pattern id="eink-bayer" width="4" height="4" patternUnits="userSpaceOnUse">
+                  <rect width="4" height="4" fill="#F4F4EE"/>
+                  <rect x="0" y="0" width="1" height="1" fill="#161614"/>
+                  <rect x="2" y="0" width="1" height="1" fill="#161614"/>
+                  <rect x="1" y="1" width="1" height="1" fill="#161614"/>
+                  <rect x="3" y="1" width="1" height="1" fill="#161614"/>
+                  <rect x="0" y="2" width="1" height="1" fill="#161614"/>
+                  <rect x="2" y="2" width="1" height="1" fill="#161614"/>
+                  <rect x="1" y="3" width="1" height="1" fill="#161614"/>
+                </pattern>
+                <radialGradient id="crt-beam-halo">
+                  <stop offset="0%" stop-color="#ECFDF5" stop-opacity="1"/>
+                  <stop offset="45%" stop-color="#4ADE80" stop-opacity="0.85"/>
+                  <stop offset="100%" stop-color="#4ADE80" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+
+              <!-- CRT Oscilloscope Graticule Grid -->
+              <g class="dial-crt-g">
+                <line x1="16" y1="124" x2="232" y2="124" stroke="rgba(74,222,128,0.34)" stroke-width="1"/>
+                <line x1="124" y1="16" x2="124" y2="232" stroke="rgba(74,222,128,0.34)" stroke-width="1"/>
+                <line x1="42" y1="68" x2="206" y2="68" stroke="rgba(74,222,128,0.16)" stroke-width="1" stroke-dasharray="3 4"/>
+                <line x1="42" y1="180" x2="206" y2="180" stroke="rgba(74,222,128,0.16)" stroke-width="1" stroke-dasharray="3 4"/>
+                <line x1="68" y1="42" x2="68" y2="206" stroke="rgba(74,222,128,0.16)" stroke-width="1" stroke-dasharray="3 4"/>
+                <line x1="180" y1="42" x2="180" y2="206" stroke="rgba(74,222,128,0.16)" stroke-width="1" stroke-dasharray="3 4"/>
+                <!-- Axis division ticks -->
+                <line x1="48" y1="120" x2="48" y2="128" stroke="rgba(74,222,128,0.45)" stroke-width="1"/>
+                <line x1="86" y1="120" x2="86" y2="128" stroke="rgba(74,222,128,0.45)" stroke-width="1"/>
+                <line x1="162" y1="120" x2="162" y2="128" stroke="rgba(74,222,128,0.45)" stroke-width="1"/>
+                <line x1="200" y1="120" x2="200" y2="128" stroke="rgba(74,222,128,0.45)" stroke-width="1"/>
+                <line x1="120" y1="48" x2="128" y2="48" stroke="rgba(74,222,128,0.45)" stroke-width="1"/>
+                <line x1="120" y1="86" x2="128" y2="86" stroke="rgba(74,222,128,0.45)" stroke-width="1"/>
+                <line x1="120" y1="162" x2="128" y2="162" stroke="rgba(74,222,128,0.45)" stroke-width="1"/>
+                <line x1="120" y1="200" x2="128" y2="200" stroke="rgba(74,222,128,0.45)" stroke-width="1"/>
+                <circle cx="124" cy="124" r="88" fill="none" stroke="rgba(74,222,128,0.20)" stroke-width="1" stroke-dasharray="2 6"/>
+                <!-- Subtle glowing phosphor beam tip at 72% (angle = -90 + 0.72*360 = 169.2deg) -->
+                <circle id="crt-beam-halo-dot" cx="23.8" cy="143.1" r="12" fill="url(#crt-beam-halo)"/>
+                <circle id="crt-beam-core-dot" cx="23.8" cy="143.1" r="3.6" fill="#ECFDF5"/>
+              </g>
+
+              <!-- 60-tick precision bezel (populated by JS for clean-layered & tactile-hardware) -->
+              <g class="dial-ticks-g" id="dial-ticks-g"></g>
+
+              <!-- Candy Arcade segmented outer energy ticks + curved glossy bezel highlight -->
+              <g class="dial-arcade-g" id="dial-arcade-g">
+                <path d="M 60 66 A 84 84 0 0 1 188 66" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="5" stroke-linecap="round"/>
+              </g>
+
+              <!-- Neo-Brutalism chunky 24-segment mechanical ring (populated by JS) -->
+              <g class="dial-brutal-g" id="dial-brutal-g"></g>
+
+              <!-- E-Ink Bayer dithered progress ring -->
+              <g class="dial-bayer-g" transform="rotate(-90 124 124)">
+                <circle cx="124" cy="124" r="102" fill="none" stroke="#D5D5CA" stroke-width="14"/>
+                <circle cx="124" cy="124" r="102" fill="none" stroke="url(#eink-bayer)" stroke-width="14" stroke-dasharray="640.88" stroke-dashoffset="179.45"/>
+                <circle cx="124" cy="124" r="109" fill="none" stroke="#161614" stroke-width="1.2"/>
+                <circle cx="124" cy="124" r="95" fill="none" stroke="#161614" stroke-width="1.2"/>
+                <circle cx="124" cy="124" r="102" fill="none" stroke="#161614" stroke-width="2.2" stroke-dasharray="640.88" stroke-dashoffset="179.45"/>
+              </g>
+
+              <!-- Standard circular progress track + active arc -->
+              <g class="dial-base-rings" transform="rotate(-90 124 124)">
+                <circle class="dial-track" cx="124" cy="124" r="102" fill="none" stroke-width="10"/>
+                <circle class="dial-arc" id="dial-arc" cx="124" cy="124" r="102" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="640.88" stroke-dashoffset="179.45"/>
+              </g>
+
+              <!-- High-contrast active indicator bead (clean-layered / neumorphism / glass / clay) -->
+              <g class="dial-neu-dot-g">
+                <circle class="dial-tip-dot" id="dial-tip-dot" cx="23.8" cy="143.1" r="6"/>
+              </g>
+            </svg>
+
+            <div class="dial-readout">
+              <div class="oled-sheen" aria-hidden="true"></div>
+              <div class="dial-time" id="dial-time">18:00</div>
+              <div class="dial-caption" id="dial-caption">进行中 · 剩余 72%</div>
+            </div>
+
+            <!-- Classic 90s segmented LCD bar (shown only for retro-os) -->
+            <div class="retro-bar-wrap" aria-hidden="true">
+              <span class="retro-seg on"></span><span class="retro-seg on"></span><span class="retro-seg on"></span><span class="retro-seg on"></span>
+              <span class="retro-seg on"></span><span class="retro-seg on"></span><span class="retro-seg on"></span><span class="retro-seg on"></span>
+              <span class="retro-seg on"></span><span class="retro-seg on"></span><span class="retro-seg on"></span><span class="retro-seg on"></span>
+              <span class="retro-seg"></span><span class="retro-seg"></span><span class="retro-seg"></span><span class="retro-seg"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button type="button" class="btn btn-primary" id="btn-toggle-timer">暂停计时</button>
+          <button type="button" class="btn btn-secondary" id="btn-reset-timer">重置本轮</button>
+        </div>
+        <span class="riso-stamp" aria-hidden="true">REG 01 · OVERPRINT</span>
+      </section>
+
+      <div class="right-col">
+        <section class="panel" aria-label="环境声景混音">
+          <div class="crop-marks" aria-hidden="true">
+            <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+          </div>
+          <div class="rack-screws" aria-hidden="true">
+            <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
+          </div>
+          <div class="panel-head">
+            <h2 class="panel-title">环境声景混音</h2>
+            <div class="panel-head-right">
+              <span class="panel-meta">2 路激活 · 本地合成</span>
+              <div class="win-controls" aria-hidden="true">
+                <span class="win-ctl">_</span>
+                <span class="win-ctl">×</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mixer-list">
+            <div class="channel-row">
+              <div class="ch-info">
+                <span class="ch-name">檐下雨声</span>
+                <span class="ch-sub">Rain · 柔和中频</span>
+              </div>
+              <div class="slider-track">
+                <div class="slider-fill" style="width: 68%;"></div>
+                <input type="range" class="ch-range" min="0" max="100" value="68" aria-label="檐下雨声音量">
+              </div>
+              <span class="ch-pct">68%</span>
+              <button type="button" class="toggle-btn" aria-pressed="true" aria-label="开关檐下雨声"><span class="toggle-knob"></span></button>
+            </div>
+
+            <div class="channel-row">
+              <div class="ch-info">
+                <span class="ch-name">暖木壁炉</span>
+                <span class="ch-sub">Hearth · 低频暖噪</span>
+              </div>
+              <div class="slider-track">
+                <div class="slider-fill" style="width: 34%;"></div>
+                <input type="range" class="ch-range" min="0" max="100" value="34" aria-label="暖木壁炉音量">
+              </div>
+              <span class="ch-pct">34%</span>
+              <button type="button" class="toggle-btn" aria-pressed="true" aria-label="开关暖木壁炉"><span class="toggle-knob"></span></button>
+            </div>
+
+            <div class="channel-row">
+              <div class="ch-info">
+                <span class="ch-name">松林微风</span>
+                <span class="ch-sub">Pine · 静音待机</span>
+              </div>
+              <div class="slider-track">
+                <div class="slider-fill" style="width: 0%;"></div>
+                <input type="range" class="ch-range" min="0" max="100" value="0" aria-label="松林微风音量">
+              </div>
+              <span class="ch-pct">0%</span>
+              <button type="button" class="toggle-btn" aria-pressed="false" aria-label="开关松林微风"><span class="toggle-knob"></span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="今日专注统计与目标">
+          <div class="crop-marks" aria-hidden="true">
+            <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+          </div>
+          <div class="rack-screws" aria-hidden="true">
+            <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <span class="kpi-label">今日专注</span>
+              <span class="kpi-val">145<span class="kpi-unit">min</span></span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">连续达成</span>
+              <span class="kpi-val">12<span class="kpi-unit">天</span></span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">完成番茄</span>
+              <span class="kpi-val">6<span class="kpi-unit">轮</span></span>
+            </div>
+          </div>
+
+          <div class="goal-row">
+            <input type="text" class="goal-input" value="完成 Vismith 表面材质语法调研与对比评估" aria-label="本轮专注目标">
+            <button type="button" class="goal-save">锁定目标</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const LABELS = {
+      'clean-layered': 'Clean Layered · 现代极简分层',
+      'neumorphism': 'Neumorphism · 新拟态 Soft UI 2.0',
+      'tactile-hardware': 'Tactile Hardware · 精密工业硬件',
+      'glassmorphism': 'Glassmorphism · 液态毛玻璃',
+      'neobrutalism': 'Neo-Brutalism · 新粗野主义',
+      'claymorphism': 'Claymorphism · 黏土 3D 软胶',
+      'paper-cut': 'Paper Cut · 立体卡纸纸艺',
+      'candy-arcade': 'Candy Arcade · 糖果 3D 按键',
+      'risograph-bauhaus': 'Risograph · 孔版印刷包豪斯',
+      'retro-os': 'Retro OS · 90s 经典浮雕窗口',
+      'e-ink-paper': 'E-Ink Paper · 电子墨水手账',
+      'crt-synth': 'CRT Synth · 磷光示波器机架'
+    };
+
+    const SVG_NS = document.querySelector('.dial-svg').namespaceURI;
+
+    // Build precision 60-tick bezel (Braun / Clean Layered), Neo-Brutalist mechanical segments, and Candy Arcade ticks
+    function buildDialDetails() {
+      const ticksG = document.getElementById('dial-ticks-g');
+      for (let i = 0; i < 60; i++) {
+        const major = i % 5 === 0;
+        const rad = ((i * 6) - 90) * Math.PI / 180;
+        const rOuter = 117;
+        const rInner = major ? 109 : 112.5;
+        const ln = document.createElementNS(SVG_NS, 'line');
+        ln.setAttribute('class', major ? 'dial-tick major' : 'dial-tick');
+        ln.setAttribute('x1', (124 + Math.cos(rad) * rInner).toFixed(2));
+        ln.setAttribute('y1', (124 + Math.sin(rad) * rInner).toFixed(2));
+        ln.setAttribute('x2', (124 + Math.cos(rad) * rOuter).toFixed(2));
+        ln.setAttribute('y2', (124 + Math.sin(rad) * rOuter).toFixed(2));
+        ticksG.appendChild(ln);
+      }
+
+      const brutalG = document.getElementById('dial-brutal-g');
+      const totalSegs = 24;
+      const litSegs = 17; // ~72%
+      for (let i = 0; i < totalSegs; i++) {
+        const a0 = ((i * (360 / totalSegs)) - 90 + 2.2) * Math.PI / 180;
+        const a1 = (((i + 1) * (360 / totalSegs)) - 90 - 2.2) * Math.PI / 180;
+        const rOut = 112;
+        const rIn = 94;
+        const d = [
+          `M ${(124 + Math.cos(a0) * rIn).toFixed(2)} ${(124 + Math.sin(a0) * rIn).toFixed(2)}`,
+          `L ${(124 + Math.cos(a0) * rOut).toFixed(2)} ${(124 + Math.sin(a0) * rOut).toFixed(2)}`,
+          `A ${rOut} ${rOut} 0 0 1 ${(124 + Math.cos(a1) * rOut).toFixed(2)} ${(124 + Math.sin(a1) * rOut).toFixed(2)}`,
+          `L ${(124 + Math.cos(a1) * rIn).toFixed(2)} ${(124 + Math.sin(a1) * rIn).toFixed(2)}`,
+          `A ${rIn} ${rIn} 0 0 0 ${(124 + Math.cos(a0) * rIn).toFixed(2)} ${(124 + Math.sin(a0) * rIn).toFixed(2)} Z`
+        ].join(' ');
+        const p = document.createElementNS(SVG_NS, 'path');
+        p.setAttribute('d', d);
+        p.setAttribute('fill', i < litSegs ? (i % 6 === 0 ? '#2B59FF' : '#111111') : '#EFE7CF');
+        p.setAttribute('stroke', '#111111');
+        p.setAttribute('stroke-width', '1.6');
+        brutalG.appendChild(p);
+      }
+
+      const arcadeG = document.getElementById('dial-arcade-g');
+      for (let i = 0; i < 12; i++) {
+        const rad = ((i * 30) - 90) * Math.PI / 180;
+        const dot = document.createElementNS(SVG_NS, 'circle');
+        dot.setAttribute('cx', (124 + Math.cos(rad) * 116).toFixed(2));
+        dot.setAttribute('cy', (124 + Math.sin(rad) * 116).toFixed(2));
+        dot.setAttribute('r', i % 3 === 0 ? '3' : '2');
+        dot.setAttribute('fill', i < 9 ? '#1A7E00' : '#BBF7D0');
+        arcadeG.appendChild(dot);
+      }
+    }
+
+    function normalizeStyle(raw) {
+      if (raw === 'vismith-default') return 'clean-layered';
+      return LABELS[raw] ? raw : 'clean-layered';
+    }
+
+    function applyStyle(id) {
+      const valid = normalizeStyle(id);
+      document.body.setAttribute('data-style', valid);
+      document.getElementById('style-label').textContent = LABELS[valid];
+      document.querySelectorAll('#lab-tabs button').forEach((b) => {
+        b.setAttribute('aria-pressed', b.dataset.pick === valid ? 'true' : 'false');
+      });
+    }
+
+    buildDialDetails();
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('clean') === '1' || params.get('capture') === '1') {
+      document.body.classList.add('is-clean');
+    }
+    applyStyle(params.get('style') || 'clean-layered');
+
+    document.querySelectorAll('#lab-tabs button').forEach((b) => {
+      b.addEventListener('click', () => applyStyle(b.dataset.pick));
+    });
+    document.querySelectorAll('.channel-row').forEach((row) => {
+      const range = row.querySelector('.ch-range');
+      const fill = row.querySelector('.slider-fill');
+      const pct = row.querySelector('.ch-pct');
+      const tog = row.querySelector('.toggle-btn');
+      range.addEventListener('input', () => {
+        fill.style.width = range.value + '%';
+        pct.textContent = range.value + '%';
+        tog.setAttribute('aria-pressed', Number(range.value) > 0 ? 'true' : 'false');
+      });
+      tog.addEventListener('click', () => {
+        const next = tog.getAttribute('aria-pressed') !== 'true';
+        tog.setAttribute('aria-pressed', String(next));
+        const val = next ? (Number(range.value) || 50) : 0;
+        range.value = String(val);
+        fill.style.width = val + '%';
+        pct.textContent = val + '%';
+      });
+    });
+    document.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        document.getElementById('dial-time').textContent = btn.dataset.min + ':00';
+      });
+    });
+    document.querySelectorAll('.nav-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-pill').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+      });
+    });
+  </script>
+</body>
+</html>

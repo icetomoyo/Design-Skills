@@ -47,22 +47,22 @@ npx skills add icetomoyo/Design-Skills --agent claude-code -y
 
 除了常规的极简分层，当项目需要**立体触觉、液态通透、趣味游戏化、硬件仪器或纸媒复古感**时，Vismith 内置了与 30 套色板正交解耦的 **12 套表面材质语法**（`contract.mjs surfaces` / `init --surface <id>`）：日常企业与 SaaS 后台默认稳守 `clean-layered`，用户点名或创意探索时按需拉取单套 `css_recipe` 与 `a11y_guardrails`（零 prompt 膨胀）。
 
-以下为**完全同一个交互页面（「声景专注台」）**仅切换表面材质语法时的真实 `1280×800` 渲染效果（全部经 `capture.mjs` `V-01~V-09` 清零对比度 error）：
+以下为**完全同一个交互页面（[「声景专注台」](eval/style-lab/index.html)）**仅切换表面材质语法时的真实 `1280×800` 渲染效果（100% 离线零外链，全部 12 套经 `capture.mjs` `V-01~V-09` 实测 **0 error / 0 warning**）：
 
 | `clean-layered`（默认极简分层） | `neumorphism`（新拟态 Soft UI 2.0） | `glassmorphism`（液态毛玻璃） |
 |---|---|---|
-| <img src="docs/images/surfaces/clean-layered.png" alt="clean-layered 现代极简分层：浅石白画布配 1px 低语边与深松绿单信号" width="100%"> | <img src="docs/images/surfaces/neumorphism.png" alt="neumorphism 新拟态 Soft UI 2.0：同色哑光雾灰与双向光影浮雕凹凸" width="100%"> | <img src="docs/images/surfaces/glassmorphism.png" alt="glassmorphism 液态毛玻璃：柔和环境光底配磨砂半透明浮层与高光边" width="100%"> |
+| <img src="docs/images/surfaces/clean-layered.png" alt="clean-layered 现代极简分层：浅石白画布、1px 低语边、极细刻度表盘与深松绿单信号" width="100%"> | <img src="docs/images/surfaces/neumorphism.png" alt="neumorphism 新拟态 Soft UI 2.0：同色哑光雾灰、雕刻凹槽表盘与穹顶浮雕旋钮" width="100%"> | <img src="docs/images/surfaces/glassmorphism.png" alt="glassmorphism 液态毛玻璃：多光斑柔光底、单层磨砂玻璃面板与 1px 顶部镜面亮边" width="100%"> |
 | **`neobrutalism`（新粗野主义）** | **`tactile-hardware`（精密工业硬件）** | **`crt-synth`（磷光示波器机架）** |
-| <img src="docs/images/surfaces/neobrutalism.png" alt="neobrutalism 新粗野主义：2.5px 实黑硬描边、零模糊硬投影与海报平涂" width="100%"> | <img src="docs/images/surfaces/tactile-hardware.png" alt="tactile-hardware 精密工业硬件：暖铝机身、物理下沉 OLED 读数屏与信号橙实体键" width="100%"> | <img src="docs/images/surfaces/crt-synth.png" alt="crt-synth 磷光示波器机架：暗色模拟合成器机箱、微扫描线与磷光绿/琥珀读数" width="100%"> |
+| <img src="docs/images/surfaces/neobrutalism.png" alt="neobrutalism 新粗野主义：2.5px 实黑硬描边、零模糊硬投影、24 段机械仪表与贴纸徽章" width="100%"> | <img src="docs/images/surfaces/tactile-hardware.png" alt="tactile-hardware 精密工业硬件：阳极氧化铝肌理、Braun 60 刻度表圈、OLED 玻璃反光与滚花推子" width="100%"> | <img src="docs/images/surfaces/crt-synth.png" alt="crt-synth 磷光示波器机架：暗色模拟机箱、示波器刻度网格、<=5% 扫描线与发光光束端头" width="100%"> |
 
 <details>
 <summary>展开查看其余 6 套表面材质语法（Claymorphism / Paper Cut / Candy Arcade / Risograph / Retro OS / E-Ink）</summary>
 
 | `claymorphism`（黏土 3D 软胶） | `paper-cut`（立体卡纸纸艺） | `candy-arcade`（糖果 3D 按键） |
 |---|---|---|
-| <img src="docs/images/surfaces/claymorphism.png" alt="claymorphism 黏土拟态：28px 饱满圆角与双层内阴影充气软胶感" width="100%"> | <img src="docs/images/surfaces/paper-cut.png" alt="paper-cut 立体卡纸纸艺：多层暖色卡纸与厚纸边实影" width="100%"> | <img src="docs/images/surfaces/candy-arcade.png" alt="candy-arcade 糖果 3D 按键：5px 厚底按压立体键与高对比游戏化交互" width="100%"> |
+| <img src="docs/images/surfaces/claymorphism.png" alt="claymorphism 黏土拟态：28px 饱满软胶表盘、清晰柔靛微边与双层内阴影" width="100%"> | <img src="docs/images/surfaces/paper-cut.png" alt="paper-cut 立体卡纸纸艺：棉纸纤维肌理、三层同心裁切卡纸环与厚纸边实影" width="100%"> | <img src="docs/images/surfaces/candy-arcade.png" alt="candy-arcade 糖果 3D 按键：顶部糖衣高光、5px 实体厚底按键与高对比能量表盘" width="100%"> |
 | **`risograph-bauhaus`（孔版包豪斯）** | **`retro-os`（复古桌面窗口）** | **`e-ink-paper`（电子墨水手账）** |
-| <img src="docs/images/surfaces/risograph-bauhaus.png" alt="risograph-bauhaus 孔版印刷包豪斯：网点底纸与三原色错位叠印投影" width="100%"> | <img src="docs/images/surfaces/retro-os.png" alt="retro-os 复古桌面系统：经典 90s 深蓝标题栏与 2px 3D 斜面浮雕边框" width="100%"> | <img src="docs/images/surfaces/e-ink-paper.png" alt="e-ink-paper 电子墨水手账：珍珠灰哑光纸屏、零阴影虚实墨线与点阵表盘" width="100%"> |
+| <img src="docs/images/surfaces/risograph-bauhaus.png" alt="risograph-bauhaus 孔版印刷包豪斯：网点底纸、multiply 错位叠印色圆与四角裁切线" width="100%"> | <img src="docs/images/surfaces/retro-os.png" alt="retro-os 复古桌面系统：经典 90s 深蓝条纹标题栏、最小化/关闭斜面钮、文件夹标签页与凹槽 LCD 表盘" width="100%"> | <img src="docs/images/surfaces/e-ink-paper.png" alt="e-ink-paper 电子墨水手账：珍珠灰哑光纸屏、正统书籍衬线排印、零阴影与 Bayer 抖动点阵表盘" width="100%"> |
 
 </details>
 

@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { findBrowser } from '../vismith/scripts/capture.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const SCRIPTS = path.join(ROOT, 'vismith', 'scripts');
@@ -231,5 +233,108 @@ test('v0.4 #6: v2 surfaces.json 保持与 contract.mjs init --surface 与 valida
     assert.ok(contract.constraints.project.length >= 2);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+function runScriptAsync(script, args, opts = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join(SCRIPTS, script), ...args], {
+      cwd: opts.cwd || ROOT,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (c) => { stdout += c.toString('utf8'); });
+    child.stderr.on('data', (c) => { stderr += c.toString('utf8'); });
+    child.on('close', (code) => resolve({ code: code ?? 1, stdout, stderr }));
+    child.on('error', (err) => resolve({ code: 1, stdout, stderr: String(err) }));
+  });
+}
+
+function startLabServer(htmlPath) {
+  return new Promise((resolve, reject) => {
+    const absFile = path.resolve(htmlPath);
+    const srv = http.createServer(async (req, res) => {
+      try {
+        const u = new URL(req.url, 'http://127.0.0.1');
+        if (u.pathname === '/' || u.pathname === '/index.html') {
+          const data = await fs.readFile(absFile);
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(data);
+        } else {
+          res.writeHead(404);
+          res.end('Not Found');
+        }
+      } catch {
+        res.writeHead(500);
+        res.end('Error');
+      }
+    });
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      resolve({
+        port: srv.address().port,
+        close: () => new Promise((r) => srv.close(() => r()))
+      });
+    });
+  });
+}
+
+test('v0.4 #7: eval/style-lab/index.html 存在、100% 离线零外链、支持全部 12 套表面 ID 且 README 画廊 12 张 PNG 齐全', async () => {
+  const labPath = path.join(ROOT, 'eval', 'style-lab', 'index.html');
+  const html = await fs.readFile(labPath, 'utf8');
+
+  // 不应进入 vismith/ 发布包
+  await assert.rejects(() => fs.access(path.join(ROOT, 'vismith', 'style-lab')), 'style-lab 不得放进 vismith/ 发布包');
+
+  // 100% 离线零外链（允许标准 SVG xmlns 命名空间）
+  assert.ok(!hasExternalUrl(html), 'eval/style-lab/index.html 必须 100% 离线，禁止外链字体/图片/CDN');
+  assert.match(html, /data-style="clean-layered"/, '默认表面必须为 clean-layered');
+
+  for (const id of EXPECTED_SURFACES) {
+    assert.ok(html.includes(id), `eval/style-lab/index.html 应支持表面 ID "${id}"`);
+    const imgPath = path.join(ROOT, 'docs', 'images', 'surfaces', `${id}.png`);
+    const stat = await fs.stat(imgPath);
+    assert.ok(stat.isFile() && stat.size > 10000, `docs/images/surfaces/${id}.png 必须存在且为有效截图`);
+  }
+});
+
+test('v0.4 #7: Seam 3 — capture.mjs 对 eval/style-lab/index.html 全部 12 套 ?style=<id> 渲染实测 0 error', async (t) => {
+  const labPath = path.join(ROOT, 'eval', 'style-lab', 'index.html');
+  await fs.access(labPath);
+
+  // 无浏览器降级保障（exit 0 + degraded）
+  const deg = runScript('capture.mjs', [labPath, '--browser', 'none', '--json']);
+  assert.equal(deg.code, 0, deg.stderr);
+  assert.equal(JSON.parse(deg.stdout).status, 'degraded');
+
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const srv = await startLabServer(labPath);
+  try {
+    // 分批并发（每批 3 个）兼顾真实 CLI 隔离与合理测试耗时
+    const batchSize = 3;
+    for (let i = 0; i < EXPECTED_SURFACES.length; i += batchSize) {
+      const batch = EXPECTED_SURFACES.slice(i, i + batchSize);
+      const results = await Promise.all(batch.map(async (id) => {
+        const url = `http://127.0.0.1:${srv.port}/index.html?style=${encodeURIComponent(id)}&clean=1`;
+        const res = await runScriptAsync('capture.mjs', [url, '--no-shots', '--viewports', '1280x800', '--wait', '120', '--json']);
+        return { id, res };
+      }));
+      for (const { id, res } of results) {
+        assert.equal(res.code, 0, `capture.mjs [${id}] 退出码非 0: ${res.stderr}`);
+        const data = JSON.parse(res.stdout);
+        assert.equal(data.status, 'ok', `[${id}] capture 状态应为 ok`);
+        const errs = (data.findings || []).filter((f) => f.severity === 'error');
+        assert.equal(
+          data.summary.error,
+          0,
+          `[${id}] 存在 ${data.summary.error} 个渲染 error: ${errs.map((e) => `${e.id}:${e.evidence.detail}`).join(' | ')}`
+        );
+      }
+    }
+  } finally {
+    await srv.close();
   }
 });
