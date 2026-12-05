@@ -771,3 +771,176 @@ test('v0.4 #10: Seam 3 — capture.mjs V-10 对清晰高对比未裁切交互控
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+// ==================== Ticket #11: capture.mjs V-11 移动端触控/折行体检与 --emulate-dark ====================
+
+test('v0.4 #11: Seam 3 — capture.mjs V-11 移动端触控目标与标题折行/溢出体检、桌面不触发与 rules.json 豁免', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-v11-'));
+  try {
+    const html = path.join(dir, 'mobile-ergonomics.html');
+    await fs.writeFile(html, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 16px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; }
+      .tall-heading { font-size: 28px; line-height: 1.25; margin: 0 0 12px; }
+      .overflow-heading { font-size: 22px; line-height: 1.3; white-space: nowrap; overflow: hidden; margin: 0 0 12px; }
+      .ok-heading { font-size: 18px; line-height: 1.3; margin: 0 0 12px; }
+      .tiny-btn {
+        width: 24px; height: 24px; padding: 0; border: 1px solid #0F172A; background: #0F172A; color: #FFFFFF;
+        font-size: 12px; border-radius: 4px; cursor: pointer;
+      }
+      .ok-btn {
+        min-width: 48px; min-height: 48px; padding: 12px 20px; border: 1px solid #0F172A; background: #0F172A; color: #FFFFFF;
+        border-radius: 8px; cursor: pointer;
+      }
+      .big-label { display: inline-flex; align-items: center; gap: 8px; min-width: 48px; min-height: 48px; padding: 8px; }
+      .tiny-check { width: 16px; height: 16px; margin: 0; }
+      .hidden-btn { display: none; width: 12px; height: 12px; }
+      .prose-link, .foot-link { color: #1D4ED8; text-decoration: underline; }
+      button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+    </style></head><body>
+      <h1 class="tall-heading">这是一个刻意写得非常冗长会在三百九十像素移动端屏幕上折成超过五六行以上从而挤压首屏的主标题文案示例</h1>
+      <h2 class="overflow-heading">UnbreakableLongMobileHeadingTextThatOverflowsHorizontallyPastThreeHundredNinetyPixels</h2>
+      <h3 class="ok-heading">短小清晰的正常标题</h3>
+      <div style="display:flex;gap:12px;align-items:center;margin:12px 0;">
+        <button class="tiny-btn" type="button" aria-label="关闭">×</button>
+        <button class="ok-btn" type="button">合规大按钮</button>
+        <label class="big-label"><input class="tiny-check" type="checkbox"> 记住我</label>
+        <button class="hidden-btn" type="button">隐藏</button>
+      </div>
+      <p>请阅读我们的 <a class="prose-link" href="#terms">服务条款</a> 了解更多细节。</p>
+      <footer><a class="foot-link" href="#privacy">隐私政策</a></footer>
+    </body></html>`, 'utf8');
+
+    // 无浏览器降级保障（同时验证 meta.emulateDark 透传）
+    const deg = runScript('capture.mjs', [html, '--browser', 'none', '--emulate-dark', '--json']);
+    assert.equal(deg.code, 0, deg.stderr);
+    const degData = JSON.parse(deg.stdout);
+    assert.equal(degData.status, 'degraded');
+    assert.equal(degData.meta && degData.meta.emulateDark, true, '降级报告 meta.emulateDark 应记录 --emulate-dark');
+
+    const browser = await findBrowser();
+    if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+    // 1. 移动端 390x844 应捕获 small-touch-target 与 heading-wrap-overflow，且不误报合规按钮/行内链接/大label复选框/隐藏按钮
+    const mobRes = runScript('capture.mjs', [html, '--no-shots', '--viewports', '390x844', '--wait', '100', '--json']);
+    assert.equal(mobRes.code, 0, mobRes.stderr);
+    const mobData = JSON.parse(mobRes.stdout);
+    const v11 = mobData.findings.filter((f) => f.id === 'V-11');
+    const summary = v11.map((f) => `${f.severity}/${f.confidence}/${f.tier}:${f.rule}:${f.evidence.selector}:${f.evidence.detail}`).join(' | ');
+
+    assert.ok(
+      v11.some((f) => f.rule === 'small-touch-target' && f.severity === 'warning' && f.confidence === 'heuristic' && f.tier === 'reflex' && /tiny-btn/.test(f.evidence.selector)),
+      '24x24 按钮应触发 V-11 small-touch-target (warning/heuristic)：' + summary
+    );
+    assert.ok(
+      !v11.some((f) => /ok-btn|prose-link|foot-link|tiny-check|hidden-btn/.test(f.evidence.selector)),
+      '48x48 按钮、行内正文/页脚链接、大 label 包裹的复选框与隐藏按钮不应误报 V-11：' + summary
+    );
+    assert.ok(
+      v11.some((f) => f.rule === 'heading-wrap-overflow' && f.severity === 'warning' && f.confidence === 'heuristic' && /overflow-heading/.test(f.evidence.selector)),
+      '水平溢出标题应触发 V-11 heading-wrap-overflow (warning/heuristic)：' + summary
+    );
+    assert.ok(
+      v11.some((f) => f.rule === 'heading-wrap-overflow' && f.severity === 'warning' && f.confidence === 'heuristic' && /tall-heading/.test(f.evidence.selector)),
+      '超过 4 行的折行标题应触发 V-11 heading-wrap-overflow (warning/heuristic)：' + summary
+    );
+    assert.ok(
+      !v11.some((f) => /ok-heading/.test(f.evidence.selector)),
+      '正常短标题不应触发 V-11 heading-wrap-overflow：' + summary
+    );
+
+    // 2. 桌面 1280x800 视口严禁触发 V-11
+    const deskRes = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json']);
+    assert.equal(deskRes.code, 0, deskRes.stderr);
+    const deskV11 = JSON.parse(deskRes.stdout).findings.filter((f) => f.id === 'V-11');
+    assert.equal(deskV11.length, 0, '桌面 1280x800 视口不应触发 V-11：' + JSON.stringify(deskV11));
+
+    // 3. rules.json 豁免通道：V-11 为 reflex 级，可降级为 info 并保留豁免理由
+    const rulesPath = path.join(dir, 'rules.json');
+    await fs.writeFile(rulesPath, JSON.stringify({
+      'V-11': {
+        files: ['**/mobile-ergonomics.html'],
+        reason: '该移动端工具栏紧凑布局已获产品与可用性评审豁免',
+        evidence: 'mobile-ux-signoff'
+      }
+    }, null, 2), 'utf8');
+
+    const supRes = runScript('capture.mjs', [html, '--no-shots', '--viewports', '390x844', '--wait', '100', '--config', rulesPath, '--json']);
+    assert.equal(supRes.code, 0, supRes.stderr);
+    const supV11 = JSON.parse(supRes.stdout).findings.filter((f) => f.id === 'V-11');
+    assert.ok(supV11.length >= 2, '豁免后应保留 info 留痕记录');
+    assert.ok(
+      supV11.every((f) => f.severity === 'info' && /已豁免/.test(f.evidence.detail)),
+      'rules.json 应将 V-11 warning 降级为 info 并附豁免理由：' + JSON.stringify(supV11)
+    );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #11: Seam 3 — capture.mjs V-11 small-touch-target 单视口上限 8 条且按最小尺寸优先排序', async (t) => {
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-v11-cap-'));
+  try {
+    const html = path.join(dir, 'many-tiny.html');
+    const btns = Array.from({ length: 12 }, (_, idx) => {
+      const sz = 16 + idx * 2; // 16, 18, ..., 38
+      return `<button id="b${idx + 1}" type="button" style="width:${sz}px;height:${sz}px;padding:0;border:1px solid #0F172A;background:#0F172A;color:#FFF;font-size:10px;">${idx + 1}</button>`;
+    }).join('\n');
+    await fs.writeFile(html, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+      body { margin: 0; padding: 16px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; display: flex; flex-wrap: wrap; gap: 8px; }
+    </style></head><body><h1>上限测试</h1>${btns}</body></html>`, 'utf8');
+
+    const res = runScript('capture.mjs', [html, '--no-shots', '--viewports', '390x844', '--wait', '100', '--json']);
+    assert.equal(res.code, 0, res.stderr);
+    const v11Touch = JSON.parse(res.stdout).findings.filter((f) => f.id === 'V-11' && f.rule === 'small-touch-target');
+    assert.equal(v11Touch.length, 8, `small-touch-target 单视口应截断至最多 8 条，实际 ${v11Touch.length}`);
+    assert.match(v11Touch[0].evidence.selector, /#b1\b/, '最小目标 #b1 (16x16) 应排在首位');
+    assert.ok(!v11Touch.some((f) => /#b12\b/.test(f.evidence.selector)), '较大目标 #b12 (38x38) 应在 8 条截断之外');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #11: Seam 3 — capture.mjs --emulate-dark 经 CDP 注入 prefers-color-scheme: dark 并被 V-01 实测捕获', async (t) => {
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-dark-'));
+  try {
+    const html = path.join(dir, 'dark-media.html');
+    await fs.writeFile(html, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+      body { margin: 0; padding: 32px; background: #FFFFFF; color: #111827; font: 16px/1.6 system-ui, sans-serif; }
+      .dark-bug { color: #1E293B; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #0F172A; color: #F8FAFC; }
+        .dark-bug { color: #1E293B; }
+      }
+    </style></head><body>
+      <h1>暗色媒体查询回归测试</h1>
+      <p class="dark-bug">这段文字在浅色模式高对比，在暗色模式下几乎不可见。</p>
+    </body></html>`, 'utf8');
+
+    // 1. 不带 --emulate-dark：浅色模式 0 V-01 error，meta.emulateDark === false
+    const lightRes = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json', '--strict']);
+    assert.equal(lightRes.code, 0, '浅色模式高对比页面 --strict 应退出码 0：' + lightRes.stdout);
+    const lightData = JSON.parse(lightRes.stdout);
+    assert.equal(lightData.meta && lightData.meta.emulateDark, false, '未传 --emulate-dark 时 meta.emulateDark 应为 false');
+    assert.equal(lightData.findings.filter((f) => f.id === 'V-01').length, 0, '浅色模式不应触发 V-01：' + JSON.stringify(lightData.findings));
+
+    // 2. 带 --emulate-dark：暗色模式生效，meta.emulateDark === true，V-01 检出 .dark-bug 低对比并使 --strict 返回 1
+    const darkRes = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--emulate-dark', '--json', '--strict']);
+    assert.equal(darkRes.code, 1, '暗色模式引入低对比文字，--strict 应退出码 1');
+    const darkData = JSON.parse(darkRes.stdout);
+    assert.equal(darkData.meta && darkData.meta.emulateDark, true, '传入 --emulate-dark 时 meta.emulateDark 应为 true');
+    const darkV01 = darkData.findings.filter((f) => f.id === 'V-01' && f.severity === 'error');
+    assert.ok(
+      darkV01.some((f) => /dark-bug/.test(f.evidence.selector)),
+      '--emulate-dark 应触发 @media (prefers-color-scheme: dark) 并由 V-01 检出 .dark-bug：' + JSON.stringify(darkData.findings)
+    );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

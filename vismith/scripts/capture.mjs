@@ -1,5 +1,5 @@
 // Vismith - zero-dependency headless browser capture & rendered-DOM visual gates (M4/M5, HLD §7).
-// Usage: node scripts/capture.mjs <file.html|url> [--out dir] [--viewports 1280x800,390x844] [--slices] [--wait 450] [--browser path] [--config rules.json] [--json] [--strict]
+// Usage: node scripts/capture.mjs <file.html|url> [--out dir] [--viewports 1280x800,390x844] [--slices] [--wait 450] [--emulate-dark] [--browser path] [--config rules.json] [--json] [--strict]
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -33,6 +33,7 @@ function usage() {
     '  --max-slices <N>         逐屏切片上限（默认 5）',
     '  --scale <1|2>            设备像素比 deviceScaleFactor（默认 1；高清审图可设 2）',
     '  --wait <ms>              load 后稳定等待时间（默认 450ms）',
+    '  --emulate-dark           通过 CDP 模拟 prefers-color-scheme: dark 媒体查询',
     '  --browser <path>         指定 Chrome/Edge/Chromium 可执行文件路径（亦可用 VISMITH_BROWSER）',
     '  --config <rules.json>    豁免配置文件（默认 .vismith/rules.json）',
     '  --no-shots               只跑渲染态检查，不落盘截图',
@@ -40,7 +41,7 @@ function usage() {
     '  --strict                 存在 error 级发现时以退出码 1 结束（无浏览器降级恒返回 0）',
     '  --help                   打印本帮助',
     '',
-    '确定性视觉门禁（V-01 ~ V-10）：',
+    '确定性视觉门禁（V-01 ~ V-11）：',
     '  V-01 render-contrast       HTML 与 SVG <text> 真实计算前景/背景 WCAG 对比度（正文 4.5 / 大字 3.0）',
     '  V-02 horizontal-overflow   视口横向溢出或被 overflow-x:hidden 裁切的越界内容',
     '  V-03 runtime-error         页面加载期未捕获异常或 console.error',
@@ -50,7 +51,8 @@ function usage() {
     '  V-07 non-text-contrast     表单控件/图标边界（<3:1）与 SVG 图形主线条/描边按钮过淡',
     '  V-08 perceptual-readability 暗面/小字 APCA 感知可读性过低（抓 WCAG 通过但肉眼发灰）与过小微字',
     '  V-09 fold-clip-occlusion   首屏标题/主钮被底边腰斩、容器截字或元素遮挡文字',
-    '  V-10 keyboard-focus-ring   真实 Tab 键焦点可见性、焦点环对比度（>=3:1）与防 overflow:hidden 裁切'
+    '  V-10 keyboard-focus-ring   真实 Tab 键焦点可见性、焦点环对比度（>=3:1）与防 overflow:hidden 裁切',
+    '  V-11 mobile-ergonomics     移动端（<640px）触控热区（<44x44px，排除行内链接）与主标题折行/水平溢出'
   ].join('\n');
 }
 
@@ -58,7 +60,7 @@ function parseArgs(argv) {
   const opts = {
     target: null, out: null, viewports: [{ w: 1280, h: 800 }, { w: 390, h: 844 }],
     slices: false, maxSlices: 5, scale: 1, wait: 450, browser: null, config: null,
-    noShots: false, json: false, strict: false, help: false
+    emulateDark: false, noShots: false, json: false, strict: false, help: false
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -67,6 +69,7 @@ function parseArgs(argv) {
     else if (a === '--strict') opts.strict = true;
     else if (a === '--slices') opts.slices = true;
     else if (a === '--no-shots') opts.noShots = true;
+    else if (a === '--emulate-dark') opts.emulateDark = true;
     else if (a === '--out') opts.out = argv[++i];
     else if (a === '--browser') opts.browser = argv[++i];
     else if (a === '--config') opts.config = argv[++i];
@@ -930,6 +933,106 @@ const INSPECT_EXPR = `(() => {
     }
   }
 
+  // 8. V-11 Mobile ergonomics (touch targets <44x44px & heading wrap/overflow; mobile viewports vw < 640 only)
+  const smallTouchTargets = [];
+  const headingIssues = [];
+  if (vw < 640) {
+    const seenTouch = new Set();
+    const TOUCH_SEL = 'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [tabindex="0"]';
+    for (const el of document.querySelectorAll(TOUCH_SEL)) {
+      if (isDisabled(el) || isAriaHidden(el)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) continue;
+      const cs = getComputedStyle(el);
+      if (isSrOnly(cs, rect) || effOpacity(el) <= 0.05) continue;
+      if (el.tagName.toLowerCase() === 'a' && cs.display === 'inline' && el.closest('p, li, footer, small, blockquote, dd, figcaption')) continue;
+      let hitW = rect.width;
+      let hitH = rect.height;
+      const anc = el.parentElement ? el.parentElement.closest('label, button, a, [role="button"]') : null;
+      if (anc && anc !== document.body && anc !== document.documentElement) {
+        const ar = anc.getBoundingClientRect();
+        if (ar.width >= 1 && ar.height >= 1) {
+          hitW = Math.max(hitW, ar.width);
+          hitH = Math.max(hitH, ar.height);
+        }
+      }
+      if (el.labels && el.labels.length) {
+        for (const lbl of el.labels) {
+          const lr = lbl.getBoundingClientRect();
+          if (lr.width >= 1 && lr.height >= 1 && effOpacity(lbl) > 0.05) {
+            hitW = Math.max(hitW, lr.width);
+            hitH = Math.max(hitH, lr.height);
+          }
+        }
+      }
+      if (hitW < 44 || hitH < 44) {
+        const wInt = Math.round(hitW);
+        const hInt = Math.round(hitH);
+        const sel = selOf(el);
+        const k = sel + '|' + wInt + 'x' + hInt;
+        if (!seenTouch.has(k)) {
+          seenTouch.add(k);
+          smallTouchTargets.push({
+            selector: sel,
+            width: wInt,
+            height: hInt,
+            minDim: Math.min(hitW, hitH),
+            area: hitW * hitH,
+            text: (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '').trim().slice(0, 24)
+          });
+        }
+      }
+    }
+    smallTouchTargets.sort((a, b) => a.minDim - b.minDim || a.area - b.area);
+
+    const seenHead = new Set();
+    for (const el of document.querySelectorAll('h1, h2, h3')) {
+      if (isAriaHidden(el) || effOpacity(el) <= 0.05) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) continue;
+      const cs = getComputedStyle(el);
+      if (isSrOnly(cs, rect)) continue;
+      const text = (el.innerText || '').trim();
+      if (!text) continue;
+      const horizOverflow = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2;
+      const fs = parseFloat(cs.fontSize) || 16;
+      const rawLh = parseFloat(cs.lineHeight);
+      const lh = isNaN(rawLh) ? fs * 1.2 : rawLh;
+      const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const borderY = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+      const contentH = Math.max(0, rect.height - padY - borderY);
+      let lines = lh > 0 ? Math.round(contentH / lh) : 1;
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const rects = Array.from(range.getClientRects()).filter((rr) => rr.width >= 1 && rr.height >= 1);
+        if (rects.length) {
+          const lineTops = [];
+          const tol = Math.max(4, fs * 0.45);
+          for (const rr of rects) {
+            if (!lineTops.some((t) => Math.abs(t - rr.top) < tol)) lineTops.push(rr.top);
+          }
+          if (lineTops.length) lines = lineTops.length;
+        }
+      } catch {}
+      if (horizOverflow || lines > 4) {
+        const sel = selOf(el);
+        const k = sel + '|' + (horizOverflow ? 'ov' : 'wrap');
+        if (!seenHead.has(k)) {
+          seenHead.add(k);
+          headingIssues.push({
+            selector: sel,
+            text: text.slice(0, 28),
+            overflow: horizOverflow,
+            scrollWidth: Math.round(el.scrollWidth),
+            clientWidth: Math.round(el.clientWidth),
+            lines
+          });
+        }
+      }
+    }
+  }
+
   return {
     viewport: { w: vw, h: vh },
     document: { scrollWidth: sw, scrollHeight: sh, screens: Math.max(1, Math.ceil(sh / vh)) },
@@ -948,6 +1051,10 @@ const INSPECT_EXPR = `(() => {
       ...nonTextWarn.filter((x) => x.kind === 'outlined-button').slice(0, 2)
     ],
     clipOcclusion: clipOcclusion.slice(0, 8),
+    mobileErgonomics: {
+      smallTouchTargets: smallTouchTargets.slice(0, 8),
+      headingIssues: headingIssues.slice(0, 6)
+    },
     visibleChars,
     visibleFoldChars,
     visibleFoldGraphics,
@@ -1460,6 +1567,7 @@ export async function runCapture(opts) {
       tool: 'vismith-capture', version: 1, status: 'degraded',
       reason: '未探测到本机 Chrome / Edge / Chromium（可用 --browser 或 VISMITH_BROWSER 指定路径），已跳过渲染态检查与截图',
       generated_at: new Date().toISOString(), target: opts.target,
+      meta: { emulateDark: Boolean(opts.emulateDark) },
       browser: null, shots: [], metrics: [],
       summary: { error: 0, warning: 0, info: 1 },
       findings: [makeFinding('V-00', {
@@ -1549,6 +1657,11 @@ export async function runCapture(opts) {
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width: vp.w, height: vp.h, deviceScaleFactor: opts.scale || 1, mobile: false
       });
+      if (opts.emulateDark) {
+        await cdp.send('Emulation.setEmulatedMedia', {
+          features: [{ name: 'prefers-color-scheme', value: 'dark' }]
+        });
+      }
 
       const loaded = new Promise((resolve) => {
         let done = false;
@@ -1678,6 +1791,27 @@ export async function runCapture(opts) {
             fixHint: '调整首屏高度/内边距使底部干净收边，或放宽固定高度容器避免文字被截断/遮挡'
           }));
         }
+        if (vp.w < 640 && m.mobileErgonomics) {
+          for (const st of (m.mobileErgonomics.smallTouchTargets || []).slice(0, 8)) {
+            findings.push(makeFinding('V-11', {
+              severity: 'warning', confidence: 'heuristic', rule: 'small-touch-target',
+              file: opts.target, viewport: vpTag, selector: st.selector,
+              detail: `${vpTag} 移动端触控目标过小：${st.selector}${st.text ? '（"' + st.text + '"）' : ''} 有效热区 ${st.width}×${st.height}px < 44×44px`,
+              fixHint: '移动端可交互控件建议保证至少 44×44px 触控热区（增大 padding/min-height，或通过外层 label/伪元素扩大点击区域）'
+            }));
+          }
+          for (const hi of (m.mobileErgonomics.headingIssues || []).slice(0, 6)) {
+            const parts = [];
+            if (hi.overflow) parts.push(`水平溢出 scrollWidth=${hi.scrollWidth}px > clientWidth=${hi.clientWidth}px`);
+            if (hi.lines > 4) parts.push(`渲染折行 ${hi.lines} 行 > 4 行`);
+            findings.push(makeFinding('V-11', {
+              severity: 'warning', confidence: 'heuristic', rule: 'heading-wrap-overflow',
+              file: opts.target, viewport: vpTag, selector: hi.selector,
+              detail: `${vpTag} 移动端标题异常（${parts.join('，')}）：${hi.selector}（"${hi.text}"）`,
+              fixHint: '移动端使用 clamp() 收窄主标题字号、精简文案或允许合理断词（overflow-wrap: anywhere），避免单行溢出或超过 4 行挤压首屏'
+            }));
+          }
+        }
       }
 
       if (!opts.noShots) {
@@ -1756,6 +1890,7 @@ export async function runCapture(opts) {
   return {
     tool: 'vismith-capture', version: 1, status: 'ok',
     generated_at: new Date().toISOString(), target: opts.target,
+    meta: { emulateDark: Boolean(opts.emulateDark) },
     browser: browserPath, shots, metrics, summary, findings
   };
 }
