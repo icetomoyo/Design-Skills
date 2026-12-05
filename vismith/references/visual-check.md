@@ -4,8 +4,15 @@
 
 ## 1. 触发与强制看图
 - 凡改动产生可渲染入口（HTML 文件或本地 dev URL），在 `checks.mjs` 后必跑：
-  `node scripts/capture.mjs <入口> --viewports 1280x800,390x844 --slices --wait 600`（需检精细 1px/小字可加 `--scale 2`）
+  `node scripts/capture.mjs <入口> --viewports 1280x800,390x844 --slices --wait 600`（需检精细 1px/小字可加 `--scale 2`；需验收 `@media (prefers-color-scheme: dark)` 响应式暗色样式可加 `--emulate-dark`，CDP 在页面加载前注入暗色媒体查询并在报告 `meta.emulateDark: true` 留痕）
 - 只要脚本返回 `status: "ok"` 且当前宿主具备读图能力，**必须逐张打开生成的 1:1 切片图**（禁止只看缩糊的整页长图）；**未开图严禁宣称通过视觉验证**。
+
+### 1.1 确定性视觉门禁要点（V-01 ~ V-11）
+- **V-01 渲染对比度（Floor `error/certain`）**：HTML 与 SVG `<text>` 实测 WCAG（正文 `4.5:1` / 大字 `3.0:1`）；遇到 `linear/radial/conic-gradient` 多色标背景时，计算文字对**全部色标的最小（MIN）最坏对比度**，杜绝高对比色标掩盖局部发糊文字。
+- **V-07 非文本与边界对比度（Floor / Reflex）**：检查表单控件（`<1.35:1` error / `<3.0:1` warning）、交互图标（`<3.0:1` error）、描边按钮（`<1.45:1` warning）与 SVG 主线条（`<1.45:1` warning）。`shadowRingContrast` 扫描多层 `box-shadow` 全部非透明色层取最大轮廓对比度；`outlined-button` 同步评估 `border` 与 `boxShadow`（兼容新拟态/黏土态等无框浮雕按钮）。
+- **V-10 真实键盘焦点环（`keyboard-focus-ring`）**：通过原生 CDP `Input.dispatchKeyEvent` 发送真实 `Tab` 序列（最多 16 步），比较元素聚焦前后的计算样式：无任何可见样式变化（`focus-not-visible`）或焦点指示器对比度 `< 3.0:1`（`focus-ring-low-contrast`）报 **Floor `error/certain`**；外扩焦点环被祖先 `overflow: hidden|clip` 裁切（`focus-ring-clipped`）报 `warning/heuristic`（支持 `.vismith/rules.json` 豁免）。
+- **V-11 移动端人因体检（`mobile-ergonomics`）**：仅在宽度 `< 640px` 视口（如 `390x844`）运行，均为 `warning/heuristic`：检出 `< 44×44px` 交互触控热区（`small-touch-target`，排除 `p/li/footer/small/blockquote` 等正文行内 `<a>` 链接，并计入可点击包裹 `label`/父钮尺寸，单视口最多聚合 8 条）及 `h1–h3` 水平溢出或超过 4 行的异常折行（`heading-wrap-overflow`）。
+- **其余门禁**：`V-02` 横向溢出、`V-03` 运行时异常、`V-04` 坏图/字体 404、`V-05` 空白/`opacity:0`、`V-06` 强调色面积 `>12%`、`V-08` 暗面/小字 APCA、`V-09` 首屏腰斩/截断/遮挡。
 
 ## 2. Check 0：先验图再审页（`recapture` 门禁）
 看细节前先确认截图本身可信：
@@ -22,7 +29,7 @@
 3. **表面层次与控件边界**：画布 → 面板 → 浮起层是否清晰拉开（纯黑下 `ΔL* >= 5`、实感边线 `16%–19%`），无“死黑一团”或“纯白一片”？输入框、开关与描边按钮的边界是否清晰？
 4. **首屏构图与底边收口**：`1280x800` 首屏 3 秒内能否看懂这是什么、主角交互在哪？标题、主钮与下一节标题是否避免被 800px 底边腰斩或被容器截断（`V-09`）？
 5. **眯眼层次、缩略图与克制**：眯起眼（或脑内缩至 50% 宽度）看时，核心视觉、主标题与关键交互是否仍然清楚？高彩度强调色是否克制在信号位（`V-06 <= 12%`），守住 `craft-floor-visual.md`？
-6. **390×844 窄屏独立观感**：不是“没横向滚动条”就行——顶栏、按钮组、图谱/宽表在手机上是否同样舒展可读、触控目标足够大、无挤折行？
+6. **390×844 窄屏独立观感（V-11）**：不是“没横向滚动条”就行——顶栏、按钮组、图谱/宽表在手机上是否同样舒展可读、触控目标 `>= 44×44px`、标题无溢出或异常挤折行？
 
 ## 4. 强制闭环：`Capture → Inspect → Diagnose → Fix → Re-capture → Verify`
 - **独立视角优先**：若宿主支持子代理，推荐把切片图路径 + 契约摘要交给无代码上下文的子代理做独立挑刺，破除作者盲区；单上下文时先看图写满 6 维观察，再回源码定位。
