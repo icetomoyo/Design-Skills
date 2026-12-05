@@ -47,7 +47,7 @@ npx skills add icetomoyo/Design-Skills --agent claude-code -y
 
 除了常规的极简分层，当项目需要**立体触觉、液态通透、趣味游戏化、硬件仪器或纸媒复古感**时，Vismith 内置了与 30 套色板正交解耦的 **12 套表面材质语法**（`contract.mjs surfaces` / `init --surface <id>`）：日常企业与 SaaS 后台默认稳守 `clean-layered`，用户点名或创意探索时按需拉取单套 `css_recipe` 与 `a11y_guardrails`（零 prompt 膨胀）。
 
-以下为**完全同一个交互页面（[「声景专注台」](eval/style-lab/index.html)）**仅切换表面材质语法时的真实 `1280×800` 渲染效果（100% 离线零外链，全部 12 套经 `capture.mjs` `V-01~V-09` 实测 **0 error / 0 warning**）：
+以下为**完全同一个交互页面（[「声景专注台」](eval/style-lab/index.html)）**仅切换表面材质语法时的真实 `1280×800` 渲染效果（100% 离线零外链，全部 12 套经 `capture.mjs` `V-01~V-11` 实测 **0 error / 0 warning**）：
 
 | `clean-layered`（默认极简分层） | `neumorphism`（新拟态 Soft UI 2.0） | `glassmorphism`（液态毛玻璃） |
 |---|---|---|
@@ -70,10 +70,10 @@ npx skills add icetomoyo/Design-Skills --agent claude-code -y
 
 Agent 生成界面时往往靠“感觉”：每次重新设计一遍，对比度这类硬指标靠肉眼，上次定下的决策下次就忘。Vismith 把设计变成项目里**可读、可查、可延续**的文件：
 
-- **Design Contract、30 套色板、12 套表面语法与 `DESIGN.md` 互通**：`.vismith/contract.json`，机器可读的项目设计契约——tokens、invariants（不可破坏的红线）、约束与固定优先级；内置 **30 套**经 OKLCH/WCAG/APCA 校验的现代材质色板（**18 浅 + 12 深**）与 **12 套**正交表面材质语法（`surfaces.json`：默认 `clean-layered`，可选 `neumorphism` / `glassmorphism` / `neobrutalism` / `claymorphism` / `tactile-hardware` / `paper-cut` / `candy-arcade` / `risograph-bauhaus` / `retro-os` / `e-ink-paper` / `crt-synth`，按需用 CLI 检索零 prompt 膨胀并自带 `a11y_guardrails`）；`contract.mjs extract` 原生支持从 **社区 `DESIGN.md`（兼容 `VoltAgent/awesome-design-md` / Google Stitch 9 节格式）**、Tailwind v3/v4 `@theme` 或 CSS 变量提取草稿，并支持 `export-md` 反向导出与 `map` ≤2KB 摘要视图。
-- **方向抽签**：从零生成时先列 5–6 个候选方向，由脚本抽签指派（`plain` 默认跳过模型前两名，支持 `--tone light|dark` 与 `--register safer|bolder`）；靠结构骨架、材质族、字体气质与不重复的预校准色板拉差异，不再强迫候选页塞入刺眼彩色底纸；示意卡内嵌主行动按钮与 WCAG 对比度预览，回复序号即可改向。
-- **静态 + 渲染 + 视觉巡检三层保障**：`checks.mjs` 14 条源码规则（含 `CHK-13` 视觉工艺反模式、`CHK-14` 配色克制门禁、`--format sarif` 与死豁免提醒）+ `capture.mjs` 零依赖本地浏览器渲染门禁（**`V-01~V-09`**，含 SVG `fill` 真实对比度、WCAG 1.4.11 非文本/SVG 线条对比度、APCA 暗底感知可读性、首屏腰斩/遮挡与高彩度面积占比）+ **`references/visual-check.md` 强制六维看图巡检闭环**（`0 error ≠ ship`，无浏览器/无看图能力自动降级并声明）。
-- **按需检索与视觉工艺底线**：48 条带适用范围元数据的设计知识（19 条原创——含「视觉工艺底线与表面阶梯」及 6 套现代产品视觉语法原型，29 条改编自 unslop / ui-ux-pro-max / hallmark / impeccable），按产品类别检索；匹配不足时返回“弃答”，不把泛化建议塞进上下文。
+- **Design Contract、正交三轴体系（30 色板 × 12 表面语法 × 12 字体配对）、`export-css` 与 `DESIGN.md` 互通**：`.vismith/contract.json` 是机器可读的项目设计契约（tokens、invariants、约束与固定优先级）。内置 **30 套** OKLCH/WCAG/APCA 预校准色板（**18 浅 + 12 深**）、**12 套 v2 结构化表面材质语法**（`surfaces.json`：含极性护栏、`css_tokens`、`state_css`、动效物理、零外链内联 SVG/CSS 纹理与微细节，默认稳守 `clean-layered`）与 **12 套零 CDN 离线中英字体配对**（`typography.json`：含 `mono` 等宽与跨平台中文字栈），全部按需 CLI 检索零 prompt 膨胀；`contract.mjs export-css` 可一键编译为 `css` / `tailwind-v4` / `tailwind-v3` 主题代码（含 `color-mix()` 交互态、表面变量与 `:focus-visible` 兜底，经 `checks.mjs` 复检零误报）；`extract` / `export-md` 原生支持与社区 **`DESIGN.md`（兼容 `VoltAgent/awesome-design-md` / Google Stitch 9 节格式）**、Tailwind v3/v4 `@theme` 双向无损互通。
+- **方向抽签**：从零生成时先列 5–6 个候选方向，由脚本抽签指派（`plain` 默认跳过模型前两名，支持 `--tone light|dark`、`--register safer|bolder` 及候选 `surface` × `palette` 极性交叉校验与记录）；靠结构骨架、材质族、表面语法、字体气质与不重复的预校准色板拉差异；示意卡内嵌主行动按钮与 WCAG 对比度预览，回复序号即可改向。
+- **静态 + 渲染 + 视觉巡检三层保障**：`checks.mjs` 14 条源码规则（含表面感知 `CHK-13`/`CHK-14`、`:root`/`@theme` 变量定义免误报、`--format sarif` 与死豁免提醒）+ `capture.mjs` 零依赖本地浏览器渲染门禁（**`V-01~V-11`** + `--emulate-dark`：覆盖 HTML/SVG `fill` 与多色标渐变最坏对比度、多层阴影 `V-07`、内联 SVG 纹理穿透、APCA 暗底可读性、首屏腰斩、`V-10` 真实 CDP `Tab` 键盘焦点环与 `V-11` 移动端触控/折行体检）+ **`references/visual-check.md` 强制六维看图巡检闭环**（`0 error ≠ ship`，无浏览器/无看图能力自动降级并声明）。
+- **按需检索与视觉工艺底线**：50 条带适用范围元数据的设计知识（21 条原创——含「视觉工艺底线与表面阶梯」、表面材质语法、视觉门禁与 6 套现代产品视觉语法原型，29 条改编自 unslop / ui-ux-pro-max / hallmark / impeccable），按产品类别检索；匹配不足时返回“弃答”，不把泛化建议塞进上下文。
 - **项目设计记忆**：决策日志、例外、抽签历史和带文件指纹的审查报告都在 `.vismith/`，可随项目纳入版本控制，跨会话不丢。
 
 ## 与同类技能的区别
@@ -81,7 +81,7 @@ Agent 生成界面时往往靠“感觉”：每次重新设计一遍，对比�
 | | Vismith | ui-ux-pro-max | impeccable |
 |---|---|---|---|
 | 设计决策落盘 | `contract.json`，JSON Schema 校验，含 invariants 与固定优先级 | `MASTER.md` 设计系统文档 | `PRODUCT.md` + `DESIGN.md` + `design.json` |
-| 对你的代码做确定性检查 | 内置 14 条静态规则（支持 SARIF）+ 9 条零依赖渲染门禁 + 六维看图巡检 | 无；脚本只做知识检索、设计系统生成和知识库自检 | `detect` 检测引擎 |
+| 对你的代码做确定性检查 | 内置 14 条静态规则（支持 SARIF）+ 11 条零依赖渲染门禁（含真键盘 Tab 焦点 & 暗色模拟）+ 六维看图巡检 | 无；脚本只做知识检索、设计系统生成和知识库自检 | `detect` 检测引擎 |
 | 项目设计记忆 | 决策日志 / 例外 / 审查报告 | `MASTER.md` 持续更新 | `DESIGN.md` 持续更新 |
 | 运行时 | Node ≥ 18；缺失时降级为指导模式 | Python 3 | Node（`npx`） |
 | 许可 | KAI-FCL 1.1：源码公开，非开源 | MIT | Apache-2.0 |
@@ -134,13 +134,15 @@ agent 每次都走同一条流程：判定模式与产品类别 → 读取或建
 ```bash
 node <技能目录>/scripts/search.mjs "表格 密度" --product-type data-intensive
 node <技能目录>/scripts/contract.mjs palettes --product-type saas-dashboard --limit 10 --dir <项目目录>
-node <技能目录>/scripts/contract.mjs surfaces --mood tactile
-node <技能目录>/scripts/contract.mjs init --dir <项目目录> --palette <色板ID> [--surface <表面语法ID>]
+node <技能目录>/scripts/contract.mjs surfaces --mood tactile --dir <项目目录>
+node <技能目录>/scripts/contract.mjs type-pairings --surface tactile-hardware
+node <技能目录>/scripts/contract.mjs init --dir <项目目录> --palette <色板ID> [--surface <表面语法ID>] [--typography <字体配对ID>]
+node <技能目录>/scripts/contract.mjs export-css .vismith/contract.json --format css --out src/tokens.css
 node <技能目录>/scripts/contract.mjs extract --dir <项目目录> [--design-md DESIGN.md] --out .vismith/contract.draft.json
 node <技能目录>/scripts/contract.mjs export-md .vismith/contract.json --out DESIGN.md
 node <技能目录>/scripts/contract.mjs map .vismith/contract.json --page src/Dashboard.tsx
 node <技能目录>/scripts/checks.mjs src/ --contract .vismith/contract.json [--format sarif]
-node <技能目录>/scripts/capture.mjs index.html --viewports 1280x800,390x844 --slices
+node <技能目录>/scripts/capture.mjs index.html --viewports 1280x800,390x844 --slices [--emulate-dark]
 ```
 
 </details>
@@ -163,7 +165,7 @@ node <技能目录>/scripts/capture.mjs index.html --viewports 1280x800,390x844 
 | CHK-12 | 同文件脚本按 `id` 查找但标记中仅存在同名 `class` 的 DOM 引用错配 |
 | CHK-13 | 视觉工艺反模式（粗彩左边框、装饰编号戏服 `KPI-01`、实色边框叠加厚重阴影） |
 | CHK-14 | 配色克制门禁（画布底色高彩度 `OKLCH C > 0.020`、深底青色赛博霓虹、蓝紫 AI 渐变、4 组以上高彩度非语义色相混战） |
-| V-01 ~ V-09 | 渲染态门禁（`capture.mjs`，零依赖探测本机 Chrome/Edge）：HTML 与 SVG `fill` 真实对比度 / 溢出与隐形越界 / 运行报错 / 裂图与字体样式 404 / 首屏空白或 `opacity:0` / 高彩度面积占比 / WCAG 1.4.11 非文本与 SVG 图形线条 / APCA 暗面与小字感知可读性 / 首屏腰斩与文字遮挡 |
+| V-01 ~ V-11 | 渲染态门禁（`capture.mjs`，零依赖探测本机 Chrome/Edge，支持 `--emulate-dark`）：HTML/SVG `fill` 与多色标渐变最坏对比度（穿透内联 SVG 纹理）/ 溢出与隐形越界 / 运行报错 / 裂图与字体样式 404 / 首屏空白或 `opacity:0` / 高彩度面积占比 / WCAG 1.4.11 非文本、多层阴影与 SVG 图形线条 / APCA 暗面与小字感知可读性 / 首屏腰斩与文字遮挡 / **`V-10` 真实 CDP `Tab` 键盘焦点可见性、≥ 3:1 对比度与防裁切** / **`V-11` 移动端 `< 44×44` 触控热区与主标题折行溢出** |
 
 每条发现都标置信度：`certain` 是确定性错误，`heuristic` 是待确认的提示，先核实再改。豁免分两级（Floor / Reflex）：确定性错误不可豁免；其余要写明理由并留下证据才能降级，失效豁免会被 `unused-ignore` 自动提醒清理。
 
@@ -191,9 +193,9 @@ E4 的确定性检查（错误 / 警告）：A 1/7、B 1/10、C 1/9、**D 0/0**�
 
 ## 现状与路线
 
-**已完成（v0.3）**：六种任务模式 × 六类产品路由；设计契约建立（内置 30 套 OKLCH/WCAG/APCA 预校准材质色板 + **12 套正交表面材质语法 `contract.mjs surfaces` / `init --surface`**，按需检索零 prompt 膨胀）、提取（原生支持 `VoltAgent/awesome-design-md` 风格 `DESIGN.md` + Tailwind v3/v4 `@theme` + CSS 变量）、`export-md` 反向导出、过期校验与 `map` 摘要；知识检索（48 条，含视觉工艺底线与现代产品视觉语法原型）；14 条静态检查（含 JSX 标题层级、DOM 引用错配、表面感知 `CHK-13`、配色克制门禁 `CHK-14`、SARIF 与死豁免提醒）+ 分级豁免；**零依赖渲染检查（`capture.mjs`，`V-01~V-09` 含 SVG `fill` / 非文本线条 / APCA 暗面可读性 / 首屏裁切）与 `visual-check.md` 六维看图巡检闭环**；去锚定审查协议与精修微操作；方向抽签（支持 `--tone light|dark`、`--register safer|bolder`、色板防撞脸与对比度示意卡）；项目设计记忆；67 个测试；安装链路实测通过。
+**已完成（v0.4）**：六种任务模式 × 六类产品路由；**正交三轴设计契约体系**（30 套 OKLCH/WCAG/APCA 预校准色板 × **12 套 v2 结构化表面材质语法 `surfaces.json`** × **12 套零 CDN 离线字体配对 `typography.json`**，含 `init` 极性防呆护栏、`export-css` 一键编译 `css`/`tailwind-v4`/`tailwind-v3` 与 `DESIGN.md` `invariants` 无损往返）；50 条作用域知识检索（含中英文新能力同义词召回）；14 条表面感知静态检查（`CHK-01~CHK-14`、`:root`/`@theme` 免误报、SARIF 与死豁免提醒）+ 分级豁免；**11 条零依赖浏览器渲染门禁（`capture.mjs` `V-01~V-11` + `--emulate-dark`，含真实 CDP `Tab` 键盘焦点 `V-10` 与移动端触控/折行 `V-11`）** + `visual-check.md` 六维看图巡检闭环；`eval/style-lab/index.html` 12 风格精修基线（全部 `0 error / 0 warning`）；方向抽签（透传并校验 `surface`/`palette`）与项目设计记忆；108 个自动化测试与 60 文件字节预算门禁全绿。
 
-**之后（v0.4）**：跨页面的设计一致性校验、多页面契约演进与带方向抽签/视觉闭环的 E6 完整四臂盲评。
+**之后（v0.5）**：跨页面的设计一致性校验、多页面契约演进与带方向抽签/视觉闭环的 E6 完整四臂盲评。
 
 已知局限：
 
@@ -204,14 +206,15 @@ E4 的确定性检查（错误 / 警告）：A 1/7、B 1/10、C 1/9、**D 0/0**�
 ## 开发
 
 ```bash
-npm test          # 67 个测试：单元 + CLI 集成 + 30 色板 + 12 表面语法 + DESIGN.md 互通 + V-01~V-09 渲染门禁
-npm run budget    # 校验面向模型文件的体积预算
+npm test          # 108 个测试：单元 + CLI 集成 + 正交三轴 + export-css + DESIGN.md 往返 + V-01~V-11 渲染门禁 + 12 风格回归
+npm run budget    # 校验面向模型文件的体积预算（60 files）
 ```
 
 仓库布局：技能在 `vismith/`，测试在 `tests/`，文档在 `docs/`，评测在 `eval/`。
 
 - 产品需求：[docs/PRD.md](docs/PRD.md)
 - 技术设计：[docs/HLD.md](docs/HLD.md)
+- 版本功能清单与 v0.4.0 Spec：[docs/FEATURE_LIST.md](docs/FEATURE_LIST.md) · [docs/features/v0.4.0.md](docs/features/v0.4.0.md)
 - 上游调研（ui-ux-pro-max、impeccable、unslop、hallmark）：[docs/research/](docs/research/)
 - 评测方案、评分标准与全部结果：[eval/](eval/README.md)
 

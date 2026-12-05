@@ -48,7 +48,7 @@ To avoid apples-to-oranges light-vs-dark bias, both pairs below hold theme polar
 
 Beyond clean modern layering, when a project calls for **tactile depth, liquid glass, playful 3D craft, hardware instrumentation, or print/retro personality**, Vismith ships **12 orthogonal Surface Grammars** (`contract.mjs surfaces` / `init --surface <id>`), decoupled from its 30 color palettes. Everyday SaaS and enterprise dashboards default safely to `clean-layered`; expressive surfaces are queried on demand with zero prompt bloat and come bundled with built-in `css_recipe` and `a11y_guardrails`.
 
-Below is the **exact same interactive page (["Acoustic Focus Desk"](eval/style-lab/index.html))** rendered at `1280×800` across all 12 Surface Grammars (100% offline with zero external assets, all 12 verified **0 errors / 0 warnings** across `capture.mjs` `V-01~V-09`):
+Below is the **exact same interactive page (["Acoustic Focus Desk"](eval/style-lab/index.html))** rendered at `1280×800` across all 12 Surface Grammars (100% offline with zero external assets, all 12 verified **0 errors / 0 warnings** across `capture.mjs` `V-01~V-11`):
 
 | `clean-layered` (Default Baseline) | `neumorphism` (Soft UI 2.0) | `glassmorphism` (Liquid Glass) |
 |---|---|---|
@@ -71,10 +71,10 @@ Below is the **exact same interactive page (["Acoustic Focus Desk"](eval/style-l
 
 Agents usually design by feel. They reinvent the design every time, judge hard metrics such as contrast by eye, and forget last session's decisions. Vismith turns design into files your project can **read, check, and carry forward**:
 
-- **Design Contract, 30 palettes, 12 surface grammars & `DESIGN.md` interop.** `.vismith/contract.json` is a machine-readable design contract: tokens, invariants (lines that must not be crossed), constraints, and a fixed order of precedence. Ships with **30** OKLCH/WCAG/APCA-calibrated palettes (**18 light + 12 dark**) and **12 orthogonal Surface Grammars** (`surfaces.json`: `clean-layered` default plus `neumorphism`, `glassmorphism`, `neobrutalism`, `claymorphism`, `tactile-hardware`, `paper-cut`, `candy-arcade`, `risograph-bauhaus`, `retro-os`, `e-ink-paper`, and `crt-synth`, queried on demand via CLI with zero prompt bloat and bundled `a11y_guardrails`). `contract.mjs extract` natively parses **`DESIGN.md`** files (compatible with `VoltAgent/awesome-design-md` & Google Stitch 9-section specs), Tailwind v3/v4 `@theme`, or CSS variables, and `export-md` exports `.vismith/contract.json` back to `DESIGN.md`.
-- **Direction roll.** For a from-scratch build the model lists 5–6 candidate directions and a script assigns one by lot (`plain` skips the model's top two; supports `--tone light|dark` and `--register safer|bolder`). Diversity comes from layout skeleton, material family, typography voice, and distinct calibrated palettes—never from forcing gaudy colored wallpaper. Side-by-side preview cards render CTA contrast badges, and a number in reply switches direction.
-- **Static + rendered + visual-inspection layers.** 14 source rules in `checks.mjs` (including `CHK-13` visual craft-floor anti-patterns, `CHK-14` palette discipline, `--format sarif`, and `unused-ignore` alerts), **9 zero-dependency browser render gates (`V-01~V-09`)** in `capture.mjs` (including SVG `fill` contrast, WCAG 1.4.11 non-text/SVG stroke contrast, APCA dark-surface perceptual readability, and fold-clipping/occlusion), plus the **`references/visual-check.md` 6-dimension visual polish protocol** (`0 error ≠ ship`; degrades honestly when no browser or vision tool is available).
-- **Scoped retrieval & visual craft floor.** 48 design knowledge entries with scope metadata (19 original—including the Visual Craft Floor / Surface Ladder and 6 calibrated modern UI archetypes—plus 29 adapted from unslop / ui-ux-pro-max / hallmark / impeccable), retrieved by product category. When nothing matches well, the search abstains instead of pushing generic advice into the context.
+- **Design Contract, orthogonal 3-axis system (30 palettes × 12 v2 surfaces × 12 type pairings), `export-css` & `DESIGN.md` interop.** `.vismith/contract.json` is a machine-readable design contract (tokens, invariants, constraints, and fixed precedence). Ships with **30** OKLCH/WCAG/APCA-calibrated palettes (**18 light + 12 dark**), **12 v2 Surface Grammars** (`surfaces.json` with polarity guardrails, `css_tokens`, `state_css`, motion physics, zero-CDN inline SVG/CSS textures & micro-details; `clean-layered` default), and **12 zero-CDN offline typography pairings** (`typography.json` with `mono` & CJK fallbacks), all queried on demand with zero prompt bloat. `contract.mjs export-css` compiles contracts straight into `css`, `tailwind-v4`, or `tailwind-v3` theme code (with `color-mix()` interactive states, surface tokens & `:focus-visible`, verified zero `CHK-02`/`CHK-05` false positives); `extract` / `export-md` provide lossless round-trip interop with community **`DESIGN.md`** (`VoltAgent/awesome-design-md` / Google Stitch) and Tailwind v3/v4 `@theme`.
+- **Direction roll.** For a from-scratch build the model lists 5–6 candidate directions and a script assigns one by lot (`plain` skips the model's top two; supports `--tone light|dark`, `--register safer|bolder`, and `surface` × `palette` polarity validation/tracking). Diversity comes from layout skeleton, material family, surface grammar, typography voice, and distinct calibrated palettes. Side-by-side preview cards render CTA contrast badges, and a number in reply switches direction.
+- **Static + rendered + visual-inspection layers.** 14 surface-aware source rules in `checks.mjs` (including `CHK-13`/`CHK-14`, `:root`/`@theme` token exemption, `--format sarif`, and `unused-ignore` alerts), **11 zero-dependency browser render gates (`V-01~V-11`) + `--emulate-dark`** in `capture.mjs` (HTML/SVG `fill` & multi-stop gradient MIN contrast penetrating inline SVG textures, multi-layer shadow `V-07`, APCA dark readability, fold clipping, **`V-10` real CDP `Tab` keyboard focus-ring probe**, and **`V-11` mobile touch-target & heading-wrap ergonomics**), plus the **`references/visual-check.md` 6-dimension visual polish protocol** (`0 error ≠ ship`; degrades honestly when no browser or vision tool is available).
+- **Scoped retrieval & visual craft floor.** 50 design knowledge entries with scope metadata (21 original—including Visual Craft Floor, Surface Grammars, Visual Gates, and 6 calibrated modern UI archetypes—plus 29 adapted from unslop / ui-ux-pro-max / hallmark / impeccable), retrieved by product category. When nothing matches well, the search abstains instead of pushing generic advice into the context.
 - **Project design memory.** The decision log, exceptions, direction history, and hash-tracked review reports live in `.vismith/`, can be committed with the project, and survive across sessions.
 
 ## How it compares
@@ -82,7 +82,7 @@ Agents usually design by feel. They reinvent the design every time, judge hard m
 | | Vismith | ui-ux-pro-max | impeccable |
 |---|---|---|---|
 | Where design decisions live | `contract.json`, validated against a JSON Schema, with invariants and a fixed precedence | `MASTER.md` design-system document | `PRODUCT.md` + `DESIGN.md` + `design.json` |
-| Deterministic checks on your code | 14 static rules (with SARIF) + 9 zero-dep browser render gates + 6-dim visual audit | None; its scripts do knowledge search, design-system generation, and self-validation of its own knowledge base | `detect` engine |
+| Deterministic checks on your code | 14 static rules (with SARIF) + 11 zero-dep browser render gates (incl. real Tab focus & dark emulation) + 6-dim visual audit | None; its scripts do knowledge search, design-system generation, and self-validation of its own knowledge base | `detect` engine |
 | Project design memory | Decision log / exceptions / review reports | `MASTER.md`, kept up to date | `DESIGN.md`, kept up to date |
 | Runtime | Node ≥ 18; falls back to guidance mode when missing | Python 3 | Node (`npx`) |
 | License | KAI-FCL 1.1: source-available, not open source | MIT | Apache-2.0 |
@@ -135,13 +135,15 @@ Your project gains a `.vismith/` directory:
 ```bash
 node <skill dir>/scripts/search.mjs "table density" --product-type data-intensive
 node <skill dir>/scripts/contract.mjs palettes --product-type saas-dashboard --limit 10 --dir <project>
-node <skill dir>/scripts/contract.mjs surfaces --mood tactile
-node <skill dir>/scripts/contract.mjs init --dir <project> --palette <palette-id> [--surface <surface-id>]
+node <skill dir>/scripts/contract.mjs surfaces --mood tactile --dir <project>
+node <skill dir>/scripts/contract.mjs type-pairings --surface tactile-hardware
+node <skill dir>/scripts/contract.mjs init --dir <project> --palette <palette-id> [--surface <surface-id>] [--typography <pairing-id>]
+node <skill dir>/scripts/contract.mjs export-css .vismith/contract.json --format css --out src/tokens.css
 node <skill dir>/scripts/contract.mjs extract --dir <project> [--design-md DESIGN.md] --out .vismith/contract.draft.json
 node <skill dir>/scripts/contract.mjs export-md .vismith/contract.json --out DESIGN.md
 node <skill dir>/scripts/contract.mjs map .vismith/contract.json --page src/Dashboard.tsx
 node <skill dir>/scripts/checks.mjs src/ --contract .vismith/contract.json [--format sarif]
-node <skill dir>/scripts/capture.mjs index.html --viewports 1280x800,390x844 --slices
+node <skill dir>/scripts/capture.mjs index.html --viewports 1280x800,390x844 --slices [--emulate-dark]
 ```
 
 </details>
@@ -164,7 +166,7 @@ node <skill dir>/scripts/capture.mjs index.html --viewports 1280x800,390x844 --s
 | CHK-12 | Same-file JS `getElementById`/`$` lookups targeting a name that exists only as a `class` attribute |
 | CHK-13 | Visual craft-floor anti-patterns (thick colored side-stripe borders, decorative serial markers like `KPI-01`, heavy opaque borders paired with drop shadows) |
 | CHK-14 | Palette discipline (over-tinted canvas `OKLCH C > 0.020`, cyan-on-dark cyber cliché, purple-blue AI gradients, 4+ clashing high-chroma non-semantic hue buckets) |
-| V-01 ~ V-09 | Rendered browser gates (`capture.mjs`, zero-dep local Chrome/Edge): HTML + SVG `fill` computed WCAG contrast, overflow & hidden spill, runtime/console errors, broken images & font/CSS 404s, blank/`opacity:0` traps, high-chroma footprint (`> 12%`), WCAG 1.4.11 non-text/SVG stroke contrast, APCA dark/small perceptual readability, and fold clipping/text occlusion |
+| V-01 ~ V-11 | Rendered browser gates (`capture.mjs`, zero-dep local Chrome/Edge, supports `--emulate-dark`): HTML + SVG `fill` & multi-stop gradient MIN contrast (penetrating inline SVG textures), overflow & hidden spill, runtime/console errors, broken images & font/CSS 404s, blank/`opacity:0` traps, high-chroma footprint (`> 12%`), WCAG 1.4.11 non-text/multi-layer shadow/SVG stroke contrast, APCA dark/small perceptual readability, fold clipping/text occlusion, **`V-10` real CDP `Tab` keyboard focus visibility, ≥ 3:1 contrast & clip check**, and **`V-11` mobile `< 44×44` touch-target & heading-wrap ergonomics** |
 
 Every finding is labelled with its confidence: `certain` is a deterministic error, and `heuristic` is a prompt to confirm before changing anything. Waivers have two tiers (Floor / Reflex): certain errors cannot be waived; other waivers require stated reasons and evidence, and stale entries trigger `unused-ignore` reminders.
 
@@ -192,9 +194,9 @@ How to read these numbers:
 
 ## Status and roadmap
 
-**Done (v0.3).** Six-mode × six-category routing; contract creation (with 30 OKLCH/WCAG/APCA-calibrated palettes + **12 orthogonal Surface Grammars** via compact on-demand `contract.mjs palettes` / `surfaces` / `init --surface`), extraction (natively supporting `VoltAgent/awesome-design-md`-style `DESIGN.md`, Tailwind v3/v4 `@theme`, and CSS variables), `export-md`, staleness validation, and `map` compact view; scoped knowledge retrieval (48 entries, including Visual Craft Floor & modern UI archetypes); 14 static checks (including JSX heading order, DOM ref mismatch, surface-aware `CHK-13`, palette discipline `CHK-14`, SARIF, and unused-ignore alerts) with tiered waivers; **zero-dependency browser visual gates (`capture.mjs`, `V-01~V-09` covering SVG `fill`, non-text/SVG strokes, APCA dark readability, and fold clipping) & `visual-check.md` 6-dimension inspection loop**; de-anchored critique protocol & refine micro-operations; direction roll (`--tone light|dark`, `--register safer|bolder`, palette anti-convergence, and contrast preview cards); project design memory; 67 tests; tested end-to-end install path.
+**Done (v0.4).** Six-mode × six-category routing; **orthogonal 3-axis contract system** (30 OKLCH/WCAG/APCA palettes × **12 v2 Surface Grammars** × **12 zero-CDN offline typography pairings**, with `init` polarity guardrails, `export-css` compiler for `css`/`tailwind-v4`/`tailwind-v3`, and lossless `DESIGN.md` `invariants` round-trip); scoped knowledge retrieval (50 entries with bilingual synonym recall); 14 surface-aware static checks (`CHK-01~CHK-14`, `:root`/`@theme` token exemption, SARIF, and unused-ignore alerts) with tiered waivers; **11 zero-dependency browser visual gates (`capture.mjs`, `V-01~V-11` + `--emulate-dark` including real CDP `Tab` focus probe `V-10` and mobile ergonomics `V-11`)** & `visual-check.md` 6-dimension inspection loop; versioned 12-style `eval/style-lab/index.html` gallery (all 12 at `0 error / 0 warning`); direction roll (`surface`/`palette` validation & tracking) and project design memory; 108 automated tests and 60-file byte budget green.
 
-**Next (v0.4).** Cross-page design consistency checks and a full E6 four-arm blind benchmark covering the direction roll and visual loop.
+**Next (v0.5).** Cross-page design consistency checks and a full E6 four-arm blind benchmark covering the direction roll and visual loop.
 
 Known limitations:
 
@@ -205,14 +207,15 @@ Known limitations:
 ## Development
 
 ```bash
-npm test          # 67 tests: unit + CLI integration + 30 palettes + 12 surfaces + DESIGN.md + V-01~V-09 gates
-npm run budget    # enforce the size budget for model-facing files
+npm test          # 108 tests: unit + CLI + 3-axis catalogs + export-css + DESIGN.md round-trip + V-01~V-11 + 12-style gallery
+npm run budget    # enforce the size budget for model-facing files (60 files)
 ```
 
 Repository layout: the skill in `vismith/`, tests in `tests/`, documents in `docs/`, evaluation in `eval/`. The documents below are written in Chinese.
 
 - Product requirements: [docs/PRD.md](docs/PRD.md)
 - Technical design: [docs/HLD.md](docs/HLD.md)
+- Feature list & v0.4.0 spec: [docs/FEATURE_LIST.md](docs/FEATURE_LIST.md) · [docs/features/v0.4.0.md](docs/features/v0.4.0.md)
 - Upstream research (ui-ux-pro-max, impeccable, unslop, hallmark): [docs/research/](docs/research/)
 - Evaluation plans, rubric, and all results: [eval/](eval/README.md)
 
