@@ -6,6 +6,7 @@ import os from 'node:os';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { extractCssTheme } from '../vismith/scripts/lib/twtheme.mjs';
+import { findBrowser } from '../vismith/scripts/capture.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const SCRIPTS = path.join(ROOT, 'vismith', 'scripts');
@@ -560,6 +561,212 @@ test('v0.4 #9: export-css 兼容嵌套色值与缺 mono 的旧版契约、暗色
     await fs.writeFile(badJsonPath, '{ not valid json', 'utf8');
     const badJson = runScript('contract.mjs', ['export-css', badJsonPath]);
     assert.equal(badJson.code, 2, '无法解析的 JSON 契约应退出码 2');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+// ==================== Ticket #10: capture.mjs V-10 真实键盘 Tab 焦点环实测 ====================
+
+test('v0.4 #10: Seam 3 — capture.mjs V-10 捕获 focus-not-visible（error/certain）与 --strict 退出码 1', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-v10-novis-'));
+  try {
+    const html = path.join(dir, 'focus-not-visible.html');
+    await fs.writeFile(html, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      body { margin: 0; padding: 32px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+      .no-focus-btn {
+        padding: 10px 18px; border-radius: 8px; background: #1D4ED8; color: #FFFFFF;
+        border: 1px solid #1E40AF; cursor: pointer;
+        outline: none;
+      }
+      .no-focus-btn:focus, .no-focus-btn:focus-visible { outline: none; box-shadow: none; }
+      .good-btn {
+        padding: 10px 18px; border-radius: 8px; background: #0F172A; color: #FFFFFF;
+        border: 1px solid #0F172A; cursor: pointer;
+      }
+      .good-btn:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+    </style></head><body>
+      <h1>V-10 无焦点可见态测试</h1>
+      <button class="no-focus-btn" type="button">无焦点环按钮</button>
+      <button class="good-btn" type="button">清晰焦点环按钮</button>
+    </body></html>`, 'utf8');
+
+    // 无浏览器降级保障
+    const deg = runScript('capture.mjs', [html, '--browser', 'none', '--json']);
+    assert.equal(deg.code, 0, deg.stderr);
+    assert.equal(JSON.parse(deg.stdout).status, 'degraded');
+
+    const browser = await findBrowser();
+    if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+    const res = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json', '--strict']);
+    assert.equal(res.code, 1, 'V-10 focus-not-visible 为 error，--strict 应退出码 1');
+    const data = JSON.parse(res.stdout);
+    const v10 = data.findings.filter((f) => f.id === 'V-10');
+    const summary = v10.map((f) => `${f.severity}/${f.confidence}:${f.rule}:${f.evidence.selector}:${f.evidence.detail}`).join(' | ');
+
+    assert.ok(
+      v10.some((f) => f.rule === 'focus-not-visible' && f.severity === 'error' && f.confidence === 'certain' && f.tier === 'floor' && /no-focus-btn/.test(f.evidence.selector)),
+      '应捕获 outline:none 且无替代样式的按钮为 V-10 focus-not-visible (error/certain)：' + summary
+    );
+    assert.ok(
+      !v10.some((f) => /good-btn/.test(f.evidence.selector)),
+      '高对比清晰焦点环按钮不应触发 V-10：' + summary
+    );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #10: Seam 3 — capture.mjs V-10 捕获 focus-ring-low-contrast（outline 与 box-shadow < 3:1，error/certain）', async (t) => {
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-v10-lowcr-'));
+  try {
+    const html = path.join(dir, 'focus-low-contrast.html');
+    await fs.writeFile(html, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      body { margin: 0; padding: 32px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+      .low-outline-btn {
+        padding: 10px 18px; border-radius: 8px; background: #0F172A; color: #FFFFFF;
+        border: none; cursor: pointer;
+      }
+      .low-outline-btn:focus-visible { outline: 2px solid #E5E7EB; outline-offset: 2px; }
+      .low-shadow-btn {
+        padding: 10px 18px; border-radius: 8px; background: #0F172A; color: #FFFFFF;
+        border: none; cursor: pointer;
+      }
+      .low-shadow-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px #E5E7EB; }
+    </style></head><body>
+      <h1>V-10 低对比焦点环测试</h1>
+      <button class="low-outline-btn" type="button">极浅轮廓焦点按钮</button>
+      <button class="low-shadow-btn" type="button">极浅阴影焦点按钮</button>
+    </body></html>`, 'utf8');
+
+    const res = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json']);
+    assert.equal(res.code, 0, res.stderr);
+    const data = JSON.parse(res.stdout);
+    const v10 = data.findings.filter((f) => f.id === 'V-10');
+    const summary = v10.map((f) => `${f.severity}/${f.confidence}:${f.rule}:${f.evidence.selector}:${f.evidence.detail}`).join(' | ');
+
+    assert.ok(
+      v10.some((f) => f.rule === 'focus-ring-low-contrast' && f.severity === 'error' && f.confidence === 'certain' && /low-outline-btn/.test(f.evidence.selector)),
+      '应捕获 #E5E7EB on #FFFFFF (~1.24:1) 低对比 outline 焦点环为 focus-ring-low-contrast：' + summary
+    );
+    assert.ok(
+      v10.some((f) => f.rule === 'focus-ring-low-contrast' && f.severity === 'error' && f.confidence === 'certain' && /low-shadow-btn/.test(f.evidence.selector)),
+      '应捕获 #E5E7EB on #FFFFFF (~1.24:1) 低对比 box-shadow 焦点环为 focus-ring-low-contrast：' + summary
+    );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #10: Seam 3 — capture.mjs V-10 捕获 overflow:hidden 裁切焦点环（focus-ring-clipped，warning/heuristic）并支持 rules.json 豁免', async (t) => {
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-v10-clip-'));
+  try {
+    const html = path.join(dir, 'focus-clipped.html');
+    await fs.writeFile(html, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      body { margin: 0; padding: 32px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; }
+      .tight-clip { overflow: hidden; padding: 0; display: inline-block; border-radius: 6px; }
+      .clipped-btn {
+        display: block; padding: 10px 18px; border: none; background: #0F172A; color: #FFFFFF; cursor: pointer;
+      }
+      .clipped-btn:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+    </style></head><body>
+      <h1>V-10 焦点环裁切测试</h1>
+      <div class="tight-clip"><button class="clipped-btn" type="button">贴边被裁切按钮</button></div>
+    </body></html>`, 'utf8');
+
+    const res = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json']);
+    assert.equal(res.code, 0, res.stderr);
+    const data = JSON.parse(res.stdout);
+    const v10 = data.findings.filter((f) => f.id === 'V-10');
+    const summary = v10.map((f) => `${f.severity}/${f.confidence}:${f.rule}:${f.evidence.selector}:${f.evidence.detail}`).join(' | ');
+
+    assert.ok(
+      v10.some((f) => f.rule === 'focus-ring-clipped' && f.severity === 'warning' && f.confidence === 'heuristic' && f.tier === 'reflex' && /clipped-btn/.test(f.evidence.selector)),
+      'overflow:hidden 紧贴容器内的外扩焦点环应报 V-10 focus-ring-clipped (warning/heuristic)：' + summary
+    );
+    assert.equal(v10.filter((f) => f.severity === 'error').length, 0, '高对比外扩环被裁切应仅为 warning，不应误报 error：' + summary);
+
+    // 验证 rules.json 豁免通道：reflex 级 focus-ring-clipped 可留痕豁免降级为 info
+    const rulesPath = path.join(dir, 'rules.json');
+    await fs.writeFile(rulesPath, JSON.stringify({
+      'V-10': {
+        files: ['**/focus-clipped.html', '**/focus-not-visible.html'],
+        reason: '紧凑卡片容器已人工复核并计划改用内嵌焦点环样式',
+        evidence: 'design-review-v04'
+      }
+    }, null, 2), 'utf8');
+
+    const suppressed = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--config', rulesPath, '--json']);
+    assert.equal(suppressed.code, 0, suppressed.stderr);
+    const sData = JSON.parse(suppressed.stdout);
+    const sV10 = sData.findings.filter((f) => f.id === 'V-10');
+    assert.ok(sV10.length >= 1, '豁免后仍应保留 info 留痕记录');
+    assert.ok(sV10.every((f) => f.severity === 'info' && /已豁免/.test(f.evidence.detail)), 'rules.json 应将 V-10 reflex warning 降级为 info 并附豁免理由：' + JSON.stringify(sV10));
+
+    // 同时验证 floor 级 focus-not-visible 走同一 rules.json 通道但依 ADR-14 拒绝豁免
+    const floorHtml = path.join(dir, 'focus-not-visible.html');
+    await fs.writeFile(floorHtml, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      body { margin: 0; padding: 32px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; }
+      .dead-btn { padding: 10px 18px; background: #0F172A; color: #FFFFFF; border: none; outline: none; }
+      .dead-btn:focus, .dead-btn:focus-visible { outline: none; box-shadow: none; }
+    </style></head><body><h1>Floor</h1><button class="dead-btn" type="button">不可豁免</button></body></html>`, 'utf8');
+    const floorRes = runScript('capture.mjs', [floorHtml, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--config', rulesPath, '--json']);
+    assert.equal(floorRes.code, 0, floorRes.stderr);
+    const fV10 = JSON.parse(floorRes.stdout).findings.filter((f) => f.id === 'V-10');
+    assert.ok(fV10.some((f) => f.severity === 'error' && /豁免被拒/.test(f.evidence.detail)), 'floor 级 V-10 error 应走 rules.json 通道并拒绝静默豁免');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #10: Seam 3 — capture.mjs V-10 对清晰高对比未裁切交互控件产出 0 条 V-10 发现', async (t) => {
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-v10-good-'));
+  try {
+    const html = path.join(dir, 'focus-good.html');
+    await fs.writeFile(html, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      body { margin: 0; padding: 32px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
+      .btn-outline {
+        padding: 10px 18px; border-radius: 8px; background: #0F172A; color: #FFFFFF; border: none; cursor: pointer;
+      }
+      .btn-outline:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+      .btn-shadow {
+        padding: 10px 18px; border-radius: 8px; background: #F8FAFC; color: #0F172A; border: 1px solid #334155; cursor: pointer;
+      }
+      .btn-shadow:focus-visible { outline: none; box-shadow: 0 0 0 3px #1D4ED8; }
+      .field {
+        width: 240px; height: 38px; padding: 0 12px; border-radius: 8px; background: #FFFFFF; color: #0F172A; border: 1.5px solid #475569;
+      }
+      .field:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+      .nav-link { color: #1D4ED8; text-decoration: underline; padding: 4px 6px; border-radius: 4px; }
+      .nav-link:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+      .inset-clip { overflow: hidden; padding: 0; display: inline-block; border-radius: 6px; }
+      .inset-btn { display: block; padding: 10px 18px; border: none; background: #0F172A; color: #FFFFFF; cursor: pointer; }
+      .inset-btn:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -4px; }
+    </style></head><body>
+      <h1>V-10 良好焦点环基线</h1>
+      <button class="btn-outline" type="button">清晰轮廓按钮</button>
+      <button class="btn-shadow" type="button">清晰影环按钮</button>
+      <input class="field" aria-label="用户名" value="Alice">
+      <a class="nav-link" href="#section">文档链接</a>
+      <div class="inset-clip"><button class="inset-btn" type="button">容器内嵌焦点环按钮</button></div>
+    </body></html>`, 'utf8');
+
+    const res = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json']);
+    assert.equal(res.code, 0, res.stderr);
+    const data = JSON.parse(res.stdout);
+    const v10 = data.findings.filter((f) => f.id === 'V-10');
+    assert.equal(v10.length, 0, '良好高对比未裁切控件不应产出任何 V-10 发现：' + JSON.stringify(v10));
+    assert.equal(data.summary.error, 0, '良好页面总 error 应为 0：' + JSON.stringify(data.findings));
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

@@ -40,7 +40,7 @@ function usage() {
     '  --strict                 存在 error 级发现时以退出码 1 结束（无浏览器降级恒返回 0）',
     '  --help                   打印本帮助',
     '',
-    '确定性视觉门禁（V-01 ~ V-09）：',
+    '确定性视觉门禁（V-01 ~ V-10）：',
     '  V-01 render-contrast       HTML 与 SVG <text> 真实计算前景/背景 WCAG 对比度（正文 4.5 / 大字 3.0）',
     '  V-02 horizontal-overflow   视口横向溢出或被 overflow-x:hidden 裁切的越界内容',
     '  V-03 runtime-error         页面加载期未捕获异常或 console.error',
@@ -49,7 +49,8 @@ function usage() {
     '  V-06 accent-footprint      首屏高彩度色块（OKLCH C >= 0.11）占视口面积 > 12%',
     '  V-07 non-text-contrast     表单控件/图标边界（<3:1）与 SVG 图形主线条/描边按钮过淡',
     '  V-08 perceptual-readability 暗面/小字 APCA 感知可读性过低（抓 WCAG 通过但肉眼发灰）与过小微字',
-    '  V-09 fold-clip-occlusion   首屏标题/主钮被底边腰斩、容器截字或元素遮挡文字'
+    '  V-09 fold-clip-occlusion   首屏标题/主钮被底边腰斩、容器截字或元素遮挡文字',
+    '  V-10 keyboard-focus-ring   真实 Tab 键焦点可见性、焦点环对比度（>=3:1）与防 overflow:hidden 裁切'
   ].join('\n');
 }
 
@@ -955,6 +956,462 @@ const INSPECT_EXPR = `(() => {
   };
 })()`;
 
+// ---------------- V-10 Real CDP Tab keyboard focus-ring probe ----------------
+const FOCUS_PREPARE_EXPR = `(() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const cache = {};
+  const rgba = (s) => {
+    if (!s || s === 'transparent') return [0, 0, 0, 0];
+    if (cache[s]) return cache[s];
+    cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = s; cx.fillRect(0, 0, 1, 1);
+    const d = cx.getImageData(0, 0, 1, 1).data;
+    let a = 1;
+    const inner = (/\\(([^)]*)\\)/.exec(s) || [])[1] || '';
+    const parts = inner.split(/[\\s,/]+/).filter(Boolean);
+    const raw = inner.includes('/') ? parts[parts.length - 1] : (/^(rgba|hsla)\\(/.test(s) && parts.length === 4 ? parts[3] : null);
+    if (raw) a = raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw);
+    return (cache[s] = [d[0], d[1], d[2], isNaN(a) ? 1 : a]);
+  };
+  const lum = ([r, g, b]) => {
+    const f = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const blend = (fg, bg) => {
+    const a = Math.max(0, Math.min(1, fg[3]));
+    return [Math.round(fg[0] * a + bg[0] * (1 - a)), Math.round(fg[1] * a + bg[1] * (1 - a)), Math.round(fg[2] * a + bg[2] * (1 - a)), 1];
+  };
+  const sameRgba = (a, b) =>
+    Math.abs(a[0] - b[0]) <= 3 && Math.abs(a[1] - b[1]) <= 3 &&
+    Math.abs(a[2] - b[2]) <= 3 && Math.abs(a[3] - b[3]) <= 0.03;
+  const classStr = (el) => {
+    if (!el) return '';
+    if (typeof el.className === 'string') return el.className;
+    if (el.className && typeof el.className.baseVal === 'string') return el.className.baseVal;
+    return '';
+  };
+  const selOf = (el) => {
+    if (!el || el.nodeType !== 1) return '?';
+    let s = el.tagName.toLowerCase();
+    if (el.id) s += '#' + el.id;
+    else {
+      const cls = classStr(el).trim();
+      if (cls) s += '.' + cls.split(/\\s+/).slice(0, 2).join('.');
+    }
+    return s;
+  };
+  const isSrOnly = (cs, rect) => (rect.width <= 2 && rect.height <= 2) || (cs.clip === 'rect(0px, 0px, 0px, 0px)') || (cs.clipPath === 'inset(50%)');
+  const isAriaHidden = (el) => {
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      if (e.getAttribute('aria-hidden') === 'true') return true;
+    }
+    return false;
+  };
+  const isDisabled = (el) => {
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      if (e.disabled || e.getAttribute('aria-disabled') === 'true') return true;
+    }
+    return false;
+  };
+  const effOpacity = (el) => {
+    let o = 1;
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
+      o *= parseFloat(cs.opacity);
+      if (o <= 0.01) return 0;
+    }
+    return o;
+  };
+  const COLOR_TOKEN_RE = /rgba?\\([^)]+\\)|hsla?\\([^)]+\\)|oklch\\([^)]+\\)|oklab\\([^)]+\\)|color\\([^)]+\\)|#[0-9a-fA-F]{3,8}/g;
+  const splitTopComma = (str) => {
+    const out = [];
+    let depth = 0, start = 0;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (ch === '(') depth++;
+      else if (ch === ')') depth = Math.max(0, depth - 1);
+      else if (ch === ',' && depth === 0) {
+        const part = str.slice(start, i).trim();
+        if (part) out.push(part);
+        start = i + 1;
+      }
+    }
+    const tail = str.slice(start).trim();
+    if (tail) out.push(tail);
+    return out;
+  };
+  const parseBgImage = (bgImg) => {
+    if (!bgImg || bgImg === 'none') return { ok: true, stops: null };
+    const layers = splitTopComma(bgImg);
+    const stops = [];
+    for (const layer of layers) {
+      if (/^url\\(/i.test(layer)) {
+        if (/data:image\\/svg\\+xml/i.test(layer)) continue; // subtle procedural SVG texture
+        return { ok: false, stops: null };
+      }
+      if (/gradient\\(/i.test(layer)) {
+        const matches = layer.match(COLOR_TOKEN_RE);
+        if (!matches || !matches.length) return { ok: false, stops: null };
+        for (const m of matches) stops.push(rgba(m));
+      }
+    }
+    return { ok: true, stops: stops.length ? stops.slice(0, 24) : null };
+  };
+  const effBgStops = (el) => {
+    const stack = [];
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      let gradStops = null;
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') {
+        const bh = parseFloat(cs.backgroundSize && cs.backgroundSize.split(/\\s+/)[1]);
+        if (!(bh > 0 && bh <= 6)) {
+          const parsed = parseBgImage(cs.backgroundImage);
+          if (!parsed.ok) return null;
+          gradStops = parsed.stops;
+        }
+      }
+      const c = rgba(cs.backgroundColor);
+      if (c[3] > 0.02 || gradStops) stack.push({ color: c, gradStops });
+      if (c[3] >= 0.99 || (gradStops && gradStops.every((s) => s[3] >= 0.99))) break;
+    }
+    let out = [[255, 255, 255, 1]];
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const layer = stack[i];
+      if (layer.color[3] > 0.02) out = out.map((bg) => blend(layer.color, bg));
+      if (layer.gradStops) {
+        const seen = new Set();
+        const next = [];
+        for (const bg of out) {
+          for (const st of layer.gradStops) {
+            const b = blend(st, bg);
+            const k = b[0] + ',' + b[1] + ',' + b[2];
+            if (!seen.has(k)) { seen.add(k); next.push(b); }
+          }
+        }
+        out = next.slice(0, 32);
+      }
+    }
+    return out;
+  };
+  const minStopContrast = (col, bgStops) => {
+    if (!bgStops || !bgStops.length) return null;
+    let worst = Infinity;
+    for (const bg of bgStops) {
+      const r = contrast(blend(col, bg), bg);
+      if (r < worst) worst = r;
+    }
+    return worst;
+  };
+  const parseShadowLayers = (boxShadow, fallbackColor) => {
+    if (!boxShadow || boxShadow === 'none') return [];
+    const out = [];
+    for (const raw of splitTopComma(boxShadow)) {
+      const inset = /\\binset\\b/i.test(raw);
+      const cMatches = raw.match(COLOR_TOKEN_RE);
+      const colStr = cMatches && cMatches.length ? cMatches[0] : fallbackColor;
+      const color = rgba(colStr);
+      const stripped = raw.replace(COLOR_TOKEN_RE, ' ').replace(/\\binset\\b/gi, ' ');
+      const nums = (stripped.match(/-?\\d+(?:\\.\\d+)?(?:px)?/g) || []).map((v) => parseFloat(v));
+      const offsetX = nums[0] || 0;
+      const offsetY = nums[1] || 0;
+      const blur = Math.max(0, nums[2] || 0);
+      const spread = nums[3] || 0;
+      const visible = color[3] > 0.02 && (Math.abs(offsetX) >= 0.5 || Math.abs(offsetY) >= 0.5 || blur >= 0.5 || spread >= 0.5);
+      out.push({ key: raw.replace(/\\s+/g, ' ').trim(), inset, color, offsetX, offsetY, blur, spread, visible });
+    }
+    return out;
+  };
+  const snapStyle = (el) => {
+    const cs = getComputedStyle(el);
+    const outlineWidth = parseFloat(cs.outlineWidth) || 0;
+    const outlineOffset = parseFloat(cs.outlineOffset) || 0;
+    const outlineRgba = rgba(cs.outlineColor);
+    const hasOutline = cs.outlineStyle !== 'none' && cs.outlineStyle !== 'hidden' && outlineWidth >= 0.5 && outlineRgba[3] > 0.02;
+    const borders = {};
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+      const w = parseFloat(cs['border' + side + 'Width']) || 0;
+      const st = cs['border' + side + 'Style'];
+      const col = rgba(cs['border' + side + 'Color']);
+      borders[side] = { width: w, style: st, rgba: col, visible: w >= 0.5 && st !== 'none' && st !== 'hidden' && col[3] > 0.02 };
+    }
+    return {
+      outlineStyle: cs.outlineStyle,
+      outlineWidth,
+      outlineOffset,
+      outlineRgba,
+      hasOutline,
+      boxShadow: cs.boxShadow || 'none',
+      shadowLayers: parseShadowLayers(cs.boxShadow, cs.color),
+      borders,
+      bgRgba: rgba(cs.backgroundColor)
+    };
+  };
+  const FOCUSABLE_SEL = 'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex], [contenteditable="true"], [contenteditable=""], audio[controls], video[controls]';
+  const isInteractiveFocusable = (el) => {
+    if (!el || el.nodeType !== 1) return false;
+    if (!el.matches(FOCUSABLE_SEL)) return false;
+    const ti = el.getAttribute('tabindex');
+    if (ti !== null && parseInt(ti, 10) < 0) return false;
+    return !isDisabled(el) && !isAriaHidden(el);
+  };
+  const outerBgHost = (el, r) => {
+    for (let p = el.parentElement; p && p.nodeType === 1; p = p.parentElement) {
+      if (p === document.body || p === document.documentElement) return p;
+      const pr = p.getBoundingClientRect();
+      if (pr.width >= r.width - 1 && pr.height >= r.height - 1) return p;
+    }
+    return document.body || document.documentElement;
+  };
+
+  // Blur any initial focus so Tab starts cleanly from the top of the document
+  if (document.activeElement && document.activeElement !== document.body && document.activeElement !== document.documentElement && typeof document.activeElement.blur === 'function') {
+    document.activeElement.blur();
+  }
+  try { const sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch {}
+
+  const baseline = new WeakMap();
+  let focusableCount = 0;
+  for (const el of document.querySelectorAll(FOCUSABLE_SEL)) {
+    if (!isInteractiveFocusable(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || effOpacity(el) <= 0.05) continue;
+    const cs = getComputedStyle(el);
+    if (isSrOnly(cs, r)) continue;
+    baseline.set(el, snapStyle(el));
+    focusableCount++;
+  }
+
+  const visited = new Set();
+  const seenIssues = new Set();
+
+  window.__vismithFocusProbe = {
+    inspectActive() {
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const el = document.activeElement;
+          if (!el || el === document.body || el === document.documentElement) {
+            resolve({ done: true, reason: 'body' });
+            return;
+          }
+          if (visited.has(el)) {
+            resolve({ done: true, reason: 'cycle' });
+            return;
+          }
+          visited.add(el);
+          if (!isInteractiveFocusable(el)) {
+            resolve({ done: false, skip: true });
+            return;
+          }
+          const r = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          if (r.width < 1 || r.height < 1 || effOpacity(el) <= 0.05 || isSrOnly(cs, r)) {
+            resolve({ done: false, skip: true });
+            return;
+          }
+          // Finish running CSS transitions on the newly focused element so steady-state ring styles are measured
+          if (typeof el.getAnimations === 'function') {
+            for (const anim of el.getAnimations()) {
+              if ('transitionProperty' in anim) { try { anim.finish(); } catch {} }
+            }
+          }
+          const base = baseline.get(el);
+          if (!base) {
+            resolve({ done: false, skip: true });
+            return;
+          }
+          const foc = snapStyle(el);
+          const sel = selOf(el);
+          const issues = [];
+
+          const outlineChanged = foc.hasOutline && (
+            !base.hasOutline ||
+            foc.outlineStyle !== base.outlineStyle ||
+            Math.abs(foc.outlineWidth - base.outlineWidth) >= 0.5 ||
+            !sameRgba(foc.outlineRgba, base.outlineRgba) ||
+            Math.abs(foc.outlineOffset - base.outlineOffset) >= 0.5
+          );
+          const baseShadowKeys = new Set(base.shadowLayers.map((l) => l.key));
+          const addedShadows = foc.shadowLayers.filter((l) => l.visible && !baseShadowKeys.has(l.key));
+          const changedBorderSides = [];
+          for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+            const fs = foc.borders[side], bs = base.borders[side];
+            if (fs.visible && (!bs.visible || !sameRgba(fs.rgba, bs.rgba) || Math.abs(fs.width - bs.width) >= 0.5)) {
+              changedBorderSides.push(fs);
+            }
+          }
+          const bgChanged = !sameRgba(foc.bgRgba, base.bgRgba);
+          const hasAnyChange = outlineChanged || addedShadows.length > 0 || changedBorderSides.length > 0 || bgChanged;
+
+          if (!hasAnyChange) {
+            const k = 'novis|' + sel;
+            if (!seenIssues.has(k)) {
+              seenIssues.add(k);
+              issues.push({
+                kind: 'focus-not-visible',
+                selector: sel,
+                detail: sel + ' 键盘 Tab 聚焦前后无可见焦点样式变化（outline=' + foc.outlineStyle + ' ' + foc.outlineWidth + 'px，无替代焦点阴影/边框/背景变化）'
+              });
+            }
+            resolve({ done: false, checked: true, issues });
+            return;
+          }
+
+          // Case B: contrast of active focus indicator(s) >= 3.0:1
+          const parentStops = effBgStops(outerBgHost(el, r));
+          const selfStops = effBgStops(el);
+          const nativeAutoOutline = outlineChanged && foc.outlineStyle === 'auto';
+          let bestContrast = 0;
+          let measured = false;
+
+          if (outlineChanged && !nativeAutoOutline) {
+            const outExt = foc.outlineWidth + foc.outlineOffset;
+            if (foc.outlineOffset >= 0) {
+              const cr = minStopContrast(foc.outlineRgba, parentStops);
+              if (cr !== null) { measured = true; bestContrast = Math.max(bestContrast, cr); }
+            } else if (outExt <= 0) {
+              const cr = minStopContrast(foc.outlineRgba, selfStops);
+              if (cr !== null) { measured = true; bestContrast = Math.max(bestContrast, cr); }
+            } else {
+              const crP = minStopContrast(foc.outlineRgba, parentStops);
+              const crS = minStopContrast(foc.outlineRgba, selfStops);
+              if (crP !== null) { measured = true; bestContrast = Math.max(bestContrast, crP); }
+              if (crS !== null) { measured = true; bestContrast = Math.max(bestContrast, crS); }
+            }
+          }
+          for (const sh of addedShadows) {
+            const stops = sh.inset ? selfStops : parentStops;
+            const cr = minStopContrast(sh.color, stops);
+            if (cr !== null) { measured = true; bestContrast = Math.max(bestContrast, cr); }
+          }
+          for (const bs of changedBorderSides) {
+            const cr = minStopContrast(bs.rgba, parentStops);
+            if (cr !== null) { measured = true; bestContrast = Math.max(bestContrast, cr); }
+          }
+          if (bgChanged && parentStops && parentStops.length) {
+            let worstBgCr = Infinity;
+            for (const pbg of parentStops) {
+              const cr = contrast(blend(foc.bgRgba, pbg), blend(base.bgRgba, pbg));
+              if (cr < worstBgCr) worstBgCr = cr;
+            }
+            if (isFinite(worstBgCr)) { measured = true; bestContrast = Math.max(bestContrast, worstBgCr); }
+          }
+
+          if (!nativeAutoOutline && measured && bestContrast < 3.0) {
+            const k = 'lowcr|' + sel;
+            if (!seenIssues.has(k)) {
+              seenIssues.add(k);
+              issues.push({
+                kind: 'focus-ring-low-contrast',
+                selector: sel,
+                ratio: Number(bestContrast.toFixed(2)),
+                threshold: 3.0,
+                detail: sel + ' 焦点指示器对比度不足：' + bestContrast.toFixed(2) + ':1 < 3.0:1'
+              });
+            }
+          }
+
+          // Case C: outer focus ring clipped by ancestor overflow:hidden|clip
+          const outlineOut = outlineChanged ? Math.max(0, foc.outlineWidth + foc.outlineOffset) : 0;
+          let extL = outlineOut, extR = outlineOut, extT = outlineOut, extB = outlineOut;
+          for (const sh of addedShadows) {
+            if (sh.inset) continue;
+            extL = Math.max(extL, Math.max(0, -sh.offsetX + sh.spread + sh.blur * 0.5));
+            extR = Math.max(extR, Math.max(0, sh.offsetX + sh.spread + sh.blur * 0.5));
+            extT = Math.max(extT, Math.max(0, -sh.offsetY + sh.spread + sh.blur * 0.5));
+            extB = Math.max(extB, Math.max(0, sh.offsetY + sh.spread + sh.blur * 0.5));
+          }
+          if (Math.max(extL, extR, extT, extB) >= 1 && cs.position !== 'fixed') {
+            for (let anc = el.parentElement; anc && anc !== document.documentElement; anc = anc.parentElement) {
+              const acs = getComputedStyle(anc);
+              const clipsX = acs.overflowX === 'hidden' || acs.overflowX === 'clip';
+              const clipsY = acs.overflowY === 'hidden' || acs.overflowY === 'clip';
+              if (clipsX || clipsY) {
+                const ar = anc.getBoundingClientRect();
+                const clipL = ar.left + (parseFloat(acs.borderLeftWidth) || 0);
+                const clipR = ar.right - (parseFloat(acs.borderRightWidth) || 0);
+                const clipT = ar.top + (parseFloat(acs.borderTopWidth) || 0);
+                const clipB = ar.bottom - (parseFloat(acs.borderBottomWidth) || 0);
+                const sides = [];
+                if (clipsX && extL >= 1 && (r.left - extL) < clipL - 0.75) sides.push('left');
+                if (clipsX && extR >= 1 && (r.right + extR) > clipR + 0.75) sides.push('right');
+                if (clipsY && extT >= 1 && (r.top - extT) < clipT - 0.75) sides.push('top');
+                if (clipsY && extB >= 1 && (r.bottom + extB) > clipB + 0.75) sides.push('bottom');
+                if (sides.length) {
+                  const k = 'clip|' + sel;
+                  if (!seenIssues.has(k)) {
+                    seenIssues.add(k);
+                    issues.push({
+                      kind: 'focus-ring-clipped',
+                      selector: sel,
+                      ancestor: selOf(anc),
+                      sides: sides.join('/'),
+                      detail: sel + ' 外扩焦点环（约 ' + Math.round(Math.max(extL, extR, extT, extB)) + 'px）被祖先 ' + selOf(anc) + ' 的 overflow:' + (clipsX && clipsY ? acs.overflowX : (clipsX ? 'x-' + acs.overflowX : 'y-' + acs.overflowY)) + ' 裁切（' + sides.join('/') + '）'
+                    });
+                  }
+                  break;
+                }
+              }
+              if (acs.position === 'fixed') break;
+            }
+          }
+
+          resolve({ done: false, checked: true, issues });
+        }));
+      });
+    },
+    finish() {
+      if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+      delete window.__vismithFocusProbe;
+    }
+  };
+
+  return { focusableCount };
+})()`;
+
+async function runFocusProbe(cdp, maxSteps = 16) {
+  await cdp.send('Page.bringToFront').catch(() => {});
+  const prepRes = await cdp.send('Runtime.evaluate', { expression: FOCUS_PREPARE_EXPR, returnByValue: true });
+  const prep = prepRes && prepRes.result && prepRes.result.value;
+  if (!prep || !prep.focusableCount) {
+    await cdp.send('Runtime.evaluate', { expression: 'window.__vismithFocusProbe && window.__vismithFocusProbe.finish()' }).catch(() => {});
+    return { steps: 0, checked: 0, issues: [] };
+  }
+
+  const issues = [];
+  let steps = 0;
+  let checked = 0;
+  try {
+    for (let i = 0; i < maxSteps; i++) {
+      steps++;
+      await cdp.send('Input.dispatchKeyEvent', {
+        type: 'rawKeyDown', key: 'Tab', code: 'Tab',
+        windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9
+      });
+      await cdp.send('Input.dispatchKeyEvent', {
+        type: 'keyUp', key: 'Tab', code: 'Tab',
+        windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9
+      });
+      const stepRes = await cdp.send('Runtime.evaluate', {
+        expression: 'window.__vismithFocusProbe ? window.__vismithFocusProbe.inspectActive() : Promise.resolve({ done: true })',
+        awaitPromise: true,
+        returnByValue: true
+      });
+      const val = stepRes && stepRes.result && stepRes.result.value;
+      if (!val || val.done) break;
+      if (val.skip) continue;
+      if (val.checked) checked++;
+      if (Array.isArray(val.issues) && val.issues.length) issues.push(...val.issues);
+    }
+  } finally {
+    await cdp.send('Runtime.evaluate', { expression: 'window.__vismithFocusProbe && window.__vismithFocusProbe.finish()' }).catch(() => {});
+  }
+  return { steps, checked, issues };
+}
+
 // ---------------- ignore/tier helpers (same contract as checks.mjs) ----------------
 function wildcardToRe(pat) {
   let out = '';
@@ -1078,7 +1535,13 @@ export async function runCapture(opts) {
       }
     });
 
-    for (const vp of opts.viewports) {
+    const focusVpIdx = (() => {
+      const idx = opts.viewports.findIndex((v) => v.w >= 640);
+      return idx >= 0 ? idx : 0;
+    })();
+
+    for (let vpIdx = 0; vpIdx < opts.viewports.length; vpIdx++) {
+      const vp = opts.viewports[vpIdx];
       const vpTag = `${vp.w}x${vp.h}`;
       runtimeErrors = [];
       assetErrors = [];
@@ -1235,6 +1698,38 @@ export async function runCapture(opts) {
           const fpath = path.join(outDir, `${stem}-${vpTag}.png`);
           await fs.writeFile(fpath, Buffer.from(cap.data, 'base64'));
           shots.push({ viewport: vpTag, slice: 1, path: fpath });
+        }
+      }
+
+      if (vpIdx === focusVpIdx) {
+        const fp = await runFocusProbe(cdp, 16);
+        if (m) m.focusProbe = { steps: fp.steps, checked: fp.checked, issues: fp.issues.length };
+        const noVis = fp.issues.filter((x) => x.kind === 'focus-not-visible').slice(0, 6);
+        const lowCr = fp.issues.filter((x) => x.kind === 'focus-ring-low-contrast').slice(0, 6);
+        const clipped = fp.issues.filter((x) => x.kind === 'focus-ring-clipped').slice(0, 4);
+        for (const it of noVis) {
+          findings.push(makeFinding('V-10', {
+            severity: 'error', confidence: 'certain', rule: 'focus-not-visible',
+            file: opts.target, viewport: vpTag, selector: it.selector,
+            detail: `${vpTag} ${it.detail}`,
+            fixHint: '保留或显式声明 :focus-visible 焦点环（如 outline: 2px solid var(--color-primary); outline-offset: 2px），切勿仅写 outline: none 而不给替代焦点态'
+          }));
+        }
+        for (const it of lowCr) {
+          findings.push(makeFinding('V-10', {
+            severity: 'error', confidence: 'certain', rule: 'focus-ring-low-contrast',
+            file: opts.target, viewport: vpTag, selector: it.selector,
+            detail: `${vpTag} ${it.detail}`,
+            fixHint: '依据 WCAG 2.4.11 / 1.4.11 将焦点指示环与周边背景的对比度提高至 >= 3.0:1'
+          }));
+        }
+        for (const it of clipped) {
+          findings.push(makeFinding('V-10', {
+            severity: 'warning', confidence: 'heuristic', rule: 'focus-ring-clipped',
+            file: opts.target, viewport: vpTag, selector: it.selector,
+            detail: `${vpTag} ${it.detail}`,
+            fixHint: '给外层容器留出 >= 焦点环外扩宽度的 padding、改为 overflow: visible，或对容器内控件使用负 outline-offset / inset box-shadow 内嵌焦点环'
+          }));
         }
       }
     }
