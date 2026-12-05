@@ -6,6 +6,7 @@ import { walkFiles, readText } from './lib/fsutil.mjs';
 import { SKILL_ROOT, runMain } from './lib/cli.mjs';
 import { extractTailwindTheme, extractCssTheme } from './lib/twtheme.mjs';
 import { parseDesignMd, exportDesignMd, formatInvariant } from './lib/designmd.mjs';
+import { exportContractCss, EXPORT_FORMATS } from './lib/css-export.mjs';
 
 const SCHEMA_PATH = path.join(SKILL_ROOT, 'assets', 'contract.schema.json');
 const TEMPLATE_PATH = path.join(SKILL_ROOT, 'assets', 'templates', 'contract.template.json');
@@ -21,6 +22,7 @@ function usage() {
     '  node scripts/contract.mjs validate <contract.json> [--dir <project>]',
     '  node scripts/contract.mjs extract --dir <project> [--design-md <DESIGN.md>] [--out draft.json]',
     '  node scripts/contract.mjs export-md <contract.json> [--out DESIGN.md]',
+    '  node scripts/contract.mjs export-css <contract.json> [--format css|tailwind-v4|tailwind-v3] [--out <path>]',
     '  node scripts/contract.mjs show <contract.json> [--section tokens|meta|a11y|invariants]',
     '  node scripts/contract.mjs map <contract.json> [--page <path>]',
     '  node scripts/contract.mjs palettes [--tone light|dark] [--posture restrained|committed] [--intent <intent>] [--product-type <type>] [--query <kw>] [--limit <N>] [--dir <project>] [--json]',
@@ -572,6 +574,46 @@ async function cmdExportMd(file, outFile) {
   return 0;
 }
 
+async function cmdExportCss(file, format, outFile) {
+  const fmt = String(format || 'css').trim().toLowerCase();
+  if (!EXPORT_FORMATS.includes(fmt)) {
+    console.error('不支持的导出格式 "' + fmt + '"（可选 --format：' + EXPORT_FORMATS.join(' | ') + '）');
+    process.exit(2);
+  }
+  let raw;
+  try {
+    raw = await fs.readFile(file, 'utf8');
+  } catch (e) {
+    console.error('无法读取契约文件 ' + file + '：' + e.message);
+    process.exit(2);
+  }
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (e) {
+    console.error('契约 JSON 解析失败 ' + file + '：' + e.message);
+    process.exit(2);
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    console.error('契约文件必须为 JSON 对象：' + file);
+    process.exit(2);
+  }
+  let surface = null;
+  if (data.style && data.style.surface) {
+    const surfaces = await loadSurfaces();
+    surface = surfaces.find((s) => s.id === data.style.surface) || null;
+  }
+  const output = exportContractCss(data, { format: fmt, surface });
+  if (outFile) {
+    await fs.mkdir(path.dirname(path.resolve(outFile)), { recursive: true });
+    await fs.writeFile(outFile, output, 'utf8');
+    console.log('已导出样式（' + fmt + '）：' + outFile);
+  } else {
+    process.stdout.write(output);
+  }
+  return 0;
+}
+
 async function cmdShow(file, section) {
   const data = JSON.parse(await fs.readFile(file, 'utf8'));
   if (section && data[section] !== undefined) console.log('[' + section + ']\n' + JSON.stringify(data[section], null, 2));
@@ -621,6 +663,13 @@ async function main() {
   if (cmd === 'init') return cmdInit(get('--dir') || '.', argv.includes('--force'), get('--palette'), get('--surface'), get('--typography'));
   if (cmd === 'extract') return cmdExtract(get('--dir') || '.', get('--out'), get('--design-md'));
   if (cmd === 'export-md' && argv[1]) return cmdExportMd(argv[1], get('--out'));
+  if (cmd === 'export-css') {
+    if (!argv[1] || argv[1].startsWith('--')) {
+      console.error('缺少契约文件路径：node scripts/contract.mjs export-css <contract.json> [--format css|tailwind-v4|tailwind-v3] [--out <path>]');
+      return 2;
+    }
+    return cmdExportCss(argv[1], get('--format'), get('--out'));
+  }
   if (cmd === 'show' && argv[1]) return cmdShow(argv[1], get('--section'));
   if (cmd === 'map' && argv[1]) return cmdMap(argv[1], get('--page'));
   if (cmd === 'palettes') return cmdPalettes({ tone: get('--tone'), posture: get('--posture'), intent: get('--intent'), productType: get('--product-type'), query: get('--query'), limit: get('--limit'), dir: get('--dir'), json: argv.includes('--json') });

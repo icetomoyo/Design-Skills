@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
+import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
+import { extractCssTheme } from '../vismith/scripts/lib/twtheme.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const SCRIPTS = path.join(ROOT, 'vismith', 'scripts');
@@ -242,4 +244,323 @@ test('v0.4 #8: contract.mjs init --palette --surface --typography 三轴正交�
 test('v0.4 #8: budget.mjs 全部文件在红线内（含 synonyms.json <= 4096 B）', () => {
   const res = runScript('budget.mjs', []);
   assert.equal(res.code, 0, res.stderr + res.stdout);
+});
+
+// ==================== Ticket #9: contract.mjs export-css ====================
+
+test('v0.4 #9: contract.mjs export-css 默认输出 css 格式（stdout 与 --out），含色板/color-mix/字体/动效/材质变量且规则块零硬编码色值', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-export-css-'));
+  try {
+    const initRes = runScript('contract.mjs', [
+      'init', '--dir', dir,
+      '--palette', 'obsidian-instrument',
+      '--surface', 'tactile-hardware',
+      '--typography', 'industrial-mono'
+    ]);
+    assert.equal(initRes.code, 0, initRes.stderr);
+    const cPath = path.join(dir, '.vismith', 'contract.json');
+
+    // stdout 默认 css 格式
+    const stdoutRes = runScript('contract.mjs', ['export-css', cPath]);
+    assert.equal(stdoutRes.code, 0, stdoutRes.stderr);
+    const css = stdoutRes.stdout;
+
+    // --out 自动建父目录且内容与 stdout 一致
+    const outPath = path.join(dir, 'src', 'styles', 'tokens.css');
+    const outRes = runScript('contract.mjs', ['export-css', cPath, '--format', 'css', '--out', outPath]);
+    assert.equal(outRes.code, 0, outRes.stderr);
+    assert.ok(outRes.stdout.includes('tokens.css'), '--out 应输出确认信息');
+    const diskCss = await fs.readFile(outPath, 'utf8');
+    assert.equal(diskCss, css, 'stdout 与 --out 写盘内容须一致');
+
+    // 核心变量覆盖
+    assert.match(css, /:root\s*\{/);
+    assert.match(css, /--color-primary\s*:/);
+    assert.match(css, /--color-accent\s*:/);
+    assert.match(css, /--color-surface\s*:/);
+    assert.match(css, /--color-surface-page\s*:/);
+    assert.match(css, /--color-text-on-primary\s*:/);
+    assert.match(css, /--color-neutral-1\s*:/);
+    assert.match(css, /--color-chart-1\s*:/);
+
+    // color-mix 推导交互态
+    assert.match(css, /--color-primary-hover\s*:\s*color-mix\(in srgb,/);
+    assert.match(css, /--color-primary-active\s*:\s*color-mix\(in srgb,/);
+    assert.match(css, /--color-accent-hover\s*:\s*color-mix\(in srgb,/);
+    assert.match(css, /--color-accent-active\s*:\s*color-mix\(in srgb,/);
+
+    // 字体 / 间距 / 圆角 / 阴影 / 动效 / 材质
+    assert.match(css, /--font-display\s*:/);
+    assert.match(css, /--font-body\s*:/);
+    assert.match(css, /--font-mono\s*:/);
+    assert.match(css, /--text-scale-1\s*:\s*\d+px;/);
+    assert.match(css, /--space-base\s*:\s*4px;/);
+    assert.match(css, /--radius-sm\s*:\s*4px;/);
+    assert.match(css, /--radius-md\s*:\s*6px;/);
+    assert.match(css, /--radius-lg\s*:\s*10px;/);
+    assert.match(css, /--shadow-card\s*:/);
+    assert.match(css, /--motion-duration\s*:\s*90ms;/);
+    assert.match(css, /--motion-easing\s*:\s*cubic-bezier\(0\.25, 1, 0\.5, 1\);/);
+    assert.match(css, /--motion-press-transform\s*:\s*translateY\(2px\);/);
+    assert.match(css, /--surface-border\s*:/);
+    assert.match(css, /--surface-key-skirt\s*:/);
+    assert.match(css, /--surface-oled-well\s*:/);
+    assert.match(css, /--surface-texture-bg\s*:\s*url\("data:image\/svg\+xml,/);
+    assert.match(css, /--surface-texture-opacity\s*:\s*0\.04;/);
+    assert.match(css, /:focus-visible/);
+
+    // :root 之外的规则块严禁出现硬编码 #hex 色值
+    const rootEnd = css.indexOf('}\n', css.indexOf(':root'));
+    assert.ok(rootEnd > 0, '应存在闭合的 :root 块');
+    const afterRoot = css.slice(rootEnd + 2);
+    assert.doesNotMatch(afterRoot, /#[0-9a-fA-F]{3,8}\b/, ':root 之外不得出现硬编码十六进制色值');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #9: export-css 产物与消费页 app.css 经 checks.mjs --contract 复检零 CHK-02 / CHK-05 / CHK-13 误报', async () => {
+  const combos = [
+    { palette: 'swiss-mono', surface: 'clean-layered', typography: 'swiss-precision' },
+    { palette: 'fintech-cool', surface: 'glassmorphism', typography: 'glass-modern-sans' },
+    { palette: 'electric-indigo', surface: 'claymorphism', typography: 'geometric-playful' },
+    { palette: 'warm-studio', surface: 'neumorphism', typography: 'soft-rounded-ui' },
+    { palette: 'literary-parchment', surface: 'paper-cut', typography: 'warm-humanist' },
+    { palette: 'archival-ink', surface: 'e-ink-paper', typography: 'eink-book-serif' },
+    { palette: 'obsidian-instrument', surface: 'tactile-hardware', typography: 'industrial-mono' },
+    { palette: 'marigold-studio', surface: 'neobrutalism', typography: 'tactile-grotesk' },
+    { palette: 'playful-mint', surface: 'candy-arcade', typography: 'geometric-playful' },
+    { palette: 'broadsheet-press', surface: 'risograph-bauhaus', typography: 'bauhaus-display' },
+    { palette: 'archival-ink', surface: 'retro-os', typography: 'retro-bitmap-sans' },
+    { palette: 'emerald-studio', surface: 'crt-synth', typography: 'crt-terminal-mono' }
+  ];
+
+  for (const combo of combos) {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), `vismith-v04-chk-${combo.surface}-`));
+    try {
+      const initRes = runScript('contract.mjs', [
+        'init', '--dir', dir,
+        '--palette', combo.palette,
+        '--surface', combo.surface,
+        '--typography', combo.typography
+      ]);
+      assert.equal(initRes.code, 0, `${combo.surface} init 失败: ${initRes.stderr}`);
+      const cPath = path.join(dir, '.vismith', 'contract.json');
+      const tokensPath = path.join(dir, 'src', 'tokens.css');
+
+      const expRes = runScript('contract.mjs', ['export-css', cPath, '--format', 'css', '--out', tokensPath]);
+      assert.equal(expRes.code, 0, `${combo.surface} export-css 失败: ${expRes.stderr}`);
+
+      const appCss = [
+        'body {',
+        '  background-color: var(--color-surface-page);',
+        '  color: var(--color-neutral-1);',
+        '  font-family: var(--font-body);',
+        '}',
+        '.panel {',
+        '  background-color: var(--color-surface);',
+        '  border-radius: var(--radius-md);',
+        '  box-shadow: var(--surface-shadow, var(--shadow-card));',
+        '  padding: var(--space-4);',
+        '}',
+        '.btn {',
+        '  background-color: var(--color-primary);',
+        '  color: var(--color-text-on-primary);',
+        '  border-radius: var(--radius-sm);',
+        '}',
+        '.btn:hover {',
+        '  background-color: var(--color-primary-hover);',
+        '}',
+        ''
+      ].join('\n');
+      await fs.writeFile(path.join(dir, 'src', 'app.css'), appCss, 'utf8');
+
+      const chkRes = runScript('checks.mjs', [path.join(dir, 'src'), '--contract', cPath, '--json']);
+      assert.equal(chkRes.code, 0, `${combo.surface} checks 失败: ${chkRes.stderr}`);
+      const report = JSON.parse(chkRes.stdout);
+
+      const chk02 = report.findings.filter((f) => f.id === 'CHK-02');
+      const chk05 = report.findings.filter((f) => f.id === 'CHK-05');
+      const chk13 = report.findings.filter((f) => f.id === 'CHK-13');
+      assert.equal(chk02.length, 0, `${combo.surface} 不应触发 CHK-02: ${JSON.stringify(chk02)}`);
+      assert.equal(chk05.length, 0, `${combo.surface} 不应触发 CHK-05: ${JSON.stringify(chk05)}`);
+      assert.equal(chk13.length, 0, `${combo.surface} 不应触发 CHK-13: ${JSON.stringify(chk13)}`);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('v0.4 #9: export-css --format tailwind-v4 输出可被 extractCssTheme 无损解析的 @theme 并通过 checks.mjs', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-tw4-'));
+  try {
+    const initRes = runScript('contract.mjs', [
+      'init', '--dir', dir,
+      '--palette', 'fintech-cool',
+      '--surface', 'clean-layered',
+      '--typography', 'swiss-precision'
+    ]);
+    assert.equal(initRes.code, 0, initRes.stderr);
+    const cPath = path.join(dir, '.vismith', 'contract.json');
+    const contract = JSON.parse(await fs.readFile(cPath, 'utf8'));
+
+    const themePath = path.join(dir, 'src', 'theme.css');
+    const expRes = runScript('contract.mjs', ['export-css', cPath, '--format', 'tailwind-v4', '--out', themePath]);
+    assert.equal(expRes.code, 0, expRes.stderr);
+    const tw4 = await fs.readFile(themePath, 'utf8');
+
+    assert.match(tw4, /@theme\s*\{/);
+    assert.match(tw4, /:root\s*\{/);
+    assert.match(tw4, /@layer base\s*\{/);
+    assert.match(tw4, /--color-primary-hover\s*:\s*color-mix\(in srgb,/);
+    assert.match(tw4, /--motion-duration\s*:/);
+    assert.match(tw4, /--surface-border\s*:/);
+    assert.match(tw4, /:focus-visible/);
+
+    // extractCssTheme 必须能解析出具体色值/字体/圆角/字阶（不含未解 var(...)）
+    const parsed = extractCssTheme(tw4);
+    assert.equal(parsed.colors.primary, contract.tokens.colors.primary);
+    assert.equal(parsed.colors.surface, contract.tokens.colors.surface);
+    assert.equal(parsed.colors['surface-page'], contract.tokens.colors.surface_page);
+    for (const [k, v] of Object.entries(parsed.colors)) {
+      assert.ok(!/^var\(/i.test(v), `@theme --color-${k} 必须为具体值而非 var(): ${v}`);
+    }
+    assert.equal(parsed.fontFamily.display, contract.tokens.typography.display);
+    assert.equal(parsed.fontFamily.sans, contract.tokens.typography.body);
+    assert.equal(parsed.fontFamily.mono, contract.tokens.typography.mono);
+    assert.equal(parsed.borderRadius.sm, `${contract.tokens.radius.sm}px`);
+    assert.equal(parsed.borderRadius.md, `${contract.tokens.radius.md}px`);
+    assert.equal(parsed.borderRadius.lg, `${contract.tokens.radius.lg}px`);
+    assert.ok(Object.keys(parsed.fontSize).length >= contract.tokens.typography.scale.length);
+
+    // 搭配消费 CSS 跑 checks.mjs 零 CHK-02/05/13
+    await fs.writeFile(
+      path.join(dir, 'src', 'app.css'),
+      '.cta { background: var(--color-primary); color: var(--color-text-on-primary); }\n.cta:hover { background: var(--color-primary-hover); }\n',
+      'utf8'
+    );
+    const chkRes = runScript('checks.mjs', [path.join(dir, 'src'), '--contract', cPath, '--json']);
+    assert.equal(chkRes.code, 0, chkRes.stderr);
+    const report = JSON.parse(chkRes.stdout);
+    assert.equal(report.findings.filter((f) => f.id === 'CHK-02').length, 0);
+    assert.equal(report.findings.filter((f) => f.id === 'CHK-05').length, 0);
+    assert.equal(report.findings.filter((f) => f.id === 'CHK-13').length, 0);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #9: export-css --format tailwind-v3 生成可执行 module.exports 配置与配套 :root 注释块', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-tw3-'));
+  try {
+    const initRes = runScript('contract.mjs', [
+      'init', '--dir', dir,
+      '--palette', 'warm-studio',
+      '--surface', 'paper-cut',
+      '--typography', 'warm-humanist'
+    ]);
+    assert.equal(initRes.code, 0, initRes.stderr);
+    const cPath = path.join(dir, '.vismith', 'contract.json');
+    const contract = JSON.parse(await fs.readFile(cPath, 'utf8'));
+
+    const cfgPath = path.join(dir, 'tailwind.config.js');
+    const expRes = runScript('contract.mjs', ['export-css', cPath, '--format', 'tailwind-v3', '--out', cfgPath]);
+    assert.equal(expRes.code, 0, expRes.stderr);
+    const code = await fs.readFile(cfgPath, 'utf8');
+
+    // 在沙箱中执行验证 JS 语法合法且 module.exports 结构完整
+    const sandbox = { module: { exports: {} }, exports: {} };
+    vm.runInNewContext(code, sandbox);
+    const cfg = sandbox.module.exports;
+    assert.ok(cfg && cfg.theme && cfg.theme.extend, '应导出 module.exports.theme.extend');
+    const ext = cfg.theme.extend;
+    assert.equal(ext.colors.primary, contract.tokens.colors.primary);
+    assert.equal(ext.colors.surface, contract.tokens.colors.surface);
+    assert.equal(ext.colors['surface-page'], contract.tokens.colors.surface_page);
+    assert.ok(Array.isArray(ext.fontFamily.display) && ext.fontFamily.display.length >= 2);
+    assert.ok(Array.isArray(ext.fontFamily.sans) && ext.fontFamily.sans.length >= 2);
+    assert.ok(Array.isArray(ext.fontFamily.mono) && ext.fontFamily.mono.length >= 2);
+    assert.equal(ext.borderRadius.md, `${contract.tokens.radius.md}px`);
+    assert.ok(typeof ext.boxShadow.card === 'string' && ext.boxShadow.card.length > 0);
+    assert.equal(ext.transitionDuration.surface, '170ms');
+    assert.ok(typeof ext.transitionTimingFunction.surface === 'string' && ext.transitionTimingFunction.surface.includes('cubic-bezier'));
+
+    // 配套 :root CSS 注释块含 surface tokens、color-mix 与 :focus-visible
+    const commentMatch = /\/\*[\s\S]*Companion CSS[\s\S]*?\*\//.exec(code);
+    assert.ok(commentMatch, '应包含 Companion CSS 注释块');
+    const companion = commentMatch[0];
+    assert.match(companion, /:root\s*\{/);
+    assert.match(companion, /--surface-paper-edge\s*:/);
+    assert.match(companion, /color-mix\(in srgb,/);
+    assert.match(companion, /:focus-visible/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #9: export-css 兼容嵌套色值与缺 mono 的旧版契约、暗色 clean-layered 零投影，以及非法格式/坏路径退出码 2', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-legacy-'));
+  try {
+    // 1. 旧版契约：无 mono、无 style.surface、含嵌套 colors.status 与对象型 neutrals
+    const legacy = {
+      version: 1,
+      meta: { product_type: 'saas-dashboard', audience: 'ops', scenarios: [] },
+      style: { direction: 'clean utility', do_not: [] },
+      tokens: {
+        colors: {
+          primary: '#1E40AF',
+          surface: '#FFFFFF',
+          text_on_primary: '#FFFFFF',
+          neutrals: { 900: '#0F172A', 600: '#475569' },
+          status: { ok: '#15803D', warn: '#B45309' }
+        },
+        typography: {
+          display: 'Inter, sans-serif',
+          body: 'Inter, system-ui, sans-serif',
+          scale: [12, 14, 16, 20]
+        },
+        spacing: { base: 4, scale: [4, 8, 16] },
+        radius: { sm: 4, md: 8 },
+        shadow: { card: '0 1px 2px rgba(0,0,0,0.06)' }
+      },
+      a11y: { min_contrast_normal_text: 4.5, focus_visible: 'required', keyboard: 'required' },
+      precedence: ['invariants', 'a11y_hard', 'project_constraints', 'tokens', 'style_preferences']
+    };
+    const legacyPath = path.join(dir, 'legacy.json');
+    await fs.writeFile(legacyPath, JSON.stringify(legacy, null, 2), 'utf8');
+
+    const legacyRes = runScript('contract.mjs', ['export-css', legacyPath]);
+    assert.equal(legacyRes.code, 0, legacyRes.stderr);
+    assert.match(legacyRes.stdout, /--color-neutrals-900\s*:\s*#0F172A;/);
+    assert.match(legacyRes.stdout, /--color-status-ok\s*:\s*#15803D;/);
+    assert.match(legacyRes.stdout, /--font-mono\s*:[^;]*monospace;/, '旧契约省略 mono 时应回退安全等宽字体栈');
+    assert.match(legacyRes.stdout, /--motion-duration\s*:\s*\d+ms;/);
+    assert.match(legacyRes.stdout, /:focus-visible/);
+
+    // 2. 暗色 clean-layered 保留 shadow: none
+    const darkDir = path.join(dir, 'dark');
+    const darkInit = runScript('contract.mjs', ['init', '--dir', darkDir, '--palette', 'obsidian-instrument', '--surface', 'clean-layered']);
+    assert.equal(darkInit.code, 0, darkInit.stderr);
+    const darkRes = runScript('contract.mjs', ['export-css', path.join(darkDir, '.vismith', 'contract.json')]);
+    assert.equal(darkRes.code, 0, darkRes.stderr);
+    assert.match(darkRes.stdout, /--shadow-card\s*:\s*none;/);
+    assert.match(darkRes.stdout, /--surface-shadow\s*:\s*none;/);
+
+    // 3. 非法 --format 退出码 2
+    const badFmt = runScript('contract.mjs', ['export-css', legacyPath, '--format', 'scss']);
+    assert.equal(badFmt.code, 2, '非法 --format 应退出码 2');
+    assert.match(badFmt.stderr, /format|格式/i);
+
+    // 4. 不存在的契约路径退出码 2
+    const missingFile = runScript('contract.mjs', ['export-css', path.join(dir, 'missing.json')]);
+    assert.equal(missingFile.code, 2, '不存在的契约文件应退出码 2');
+
+    // 5. 损坏 JSON 文件退出码 2
+    const badJsonPath = path.join(dir, 'broken.json');
+    await fs.writeFile(badJsonPath, '{ not valid json', 'utf8');
+    const badJson = runScript('contract.mjs', ['export-css', badJsonPath]);
+    assert.equal(badJson.code, 2, '无法解析的 JSON 契约应退出码 2');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
