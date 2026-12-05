@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { parseDesignMd, exportDesignMd } from '../vismith/scripts/lib/designmd.mjs';
+import { findBrowser } from '../vismith/scripts/capture.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const SCRIPTS = path.join(ROOT, 'vismith', 'scripts');
@@ -446,5 +447,159 @@ test('v0.4 #2: init 暗色 clean-layered 保留暗底阴影策略，glassmorphis
     assert.ok(!c5.style.do_not.some((x) => /玻璃拟态|毛玻璃|glassmorph/i.test(x)));
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #3: capture.mjs V-07 多层 box-shadow 全层扫描与 outlined-button 阴影边界识别', async (t) => {
+  // 无浏览器降级保障（exit 0 + V-00）
+  const deg = runScript('capture.mjs', [path.join(ROOT, 'tests', 'fixtures', 'checks', 'bad.html'), '--browser', 'none', '--json']);
+  assert.equal(deg.code, 0, deg.stderr);
+  assert.equal(JSON.parse(deg.stdout).status, 'degraded');
+
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-v07-'));
+  try {
+    const html = path.join(dir, 'v07-shadows.html');
+    await fs.writeFile(html, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      body { margin: 0; padding: 24px; background: #E4E9F2; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+      .neu-input {
+        width: 240px; height: 38px; padding: 0 12px; border: none; border-radius: 12px;
+        background: #E4E9F2; color: #0F172A;
+        box-shadow: -8px -8px 18px rgba(255, 255, 255, 0.92), 8px 8px 18px rgba(71, 85, 105, 0.85);
+      }
+      .neu-input-mid {
+        width: 240px; height: 38px; padding: 0 12px; border: none; border-radius: 12px;
+        background: #E4E9F2; color: #0F172A;
+        box-shadow: -8px -8px 18px rgba(255, 255, 255, 0.92), 8px 8px 18px rgba(163, 177, 198, 0.62);
+      }
+      .neu-btn {
+        padding: 10px 18px; border-radius: 12px; background: #E4E9F2; color: #0F172A;
+        border: 1px solid rgba(255, 255, 255, 0.52);
+        box-shadow: -6px -6px 14px rgba(255, 255, 255, 0.92), 6px 6px 14px rgba(120, 136, 162, 0.72);
+      }
+      .ring-btn-ok {
+        padding: 10px 18px; border-radius: 8px; background: transparent; color: #0F172A;
+        border: none;
+        box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.42);
+      }
+      .ring-btn-dim {
+        padding: 10px 18px; border-radius: 8px; background: transparent; color: #0F172A;
+        border: none;
+        box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08);
+      }
+      .ghost-btn {
+        padding: 10px 18px; border-radius: 8px; background: transparent; color: #0F172A;
+        border: none; box-shadow: none;
+      }
+    </style></head><body>
+      <h1>多层阴影与描边按钮 V-07 光学回归</h1>
+      <input class="neu-input" aria-label="强暗影新拟态输入框" value="清晰轮廓">
+      <input class="neu-input-mid" aria-label="标准新拟态输入框" value="中等轮廓">
+      <button class="neu-btn" type="button">浮雕按钮</button>
+      <button class="ring-btn-ok" type="button">清晰影环按钮</button>
+      <button class="ring-btn-dim" type="button">过淡影环按钮</button>
+      <button class="ghost-btn" type="button">纯文字幽灵按钮</button>
+    </body></html>`, 'utf8');
+
+    const res = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '120', '--json']);
+    assert.equal(res.code, 0, res.stderr);
+    const data = JSON.parse(res.stdout);
+    const v07 = data.findings.filter((f) => f.id === 'V-07');
+    const summary = v07.map((f) => `${f.severity}:${f.evidence.selector}:${f.evidence.detail}`).join(' | ');
+
+    // 1. 多层阴影第二层深色阴影 >= 3.0:1 -> neu-input 既无 V-07 error 也无 V-07 warning
+    assert.ok(!v07.some((f) => /neu-input(?!-mid)/.test(f.evidence.selector)), '强暗影多层 box-shadow 输入框不应触发 V-07：' + summary);
+
+    // 2. 标准新拟态双层阴影（白高光 1.20 + 冷灰暗影 ~1.41）-> 不得因首层白高光误报 V-07 error（<1.35），应按暗影层报 warning（<3.0）
+    assert.ok(!v07.some((f) => f.severity === 'error' && /neu-input-mid/.test(f.evidence.selector)), '双层新拟态输入框不得被首层白高光误判为 V-07 error：' + summary);
+    assert.ok(v07.some((f) => f.severity === 'warning' && /neu-input-mid/.test(f.evidence.selector)), '双层新拟态输入框（暗影 ~1.41 < 3.0）应报 V-07 warning：' + summary);
+
+    // 3. 浮雕按钮虽含 1px 浅白微高光边，但多层阴影深层 >= 1.45 -> 不应误报 outlined-button
+    assert.ok(!v07.some((f) => /neu-btn/.test(f.evidence.selector)), '带有效深色阴影轮廓的新拟态按钮不应误报 V-07：' + summary);
+
+    // 4. border: none + 清晰 0 0 0 1px 影环按钮 -> 不应误报
+    assert.ok(!v07.some((f) => /ring-btn-ok/.test(f.evidence.selector)), '清晰 0 0 0 1px 影环按钮不应触发 V-07：' + summary);
+
+    // 5. border: none + 过淡 0 0 0 1px 影环按钮（~1.16 < 1.45）-> 应被 outlined-button 捕获为 warning
+    assert.ok(v07.some((f) => f.severity === 'warning' && /ring-btn-dim/.test(f.evidence.selector) && /outlined-button/.test(f.evidence.detail)), '过淡 0 0 0 1px 影环按钮应被 V-07 outlined-button 捕获：' + summary);
+
+    // 6. 无边无影的纯幽灵按钮 -> 不应误报
+    assert.ok(!v07.some((f) => /ghost-btn/.test(f.evidence.selector)), '无边无影幽灵按钮不应触发 V-07：' + summary);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #3: capture.mjs V-01 多色标渐变（linear / radial / conic）按最坏色标 MIN 判定对比度', async (t) => {
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v04-v01-'));
+  try {
+    const html = path.join(dir, 'v01-gradients.html');
+    await fs.writeFile(html, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      body { margin: 0; padding: 20px; background: #0F172A; font: 16px/1.5 system-ui, sans-serif; display: grid; gap: 12px; }
+      .box { padding: 14px 18px; border-radius: 8px; }
+      .grad-linear-bad { background: linear-gradient(90deg, #0F172A 0%, #1E293B 50%, #F8FAFC 100%); color: #FFFFFF; }
+      .grad-radial-bad { background: radial-gradient(circle, #E2E8F0 0%, #0F172A 100%); color: #FFFFFF; }
+      .grad-conic-bad { background: conic-gradient(from 0deg, #0F172A, #1E3A8A, #F1F5F9, #0F172A); color: #FFFFFF; }
+      .grad-all-good { background: linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #1D4ED8 100%); color: #FFFFFF; }
+      .grad-wrap { background: linear-gradient(90deg, #0F172A, #1E293B); padding: 14px; border-radius: 8px; }
+      .glass-on-grad { background: rgba(255, 255, 255, 0.88); color: #0F172A; padding: 10px 14px; border-radius: 6px; }
+    </style></head><body>
+      <div class="box grad-linear-bad">线性渐变含浅色标白字发糊</div>
+      <div class="box grad-radial-bad">径向渐变含浅色标白字发糊</div>
+      <div class="box grad-conic-bad">圆锥渐变含浅色标白字发糊</div>
+      <div class="box grad-all-good">全深色标高对比白字</div>
+      <div class="grad-wrap"><div class="glass-on-grad">深色渐变上的浅色毛玻璃深字</div></div>
+    </body></html>`, 'utf8');
+
+    const res = runScript('capture.mjs', [html, '--no-shots', '--viewports', '1280x800', '--wait', '120', '--json']);
+    assert.equal(res.code, 0, res.stderr);
+    const data = JSON.parse(res.stdout);
+    const v01 = data.findings.filter((f) => f.id === 'V-01' && f.severity === 'error');
+    const summary = v01.map((f) => `${f.evidence.selector}:${f.evidence.detail}`).join(' | ');
+
+    assert.ok(v01.some((f) => /grad-linear-bad/.test(f.evidence.selector)), 'V-01 应捕获线性渐变中最坏浅色标：' + summary);
+    assert.ok(v01.some((f) => /grad-radial-bad/.test(f.evidence.selector)), 'V-01 应捕获径向渐变中最坏浅色标：' + summary);
+    assert.ok(v01.some((f) => /grad-conic-bad/.test(f.evidence.selector)), 'V-01 应捕获圆锥渐变中最坏浅色标：' + summary);
+    assert.ok(!v01.some((f) => /grad-all-good/.test(f.evidence.selector)), '全深色标渐变（MIN >= 6.7:1）不应误报 V-01：' + summary);
+    assert.ok(!v01.some((f) => /glass-on-grad/.test(f.evidence.selector)), '深色渐变上的浅色半透明卡片配深字不应误报 V-01：' + summary);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('v0.4 #3: surfaces.json a11y_guardrails V-07 阈值口径与 capture.mjs 实测阈值一致（无矛盾数字）', () => {
+  const sRes = runScript('contract.mjs', ['surfaces', '--json']);
+  assert.equal(sRes.code, 0, sRes.stderr);
+  const surfaces = JSON.parse(sRes.stdout);
+
+  const clean = surfaces.find((s) => s.id === 'clean-layered');
+  const cleanGuard = clean.a11y_guardrails.join(' ');
+  assert.match(cleanGuard, /1\.45:1/, 'clean-layered 应写明描边按钮 V-07 >= 1.45:1');
+  assert.match(cleanGuard, /1\.35:1/, 'clean-layered 应写明表单控件 V-07 底线 >= 1.35:1');
+  assert.match(cleanGuard, /3\.0:1/, 'clean-layered 应写明表单控件 V-07 目标 >= 3.0:1');
+
+  const clay = surfaces.find((s) => s.id === 'claymorphism');
+  const clayGuard = clay.a11y_guardrails.join(' ');
+  assert.ok(!/1\.8:1/.test(clayGuard), 'claymorphism 不应残留与 V-07 阈值矛盾的 1.8:1');
+  assert.match(clayGuard, /1\.45:1/, 'claymorphism 应与 V-07 描边按钮 1.45:1 对齐');
+  assert.match(clayGuard, /1\.35:1/, 'claymorphism 应与 V-07 表单底线 1.35:1 对齐');
+  assert.match(clayGuard, /3\.0:1/, 'claymorphism 应与 V-07 表单目标 3.0:1 对齐');
+
+  // 所有提及 V-07 的 guardrail 仅允许引用实际 V-07 阈值集合（1.35 / 1.45 / 3.0）
+  const allowedV07 = new Set(['1.35', '1.45', '3.0', '3']);
+  for (const s of surfaces) {
+    for (const line of s.a11y_guardrails) {
+      if (!/V-07/i.test(line)) continue;
+      const ratios = [...line.matchAll(/(\d+(?:\.\d+)?)\s*:\s*1/g)].map((m) => m[1]);
+      assert.ok(ratios.length > 0, `${s.id} 提及 V-07 但未标明对比度阈值`);
+      for (const r of ratios) {
+        assert.ok(allowedV07.has(r), `${s.id} 的 V-07 护栏包含与 capture.mjs 不一致的阈值 ${r}:1 — "${line}"`);
+      }
+    }
   }
 });

@@ -393,35 +393,50 @@ const INSPECT_EXPR = `(() => {
     }
     return o;
   };
+  const COLOR_TOKEN_RE = /rgba?\\([^)]+\\)|hsla?\\([^)]+\\)|oklch\\([^)]+\\)|oklab\\([^)]+\\)|color\\([^)]+\\)|#[0-9a-fA-F]{3,8}/g;
   const parseGradientStops = (bgImg) => {
     if (!bgImg || /url\\(/i.test(bgImg)) return null;
     if (!/gradient\\(/i.test(bgImg)) return null;
-    const matches = bgImg.match(/rgba?\\([^)]+\\)|hsla?\\([^)]+\\)|#[0-9a-fA-F]{3,8}/g);
+    const matches = bgImg.match(COLOR_TOKEN_RE);
     if (!matches || !matches.length) return null;
-    const cols = matches.map(rgba).filter((c) => c[3] > 0.05);
-    return cols.length ? cols.slice(0, 6) : null;
+    const cols = matches.map(rgba);
+    return cols.length ? cols.slice(0, 24) : null;
   };
   const effBgStops = (el) => {
-    const layers = [];
-    let gradStops = null;
+    const stack = [];
     for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
       const cs = getComputedStyle(e);
+      let gradStops = null;
       if (cs.backgroundImage && cs.backgroundImage !== 'none') {
         const bh = parseFloat(cs.backgroundSize && cs.backgroundSize.split(/\\s+/)[1]);
         if (!(bh > 0 && bh <= 6)) {
           const parsed = parseGradientStops(cs.backgroundImage);
           if (!parsed) return null;
-          if (!gradStops) gradStops = parsed;
+          gradStops = parsed;
         }
       }
       const c = rgba(cs.backgroundColor);
-      if (c[3] > 0.02) layers.push(c);
-      if (c[3] >= 0.99) break;
+      if (c[3] > 0.02 || gradStops) stack.push({ color: c, gradStops });
+      if (c[3] >= 0.99 || (gradStops && gradStops.every((s) => s[3] >= 0.99))) break;
     }
-    let out = [255, 255, 255, 1];
-    for (let i = layers.length - 1; i >= 0; i--) out = blend(layers[i], out);
-    if (gradStops) return gradStops.map((s) => blend(s, out));
-    return [out];
+    let out = [[255, 255, 255, 1]];
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const layer = stack[i];
+      if (layer.color[3] > 0.02) out = out.map((bg) => blend(layer.color, bg));
+      if (layer.gradStops) {
+        const seen = new Set();
+        const next = [];
+        for (const bg of out) {
+          for (const st of layer.gradStops) {
+            const b = blend(st, bg);
+            const k = b[0] + ',' + b[1] + ',' + b[2];
+            if (!seen.has(k)) { seen.add(k); next.push(b); }
+          }
+        }
+        out = next.slice(0, 32);
+      }
+    }
+    return out;
   };
   const effBg = (el) => {
     const stops = effBgStops(el);
@@ -595,37 +610,37 @@ const INSPECT_EXPR = `(() => {
     const large = fs >= 24 || (fs >= 18.66 && fw >= 700);
     const th = large ? 3.0 : 4.5;
 
-    let bestRatio = 0, bestFg = null, bestBg = null;
+    let worstRatio = Infinity, worstFg = null, worstBg = null;
     for (const bg of bgList) {
       const fg = blend([fgRaw[0], fgRaw[1], fgRaw[2], fgRaw[3] * op], bg);
       const r = contrast(fg, bg);
-      if (r > bestRatio) { bestRatio = r; bestFg = fg; bestBg = bg; }
+      if (r < worstRatio) { worstRatio = r; worstFg = fg; worstBg = bg; }
     }
-    if (bestRatio < th) {
-      const key = selOf(el) + '|' + bestFg.slice(0, 3).join(',') + '|' + bestBg.slice(0, 3).join(',');
+    if (worstRatio < th) {
+      const key = selOf(el) + '|' + worstFg.slice(0, 3).join(',') + '|' + worstBg.slice(0, 3).join(',');
       if (!seenContrast.has(key)) {
         seenContrast.add(key);
         lowContrast.push({
-          selector: selOf(el), text: txt.slice(0, 28), ratio: Number(bestRatio.toFixed(2)),
+          selector: selOf(el), text: txt.slice(0, 28), ratio: Number(worstRatio.toFixed(2)),
           threshold: th, fontSize: Math.round(fs), isSvg: isSvgText,
-          fg: 'rgb(' + bestFg.slice(0, 3).join(',') + ')', bg: 'rgb(' + bestBg.slice(0, 3).join(',') + ')'
+          fg: 'rgb(' + worstFg.slice(0, 3).join(',') + ')', bg: 'rgb(' + worstBg.slice(0, 3).join(',') + ')'
         });
       }
     } else if (!/^(SUP|SUB)$/.test(el.tagName.toUpperCase()) && txt.replace(/[\\s·•|/\\-–—]/g, '').length >= 1) {
-      const lc = Math.abs(apcaLc(bestFg, bestBg));
-      const bgLum = lum(bestBg);
+      const lc = Math.abs(apcaLc(worstFg, worstBg));
+      const bgLum = lum(worstBg);
       const darkDim = bgLum < 0.18 && fs < 18 && lc < 55;
       const smallLightDim = fs <= 13 && fw <= 400 && lc < 58;
       const microText = fs < 10.5 || (/^(P|LI|DD|BLOCKQUOTE)$/.test(el.tagName.toUpperCase()) && txt.length > 60 && fs < 11.8);
       if (darkDim || smallLightDim || microText) {
         const kind = microText ? 'micro-type' : (darkDim ? 'dark-apca-dim' : 'small-apca-dim');
-        const pkey = kind + '|' + selOf(el) + '|' + bestFg.slice(0, 3).join(',');
+        const pkey = kind + '|' + selOf(el) + '|' + worstFg.slice(0, 3).join(',');
         if (!seenPerceptual.has(pkey)) {
           seenPerceptual.add(pkey);
           perceptualIssues.push({
             kind, selector: selOf(el), text: txt.slice(0, 24), fontSize: Number(fs.toFixed(1)),
-            fontWeight: fw, apca: Number(lc.toFixed(1)), wcag: Number(bestRatio.toFixed(2)),
-            fg: 'rgb(' + bestFg.slice(0, 3).join(',') + ')', bg: 'rgb(' + bestBg.slice(0, 3).join(',') + ')'
+            fontWeight: fw, apca: Number(lc.toFixed(1)), wcag: Number(worstRatio.toFixed(2)),
+            fg: 'rgb(' + worstFg.slice(0, 3).join(',') + ')', bg: 'rgb(' + worstBg.slice(0, 3).join(',') + ')'
           });
         }
       }
@@ -704,13 +719,18 @@ const INSPECT_EXPR = `(() => {
     }
     return best;
   };
+  const shadowRingColors = (cs) => {
+    if (!cs.boxShadow || cs.boxShadow === 'none') return [];
+    const matches = cs.boxShadow.match(COLOR_TOKEN_RE);
+    if (!matches || !matches.length) return [];
+    return matches.map(rgba).filter((c) => c[3] > 0.02);
+  };
   const shadowRingContrast = (cs, parentBg) => {
-    if (!cs.boxShadow || cs.boxShadow === 'none') return 1;
-    const m = cs.boxShadow.match(/rgba?\\([^)]+\\)/);
-    if (!m) return 1;
-    const c = rgba(m[0]);
-    if (c[3] <= 0.02) return 1;
-    return contrast(blend(c, parentBg), parentBg);
+    const cols = shadowRingColors(cs);
+    if (!cols.length) return 1;
+    let best = 1;
+    for (const c of cols) best = Math.max(best, contrast(blend(c, parentBg), parentBg));
+    return best;
   };
   // 6a. Form controls (Floor)
   for (const ctrl of document.querySelectorAll('input:not([type=hidden]):not([type=range]):not([type=color]):not([type=file]):not([type=button]):not([type=submit]):not([type=reset]), textarea, select, [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"]')) {
@@ -777,7 +797,7 @@ const INSPECT_EXPR = `(() => {
       }
     }
   }
-  // 6c. Outlined buttons with dim border (Reflex)
+  // 6c. Outlined buttons with dim border or shadow rim (Reflex)
   for (const btn of document.querySelectorAll('button, a[role="button"]')) {
     if (isDisabled(btn) || isAriaHidden(btn) || effOpacity(btn) <= 0.1) continue;
     const r = btn.getBoundingClientRect();
@@ -789,12 +809,15 @@ const INSPECT_EXPR = `(() => {
     const fillCr = bgc[3] > 0.05 ? contrast(blend(bgc, pbg), pbg) : 1;
     if (fillCr >= 1.35) continue;
     const bcr = maxBorderContrast(cs, pbg);
+    const scr = shadowRingContrast(cs, pbg);
     const hasBorder = ['Top', 'Right', 'Bottom', 'Left'].some((s) => (parseFloat(cs['border' + s + 'Width']) || 0) >= 0.75 && cs['border' + s + 'Style'] !== 'none' && rgba(cs['border' + s + 'Color'])[3] > 0.02);
-    if (hasBorder && bcr < 1.45) {
+    const hasShadow = shadowRingColors(cs).length > 0;
+    const edgeCr = Math.max(bcr, scr);
+    if ((hasBorder || hasShadow) && edgeCr < 1.45) {
       const k = 'btn|' + selOf(btn);
       if (!seenNt.has(k)) {
         seenNt.add(k);
-        nonTextWarn.push({ kind: 'outlined-button', selector: selOf(btn), ratio: Number(bcr.toFixed(2)), threshold: 1.45 });
+        nonTextWarn.push({ kind: 'outlined-button', selector: selOf(btn), ratio: Number(edgeCr.toFixed(2)), threshold: 1.45 });
       }
     }
   }
@@ -1170,8 +1193,8 @@ export async function runCapture(opts) {
             file: opts.target, viewport: vpTag, selector: nt.selector,
             detail: `${vpTag} 非文本边界或图形线条偏淡（${nt.kind}）：${nt.selector} = ${nt.ratio}:1 < ${nt.threshold}:1（易融进背景）`,
             fixHint: nt.kind === 'form-control'
-              ? '依据 WCAG 1.4.11 适当加深表单输入框边线或填充对比度（目标 >= 3.0:1，最低 >= 1.45:1）'
-              : '暗底 SVG 结构线建议 >= 1.25px 且 >= rgba(255,255,255,0.22)，描边按钮边框提升清晰度'
+              ? '依据 WCAG 1.4.11 适当加深表单输入框边线或填充对比度（目标 >= 3.0:1，底线 >= 1.35:1）'
+              : '暗底 SVG 结构线建议 >= 1.25px 且 >= rgba(255,255,255,0.22)，描边/影环按钮边界对比度 >= 1.45:1'
           }));
         }
         for (const pi of (m.perceptualIssues || []).slice(0, 4)) {

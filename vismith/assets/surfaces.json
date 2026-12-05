@@ -20,7 +20,7 @@
         "allows_framed_shadow": false
       },
       "a11y_guardrails": [
-        "输入框与描边按钮保持清晰边界（V-07 >= 1.45:1，表单目标 >= 3:1）",
+        "描边按钮保持清晰边界（V-07 >= 1.45:1），表单控件边界底线 >= 1.35:1、目标 >= 3.0:1",
         "严禁卡片套卡片与无意义实色边框叠厚重投影"
       ],
       "recommended_palettes": ["swiss-mono", "warm-studio", "fintech-cool", "graphite-console", "dimmed-slate"]
@@ -45,7 +45,7 @@
       "a11y_guardrails": [
         "正文与数字墨阶必须 >= 7:1（深炭/深海蓝字），禁止灰字配灰底",
         "主 CTA 与激活态必须给清晰高对比信号色，不能只靠微弱阴影区隔状态",
-        "输入框与次级按钮务必补 1px 清晰可辨微边框（或明显凹槽边）并保留高对比 :focus-visible 焦点环",
+        "输入框与次级按钮务必补 1px 清晰可辨微边框或有效深色阴影轮廓（V-07 描边按钮 >= 1.45:1，表单底线 >= 1.35:1 / 目标 >= 3.0:1），并保留高对比 :focus-visible 焦点环",
         "卡片间距留足 >= 20px 以防双向大阴影互相粘连"
       ],
       "recommended_palettes": ["fintech-cool", "warm-studio", "gallery-stone", "archival-ink"]
@@ -92,7 +92,7 @@
       },
       "a11y_guardrails": [
         "玻璃面板不透明度不得低于 0.52（浅玻璃）或 0.62（暗玻璃），保证其上所有文字在任意光斑位置均 >= 4.5:1",
-        "输入框与次级按钮增加清晰的深色微边框（rgba(15,23,42,0.22–0.28)），避免白边融进亮背景"
+        "输入框与次级按钮增加清晰的深色微边框（V-07 描边按钮 >= 1.45:1，表单底线 >= 1.35:1 / 目标 >= 3.0:1，如浅玻璃配 rgba(15,23,42,0.28–0.48)），避免白边融进亮背景"
       ],
       "recommended_palettes": ["flagship-platinum", "fintech-cool", "electric-indigo", "cobalt-clarity", "dimmed-slate", "cobalt-noir"]
     },
@@ -138,7 +138,7 @@
       },
       "a11y_guardrails": [
         "文字必须深沉清晰（如深靛黑 #1E1B4B），严禁用浅马卡龙色写正文",
-        "输入框与次级按钮补 1.5px 柔色实边（>= 1.8:1），弥补软胶投影边界偏柔的问题"
+        "次级描边按钮补 1.5px 柔色实边或有效阴影轮廓（V-07 >= 1.45:1），输入框边界底线 >= 1.35:1、目标 >= 3.0:1，弥补软胶投影边界偏柔的问题"
       ],
       "recommended_palettes": ["electric-indigo", "studio-aubergine", "crisp-coral", "fresh-lime"]
     },
@@ -161,7 +161,7 @@
       },
       "a11y_guardrails": [
         "彩卡底色保持高明度低彩度（类似染纸），保证深炭墨字在每张卡纸上均 >= 7:1",
-        "输入框与次级按钮给清晰纸边描线（>= 1.5px #BCAE96），保证表单可识别"
+        "次级按钮给清晰纸边描线（>= 1.5px，V-07 >= 1.45:1），输入框边界底线 >= 1.35:1、目标 >= 3.0:1（深卡纸边线如 #8C7B63），保证表单可识别"
       ],
       "recommended_palettes": ["literary-parchment", "warm-studio", "botanical-paper", "gallery-stone"]
     },
