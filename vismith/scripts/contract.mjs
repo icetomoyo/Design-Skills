@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import { walkFiles, readText } from './lib/fsutil.mjs';
 import { SKILL_ROOT, runMain } from './lib/cli.mjs';
 import { extractTailwindTheme, extractCssTheme } from './lib/twtheme.mjs';
-import { parseDesignMd, exportDesignMd } from './lib/designmd.mjs';
+import { parseDesignMd, exportDesignMd, formatInvariant } from './lib/designmd.mjs';
 
 const SCHEMA_PATH = path.join(SKILL_ROOT, 'assets', 'contract.schema.json');
 const TEMPLATE_PATH = path.join(SKILL_ROOT, 'assets', 'templates', 'contract.template.json');
@@ -251,7 +251,7 @@ async function cmdExtract(dir, outFile, designMdPath) {
   for (const f of files.slice(0, 400)) read.push({ rel: f.rel, text: await readText(f.path) });
   const draft = {
     version: 1,
-    meta: { product_type: '', audience: '', scenarios: [] },
+    meta: { product_type: 'saas-dashboard', audience: '', scenarios: [] },
     brand: { personality: [], references: [] },
     style: { direction: '', do_not: [] },
     tokens: { colors: {}, typography: { body: '', display: '', scale: [] }, spacing: { base: 4, scale: [] }, radius: {}, shadow: {} },
@@ -275,14 +275,19 @@ async function cmdExtract(dir, outFile, designMdPath) {
   if (dmdFile) {
     const mdText = await readText(dmdFile);
     const parsed = parseDesignMd(mdText);
+    if (parsed.product_type) draft.meta.product_type = parsed.product_type;
+    if (parsed.audience) draft.meta.audience = parsed.audience;
     if (parsed.title) draft.brand.references.push(parsed.title);
     if (parsed.direction) draft.style.direction = parsed.direction;
+    if (parsed.surface) draft.style.surface = parsed.surface;
     if (parsed.do_not.length) draft.style.do_not = parsed.do_not;
     if (parsed.invariants.length) draft.invariants = parsed.invariants;
     if (Object.keys(parsed.colors).length) draft.tokens.colors = Object.assign({}, draft.tokens.colors, parsed.colors);
     if (parsed.typography.body) draft.tokens.typography.body = parsed.typography.body;
     if (parsed.typography.display) draft.tokens.typography.display = parsed.typography.display;
     if (parsed.typography.scale.length) draft.tokens.typography.scale = parsed.typography.scale;
+    if (parsed.spacing && parsed.spacing.base) draft.tokens.spacing.base = parsed.spacing.base;
+    if (parsed.spacing && Array.isArray(parsed.spacing.scale) && parsed.spacing.scale.length) draft.tokens.spacing.scale = parsed.spacing.scale;
     if (Object.keys(parsed.radius).length) draft.tokens.radius = parsed.radius;
     if (Object.keys(parsed.shadow).length) draft.tokens.shadow = parsed.shadow;
     draft.provenance.note = 'extracted from DESIGN.md (' + path.basename(dmdFile) + ')';
@@ -385,7 +390,7 @@ async function cmdMap(file, page) {
   lines.push(`Product: ${meta.product_type || '-'} | Audience: ${meta.audience || '-'}`);
   if (data.style && data.style.direction) lines.push(`Direction: ${String(data.style.direction).replace(/\s+/g, ' ').slice(0, 220)}`);
   if (data.style && data.style.surface) lines.push(`Surface Grammar: ${data.style.surface}`);
-  if (Array.isArray(data.invariants) && data.invariants.length) lines.push(`Invariants: ${data.invariants.slice(0, 6).join(' ; ')}`);
+  if (Array.isArray(data.invariants) && data.invariants.length) lines.push(`Invariants: ${data.invariants.slice(0, 6).map(formatInvariant).join(' ; ')}`);
   const c = (data.tokens && data.tokens.colors) || {};
   const roleKeys = ['surface', 'surface_page', 'background', 'primary', 'accent', 'text_on_primary', 'success', 'warning', 'danger', 'neutrals'];
   const picked = roleKeys.filter((k) => c[k] !== undefined).map((k) => `${k}=${Array.isArray(c[k]) ? c[k].slice(0, 4).join('/') : c[k]}`);

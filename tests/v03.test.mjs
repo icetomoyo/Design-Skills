@@ -377,7 +377,7 @@ Quiet architectural workbench built on cool stone surfaces and crisp 1px hairlin
     assert.equal(draft.tokens.typography.display, 'Newsreader');
     assert.equal(draft.tokens.typography.body, 'Inter');
     assert.deepEqual(draft.tokens.typography.scale, [13, 16, 48]);
-    assert.ok(draft.invariants.some((x) => /5%/.test(x)));
+    assert.ok(draft.invariants.some((x) => typeof x === 'object' && x.id && x.type && /5%/.test(x.description)));
     assert.ok(draft.style.do_not.some((x) => /purple-blue/i.test(x)));
 
     const outMd = path.join(dir, 'EXPORTED.md');
