@@ -1457,6 +1457,7 @@ ${DOM_COLOR_HELPERS}
     const r = el.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   };
+  const finiteDelta = (a, b) => (Number.isFinite(a) && Number.isFinite(b) ? Math.abs(a - b) : 0);
   const collectSiblings = (el) => {
     const pickFromParent = (target, parent) => {
       if (!parent || parent.nodeType !== 1) return [];
@@ -1535,8 +1536,8 @@ ${DOM_COLOR_HELPERS}
       current = {
         item,
         self: {
-          ow: el.offsetWidth,
-          oh: el.offsetHeight,
+          ow: Number.isFinite(el.offsetWidth) ? el.offsetWidth : null,
+          oh: Number.isFinite(el.offsetHeight) ? el.offsetHeight : null,
           rect: { x: r.x, y: r.y, width: r.width, height: r.height },
           transform: cs.transform || 'none'
         },
@@ -1554,19 +1555,24 @@ ${DOM_COLOR_HELPERS}
           const el = item.el;
           if (!el.isConnected) { resolve({ checked: false, issue: null }); return; }
           finishTransitions([el, el.parentElement, ...beforeSibs.map((s) => s.el)]);
-          void el.offsetWidth;
+          if (Number.isFinite(el.offsetWidth)) void el.offsetWidth;
+          else void document.documentElement.offsetHeight;
           const afterCs = getComputedStyle(el);
           const afterRect = snapRect(el);
           const afterTransform = afterCs.transform || 'none';
           const transformChanged = beforeSelf.transform !== afterTransform;
 
-          let selfDw = Math.abs(el.offsetWidth - beforeSelf.ow);
-          let selfDh = Math.abs(el.offsetHeight - beforeSelf.oh);
+          let selfDw = (beforeSelf.ow !== null && Number.isFinite(el.offsetWidth))
+            ? Math.abs(el.offsetWidth - beforeSelf.ow)
+            : 0;
+          let selfDh = (beforeSelf.oh !== null && Number.isFinite(el.offsetHeight))
+            ? Math.abs(el.offsetHeight - beforeSelf.oh)
+            : 0;
           if (!transformChanged) {
-            selfDw = Math.max(selfDw, Math.abs(afterRect.width - beforeSelf.rect.width));
-            selfDh = Math.max(selfDh, Math.abs(afterRect.height - beforeSelf.rect.height));
+            selfDw = Math.max(selfDw, finiteDelta(afterRect.width, beforeSelf.rect.width));
+            selfDh = Math.max(selfDh, finiteDelta(afterRect.height, beforeSelf.rect.height));
           }
-          const selfShift = Math.max(selfDw, selfDh);
+          const selfShift = Math.max(0, selfDw, selfDh);
 
           let sibShift = 0;
           let shiftedSib = '';
@@ -1574,12 +1580,12 @@ ${DOM_COLOR_HELPERS}
             if (!sb.el.isConnected) continue;
             const ar = snapRect(sb.el);
             const d = Math.max(
-              Math.abs(ar.x - sb.rect.x),
-              Math.abs(ar.y - sb.rect.y),
-              Math.abs(ar.width - sb.rect.width),
-              Math.abs(ar.height - sb.rect.height)
+              finiteDelta(ar.x, sb.rect.x),
+              finiteDelta(ar.y, sb.rect.y),
+              finiteDelta(ar.width, sb.rect.width),
+              finiteDelta(ar.height, sb.rect.height)
             );
-            if (d > sibShift) {
+            if (Number.isFinite(d) && d > sibShift) {
               sibShift = d;
               shiftedSib = sb.selector;
             }
@@ -1587,7 +1593,7 @@ ${DOM_COLOR_HELPERS}
 
           const maxShift = Math.max(selfShift, sibShift);
           let issue = null;
-          if (maxShift >= 1.0 && !seenIssues.has(item.selector)) {
+          if (Number.isFinite(maxShift) && maxShift >= 1.0 && !seenIssues.has(item.selector)) {
             seenIssues.add(item.selector);
             const parts = [];
             if (selfShift >= 1.0) parts.push('自身布局尺寸变化 ' + selfShift.toFixed(1) + 'px');

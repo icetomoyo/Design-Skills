@@ -672,40 +672,48 @@ async function loadContractForExport(file) {
   return { data, surface };
 }
 
-async function cmdExportTokens(file, format, outFile) {
-  const fmt = format === undefined ? 'dtcg' : String(format).trim().toLowerCase();
-  if (!TOKEN_EXPORT_FORMATS.includes(fmt)) {
-    console.error('不支持的令牌导出格式 "' + fmt + '"（可选 --format：' + TOKEN_EXPORT_FORMATS.join(' | ') + '）');
+async function runContractExport(file, format, outFile, {
+  defaultFormat,
+  allowedFormats,
+  invalidFormatPrefix,
+  outputLabel,
+  render
+}) {
+  const fmt = format === undefined ? defaultFormat : String(format).trim().toLowerCase();
+  if (!allowedFormats.includes(fmt)) {
+    console.error(`${invalidFormatPrefix} "${fmt}"（可选 --format：${allowedFormats.join(' | ')}）`);
     process.exit(2);
   }
   const { data, surface } = await loadContractForExport(file);
-  const output = formatContractDtcg(data, { surface });
+  const output = render(data, { format: fmt, surface });
   if (outFile) {
     await fs.mkdir(path.dirname(path.resolve(outFile)), { recursive: true });
     await fs.writeFile(outFile, output, 'utf8');
-    console.log('已导出设计令牌（' + fmt + '）：' + outFile);
+    console.log(`${outputLabel}（${fmt}）：${outFile}`);
   } else {
     process.stdout.write(output);
   }
   return 0;
 }
 
+async function cmdExportTokens(file, format, outFile) {
+  return runContractExport(file, format, outFile, {
+    defaultFormat: 'dtcg',
+    allowedFormats: TOKEN_EXPORT_FORMATS,
+    invalidFormatPrefix: '不支持的令牌导出格式',
+    outputLabel: '已导出设计令牌',
+    render: (data, { surface }) => formatContractDtcg(data, { surface })
+  });
+}
+
 async function cmdExportCss(file, format, outFile) {
-  const fmt = format === undefined ? 'css' : String(format).trim().toLowerCase();
-  if (!EXPORT_FORMATS.includes(fmt)) {
-    console.error('不支持的导出格式 "' + fmt + '"（可选 --format：' + EXPORT_FORMATS.join(' | ') + '）');
-    process.exit(2);
-  }
-  const { data, surface } = await loadContractForExport(file);
-  const output = exportContractCss(data, { format: fmt, surface });
-  if (outFile) {
-    await fs.mkdir(path.dirname(path.resolve(outFile)), { recursive: true });
-    await fs.writeFile(outFile, output, 'utf8');
-    console.log('已导出样式（' + fmt + '）：' + outFile);
-  } else {
-    process.stdout.write(output);
-  }
-  return 0;
+  return runContractExport(file, format, outFile, {
+    defaultFormat: 'css',
+    allowedFormats: EXPORT_FORMATS,
+    invalidFormatPrefix: '不支持的导出格式',
+    outputLabel: '已导出样式',
+    render: (data, { format: fmt, surface }) => exportContractCss(data, { format: fmt, surface })
+  });
 }
 
 async function cmdShow(file, section) {
@@ -763,23 +771,18 @@ async function main() {
   if (cmd === 'init') return cmdInit(get('--dir') || '.', argv.includes('--force'), get('--palette'), get('--surface'), get('--typography'), getFlagVal('--product-type'));
   if (cmd === 'extract') return cmdExtract(get('--dir') || '.', get('--out'), get('--design-md'));
   if (cmd === 'export-md' && argv[1]) return cmdExportMd(argv[1], get('--out'));
-  if (cmd === 'export-tokens') {
+  const dispatchExport = (usageHint, fn) => {
     if (!argv[1] || argv[1].startsWith('--')) {
-      console.error('缺少契约文件路径：node scripts/contract.mjs export-tokens <contract.json> [--format dtcg] [--out <tokens.json>]');
+      console.error(`缺少契约文件路径：${usageHint}`);
       return 2;
     }
-    const fmtFlagIdx = argv.indexOf('--format');
-    const fmtVal = fmtFlagIdx >= 0 ? (argv[fmtFlagIdx + 1] && !argv[fmtFlagIdx + 1].startsWith('--') ? argv[fmtFlagIdx + 1] : '') : undefined;
-    return cmdExportTokens(argv[1], fmtVal, get('--out'));
+    return fn(argv[1], getFlagVal('--format'), get('--out'));
+  };
+  if (cmd === 'export-tokens') {
+    return dispatchExport('node scripts/contract.mjs export-tokens <contract.json> [--format dtcg] [--out <tokens.json>]', cmdExportTokens);
   }
   if (cmd === 'export-css') {
-    if (!argv[1] || argv[1].startsWith('--')) {
-      console.error('缺少契约文件路径：node scripts/contract.mjs export-css <contract.json> [--format css|tailwind-v4|tailwind-v3|dtcg] [--out <path>]');
-      return 2;
-    }
-    const fmtFlagIdx = argv.indexOf('--format');
-    const fmtVal = fmtFlagIdx >= 0 ? (argv[fmtFlagIdx + 1] && !argv[fmtFlagIdx + 1].startsWith('--') ? argv[fmtFlagIdx + 1] : '') : undefined;
-    return cmdExportCss(argv[1], fmtVal, get('--out'));
+    return dispatchExport('node scripts/contract.mjs export-css <contract.json> [--format css|tailwind-v4|tailwind-v3|dtcg] [--out <path>]', cmdExportCss);
   }
   if (cmd === 'show' && argv[1]) return cmdShow(argv[1], get('--section'));
   if (cmd === 'map' && argv[1]) return cmdMap(argv[1], get('--page'));

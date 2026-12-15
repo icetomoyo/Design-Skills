@@ -6,7 +6,7 @@ product_types: [admin-console, saas-dashboard, consumer-app, marketing-site]
 tech_stacks: [html, react, vue]
 kind: principle
 source: upstream:ui-ux-pro-max#d643997 (MIT)
-scope_note: 录入效率与输入法层；表单布局与校验时机基础见 forms-ux
+scope_note: 录入效率与输入法层；表单布局与校验时机基础见 forms-ux，错误生命周期、防丢数据与 Undo/Modal 焦点见 uu-forms-errors
 ---
 
 - 输入类型用对：email/tel/url 触发正确键盘与原生校验；纯数字输入配 inputmode（decimal 等）并慎用 type=number（长数字步进/前导零陷阱）

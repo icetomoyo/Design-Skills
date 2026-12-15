@@ -5,12 +5,19 @@
 //   - tailwind-v3: module.exports theme.extend snippet + companion :root & :focus-visible CSS comment block
 import { toOklch } from './colors.mjs';
 import { exportContractDtcg, formatContractDtcg, TOKEN_EXPORT_FORMATS } from './dtcg-export.mjs';
+import {
+  DEFAULT_BODY_FONT,
+  toKebab,
+  flattenColors,
+  isDarkColor,
+  deriveSpacingScale,
+  extractRadiusEntries
+} from './token-utils.mjs';
 
 export { exportContractDtcg, formatContractDtcg, TOKEN_EXPORT_FORMATS };
 
 export const EXPORT_FORMATS = ['css', 'tailwind-v4', 'tailwind-v3', 'dtcg'];
 
-const DEFAULT_BODY_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
 const DEFAULT_MONO_FONT = '"Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace';
 const DEFAULT_MOTION = {
   duration_ms: 150,
@@ -20,59 +27,6 @@ const DEFAULT_MOTION = {
 
 const RAW_COLOR_RE = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]+\)|hsla?\([^)]+\)/g;
 const ACCENT_FALLBACK_RE = /var\(\s*--color-accent\s*,\s*(?:#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)|hsla?\([^)]+\))\s*\)/gi;
-
-function toKebab(key) {
-  return String(key || '')
-    .trim()
-    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-    .replace(/[^A-Za-z0-9-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .toLowerCase();
-}
-
-function formatPx(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) return `${value}px`;
-  const s = String(value ?? '').trim();
-  if (/^-?\d+(?:\.\d+)?$/.test(s)) return `${s}px`;
-  return s;
-}
-
-function flattenColors(colorsObj) {
-  const entries = [];
-  if (!colorsObj || typeof colorsObj !== 'object') return entries;
-
-  const visit = (prefix, val) => {
-    if (typeof val === 'string' && val.trim()) {
-      entries.push([prefix, val.trim()]);
-    } else if (Array.isArray(val)) {
-      const base = prefix === 'neutrals' ? 'neutral' : prefix === 'chart-series' ? 'chart' : prefix;
-      val.forEach((item, idx) => {
-        if (typeof item === 'string' && item.trim()) {
-          entries.push([`${base}-${idx + 1}`, item.trim()]);
-        }
-      });
-    } else if (val && typeof val === 'object') {
-      for (const [subKey, subVal] of Object.entries(val)) {
-        const sub = toKebab(subKey);
-        if (!sub) continue;
-        visit(prefix ? `${prefix}-${sub}` : sub, subVal);
-      }
-    }
-  };
-
-  for (const [k, v] of Object.entries(colorsObj)) {
-    const key = toKebab(k);
-    if (!key) continue;
-    visit(key, v);
-  }
-  return entries;
-}
-
-function isDarkColor(raw) {
-  const o = raw ? toOklch(raw) : null;
-  return !!(o && o.L < 0.4);
-}
 
 function mixTargetFor(raw) {
   const o = raw ? toOklch(raw) : null;
@@ -124,31 +78,10 @@ function normalizeModel(contract, surface) {
     : [];
 
   // Spacing
-  const sp = tokens.spacing || {};
-  const spaceBase = typeof sp.base === 'number' && sp.base > 0 ? sp.base : 4;
-  const rawSpaceScale = Array.isArray(sp.scale)
-    ? sp.scale.filter((n) => typeof n === 'number' && Number.isFinite(n) && n > 0)
-    : [];
-  const spaceEntries = [];
-  const usedSpaceKeys = new Set();
-  for (const n of rawSpaceScale) {
-    const ratio = n / spaceBase;
-    let key = Number.isInteger(ratio) ? String(ratio) : `${String(n).replace('.', '_')}px`;
-    if (usedSpaceKeys.has(key)) key = `${n}px`;
-    usedSpaceKeys.add(key);
-    spaceEntries.push([key, `${n}px`]);
-  }
+  const { base: spaceBase, entries: spaceEntries } = deriveSpacingScale(tokens.spacing);
 
   // Radius
-  const radiusEntries = [];
-  if (tokens.radius && typeof tokens.radius === 'object') {
-    for (const [k, v] of Object.entries(tokens.radius)) {
-      const key = toKebab(k);
-      if (key && v !== undefined && v !== null && String(v).trim() !== '') {
-        radiusEntries.push([key, formatPx(v)]);
-      }
-    }
-  }
+  const radiusEntries = extractRadiusEntries(tokens.radius);
 
   // Shadow
   const shadowEntries = [];

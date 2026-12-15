@@ -14,15 +14,18 @@ original work in this repository.
 
 - ui-ux-pro-max-skill
   (https://github.com/nextlevelbuilder/ui-ux-pro-max-skill): Copyright (c) 2024
-  Next Level Builder. MIT License, text below.
+  Next Level Builder. MIT License, text below. Adapted entries (including
+  v0.5.0 form-error UX and CJK script-variant rules verified at commit 8b1c526)
+  are registered in vismith/assets/knowledge/SOURCES.md.
 
 - hallmark (https://github.com/Nutlope/hallmark): Copyright (c) 2026 Hallmark
   contributors. MIT License, text below.
 
 - unslop (https://github.com/heydamir/unslop), by Damir Sokolovsky
   (@heydamir), Creative Commons Attribution 4.0 International (CC BY 4.0,
-  https://creativecommons.org/licenses/by/4.0/). Adapted entries carry an
-  attribution line and are marked as modified.
+  https://creativecommons.org/licenses/by/4.0/). Adapted entries (including
+  v0.5.0 CJK typography and Hebrew RTL updates verified at commit 896748a)
+  carry an attribution line and are marked as modified.
 
 - impeccable (https://github.com/pbakaus/impeccable), Copyright 2025 Paul
   Bakaus, Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0): its
@@ -33,15 +36,22 @@ original work in this repository.
   License 2.0 text for that material is included in full at
   licenses/Apache-2.0.txt (the upstream LICENSE file, verbatim).
 
-- Mechanism references (no text copied; see docs/research/): the direction
-  roll (the script only assigns rank 3 or later, so the two candidates the
-  model ranks first are never assigned) and the rut-slot calibration follow
-  impeccable (Apache-2.0, Paul Bakaus: skill/reference/new-work-world.md,
-  crates/context/src/concept_seed.rs); the named-look test (paper x accent x
+- Mechanism references (no text copied; see docs/research/ and
+  docs/features/v0.5.0.md): the direction roll (the script only assigns rank 3
+  or later, so the two candidates the model ranks first are never assigned) and
+  the rut-slot calibration follow impeccable (Apache-2.0, Paul Bakaus:
+  skill/reference/new-work-world.md, crates/context/src/concept_seed.rs);
+  v0.5.0 mechanisms including hover-layout-shift detection (CHK-15 / V-12),
+  side-tab border-radius boundary exemption (CHK-13), closed <dialog> /
+  <template> / hidden-ancestor broken-image exemption (V-04), browser native
+  surface theming, and factual-copy preservation discipline follow impeccable
+  (Apache-2.0, commit fb9c4bb); the named-look test (paper x accent x
   display-face thresholds and fix order) follows hallmark (MIT, Hallmark
   contributors: references/gates.md, gate 65); the "template look" group and
   the product-name swap test follow unslop (CC BY 4.0: references/signs.md;
-  SKILL.md).
+  SKILL.md; CJK and Hebrew RTL updates at commit 896748a); CJK script-variant
+  and form-error lifecycle principles also reference ui-ux-pro-max-skill (MIT,
+  commit 8b1c526).
 
 MIT License (applies to the ui-ux-pro-max-skill and hallmark material above)
 

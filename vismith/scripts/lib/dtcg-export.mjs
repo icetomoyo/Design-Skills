@@ -1,64 +1,16 @@
 // Vismith - Zero-dependency W3C Design Tokens Community Group (DTCG) exporter (v0.5 #6).
 // Compiles .vismith/contract.json + optional surfaces.json v2 object into a W3C DTCG JSON document.
-import { toOklch } from './colors.mjs';
+import {
+  DEFAULT_BODY_FONT,
+  toKebab,
+  flattenColors,
+  isDarkColor,
+  deriveSpacingScale,
+  extractRadiusEntries
+} from './token-utils.mjs';
 
 export const DTCG_SCHEMA = 'https://design-tokens.org/schema.json';
 export const TOKEN_EXPORT_FORMATS = ['dtcg'];
-
-const DEFAULT_BODY_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
-
-function toKebab(key) {
-  return String(key || '')
-    .trim()
-    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-    .replace(/[^A-Za-z0-9-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .toLowerCase();
-}
-
-function formatPx(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) return `${value}px`;
-  const s = String(value ?? '').trim();
-  if (/^-?\d+(?:\.\d+)?$/.test(s)) return `${s}px`;
-  return s;
-}
-
-function flattenColors(colorsObj) {
-  const entries = [];
-  if (!colorsObj || typeof colorsObj !== 'object') return entries;
-
-  const visit = (prefix, val) => {
-    if (typeof val === 'string' && val.trim()) {
-      entries.push([prefix, val.trim()]);
-    } else if (Array.isArray(val)) {
-      const base = prefix === 'neutrals' ? 'neutral' : prefix === 'chart-series' ? 'chart' : prefix;
-      val.forEach((item, idx) => {
-        if (typeof item === 'string' && item.trim()) {
-          entries.push([`${base}-${idx + 1}`, item.trim()]);
-        }
-      });
-    } else if (val && typeof val === 'object') {
-      for (const [subKey, subVal] of Object.entries(val)) {
-        const sub = toKebab(subKey);
-        if (!sub) continue;
-        visit(prefix ? `${prefix}-${sub}` : sub, subVal);
-      }
-    }
-  };
-
-  for (const [k, v] of Object.entries(colorsObj)) {
-    const key = toKebab(k);
-    if (!key) continue;
-    visit(key, v);
-  }
-  return entries;
-}
-
-function isDarkColor(raw) {
-  const o = raw ? toOklch(raw) : null;
-  return !!(o && o.L < 0.4);
-}
 
 function extractPaletteId(contract) {
   const note = contract && contract.provenance && typeof contract.provenance.note === 'string'
@@ -147,32 +99,17 @@ export function exportContractDtcg(contract, opts = {}) {
   });
 
   // Dimension: spacing & radius
-  const sp = (tokens.spacing && typeof tokens.spacing === 'object') ? tokens.spacing : {};
-  const spaceBase = typeof sp.base === 'number' && Number.isFinite(sp.base) && sp.base > 0 ? sp.base : 4;
-  const rawSpaceScale = Array.isArray(sp.scale)
-    ? sp.scale.filter((n) => typeof n === 'number' && Number.isFinite(n) && n > 0)
-    : [];
-
+  const { base: spaceBase, entries: spaceEntries } = deriveSpacingScale(tokens.spacing, { reservedKeys: ['base'] });
   const spacing = {
     base: { $type: 'dimension', $value: `${spaceBase}px` }
   };
-  const usedSpaceKeys = new Set(['base']);
-  for (const n of rawSpaceScale) {
-    const ratio = n / spaceBase;
-    let key = Number.isInteger(ratio) ? String(ratio) : `${String(n).replace('.', '_')}px`;
-    if (usedSpaceKeys.has(key)) key = `${n}px`;
-    usedSpaceKeys.add(key);
-    spacing[key] = { $type: 'dimension', $value: `${n}px` };
+  for (const [key, val] of spaceEntries) {
+    spacing[key] = { $type: 'dimension', $value: val };
   }
 
   const radius = {};
-  if (tokens.radius && typeof tokens.radius === 'object' && !Array.isArray(tokens.radius)) {
-    for (const [k, v] of Object.entries(tokens.radius)) {
-      const key = toKebab(k);
-      if (key && v !== undefined && v !== null && String(v).trim() !== '') {
-        radius[key] = { $type: 'dimension', $value: formatPx(v) };
-      }
-    }
+  for (const [key, val] of extractRadiusEntries(tokens.radius)) {
+    radius[key] = { $type: 'dimension', $value: val };
   }
 
   // Shadow: contract tokens.shadow + optional surface.css_tokens shadows

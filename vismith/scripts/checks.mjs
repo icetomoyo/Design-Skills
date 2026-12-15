@@ -1291,6 +1291,14 @@ function ruleCHK15(ctx) {
     for (const blk of parsedBlocks) {
       const interactiveParts = blk.parts.filter((p) => INTERACTIVE_PSEUDO_RE.test(p));
       if (!interactiveParts.length) continue;
+      const baseEntries = [];
+      for (const part of interactiveParts) {
+        const baseSel = normalizeCssSelector(part.replace(INTERACTIVE_PSEUDO_STRIP_RE, ''));
+        const base = baseSel ? baseMap.get(baseSel) : null;
+        if (!isOutOfFlowPseudo(part, base)) baseEntries.push({ part, baseSel, base });
+      }
+      if (!baseEntries.length) continue;
+
       const offenders = [];
       const seenProps = new Set();
 
@@ -1299,34 +1307,21 @@ function ruleCHK15(ctx) {
         let shifted = false;
         const bw = parseBorderDeclWidths(prop, val, vars);
         if (bw) {
-          for (const part of interactiveParts) {
-            const baseSel = normalizeCssSelector(part.replace(INTERACTIVE_PSEUDO_STRIP_RE, ''));
-            const base = baseSel ? baseMap.get(baseSel) : null;
-            if (isOutOfFlowPseudo(part, base)) continue;
-            for (const [side, hoverW] of Object.entries(bw)) {
-              const baseW = (base && base.borders && base.borders[side]) || '0';
-              if (hoverW !== baseW) { shifted = true; break; }
-            }
-            if (shifted) break;
-          }
+          const bwEntries = Object.entries(bw);
+          shifted = baseEntries.some(({ base }) =>
+            bwEntries.some(([side, hoverW]) => hoverW !== ((base && base.borders && base.borders[side]) || '0'))
+          );
         } else if (BOX_SPACING_PROP_RE.test(prop) || SIZE_PROP_RE.test(prop)) {
           const normVal = val.replace(/\s+/g, ' ').toLowerCase();
-          for (const part of interactiveParts) {
-            const baseSel = normalizeCssSelector(part.replace(INTERACTIVE_PSEUDO_STRIP_RE, ''));
-            const base = baseSel ? baseMap.get(baseSel) : null;
-            if (isOutOfFlowPseudo(part, base)) continue;
-            if (!base || base.props.get(prop) !== normVal) { shifted = true; break; }
-          }
+          shifted = baseEntries.some(({ base }) => !base || base.props.get(prop) !== normVal);
         } else if (prop === 'font-weight') {
           const hw = parseFontWeight(val, vars);
           if (hw !== null && hw >= 600) {
-            for (const part of interactiveParts) {
-              const baseSel = normalizeCssSelector(part.replace(INTERACTIVE_PSEUDO_STRIP_RE, ''));
-              const base = baseSel ? baseMap.get(baseSel) : null;
-              if (isOutOfFlowPseudo(part, base) || isFixedCenteredBase(base)) continue;
+            shifted = baseEntries.some(({ base }) => {
+              if (isFixedCenteredBase(base)) return false;
               const baseW = base && base.fontWeight !== null ? base.fontWeight : 400;
-              if (hw > baseW) { shifted = true; break; }
-            }
+              return hw > baseW;
+            });
           }
         }
         if (shifted) {

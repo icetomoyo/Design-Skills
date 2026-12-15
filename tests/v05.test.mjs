@@ -241,6 +241,19 @@ test('v0.5 #2: SOURCES.md 登记与 uu-forms-errors / craft-floor-visual 核心�
   ]) {
     assert.ok(cf.includes(kw), `craft-floor-visual.md 缺少关键条款：${kw}`);
   }
+
+  // uu-forms-efficiency.md scope_note 双向互指 uu-forms-errors 且远小于 3072 B
+  const effPath = path.join(KNOWLEDGE, 'uu-forms-efficiency.md');
+  const effStat = await fs.stat(effPath);
+  const eff = await fs.readFile(effPath, 'utf8');
+  assert.ok(effStat.size > 0 && effStat.size <= 3072, `uu-forms-efficiency.md 超出 3072 B：${effStat.size}`);
+  assert.match(eff, /^scope_note:.*uu-forms-errors/m, 'uu-forms-efficiency.md scope_note 应回指 uu-forms-errors');
+
+  // 根目录 NOTICE 补齐 v0.5.0 上游机制参考与基准 commit
+  const notice = await fs.readFile(path.join(ROOT, 'NOTICE'), 'utf8');
+  for (const kw of ['fb9c4bb', '896748a', '8b1c526', 'hover-layout-shift', 'side-tab', '<dialog>', '<template>']) {
+    assert.ok(notice.includes(kw), `NOTICE 缺少 v0.5.0 上游机制参考关键字：${kw}`);
+  }
 });
 
 // ---------------- v0.5 #3：修复 V-04 隐藏坏图与 CHK-13 引用线误报 ----------------
@@ -661,6 +674,105 @@ test('v0.5 #5: Seam 3 — capture.mjs V-12 零误报（安全视觉样式、tran
   assert.equal(v12.length, 0, `安全悬停样式与隐藏按钮不应误报 V-12：${JSON.stringify(v12)}`);
   const v10 = data.findings.filter((f) => f.id === 'V-10');
   assert.equal(v10.length, 0, `V-12 悬停探针不应干扰后续 V-10 焦点探针：${JSON.stringify(v10)}`);
+});
+
+test('v0.5 #5: Seam 3 — capture.mjs V-12 对 SVG <a href> / [role="button"] 悬停永不产生 NaN，能检出兄弟位移且安全悬停零误报', async (t) => {
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-v12-svg-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  // 1. 反例：SVG [role="button"]（悬停同时改 transform 与 margin-right，测试 offsetWidth=undefined 不会算出 NaN 吞掉 sibShift）
+  //    以及 <svg><a href>（悬停触发父 SVG 外边距变化推动兄弟元素）
+  const svgShiftHtml = path.join(dir, 'svg-hover-shift.html');
+  await fs.writeFile(svgShiftHtml, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+    body { margin: 0; padding: 32px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; }
+    .row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .btn {
+      padding: 8px 16px; background: #0F172A; color: #FFFFFF; border: none; border-radius: 6px;
+      cursor: pointer; font-size: 14px;
+    }
+    .btn:focus-visible, .svg-btn:focus-visible, .svg-link:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+    .svg-btn { display: block; cursor: pointer; }
+    .svg-btn:hover { transform: translateY(-1px); margin-right: 16px; }
+    .svg-link-host { display: block; }
+    .svg-link-host:has(.svg-link:hover) { margin-right: 16px; }
+    .svg-link { cursor: pointer; }
+  </style></head><body>
+    <h1>V-12 SVG 悬停位移回归测试</h1>
+    <div class="row">
+      <svg class="svg-btn" role="button" tabindex="0" aria-label="SVG 图标按钮" width="44" height="44" viewBox="0 0 44 44">
+        <rect x="2" y="2" width="40" height="40" rx="8" fill="#0F172A"></rect>
+      </svg>
+      <button class="btn sib-after-svg-btn" type="button">SVG 按钮右侧兄弟</button>
+    </div>
+    <div class="row">
+      <svg class="svg-link-host" width="44" height="44" viewBox="0 0 44 44">
+        <a class="svg-link" href="#svg-doc" aria-label="SVG 链接">
+          <rect x="2" y="2" width="40" height="40" rx="8" fill="#1D4ED8"></rect>
+        </a>
+      </svg>
+      <button class="btn sib-after-svg-link" type="button">SVG 链接右侧兄弟</button>
+    </div>
+  </body></html>`, 'utf8');
+
+  const shiftRes = runScript('capture.mjs', [svgShiftHtml, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json']);
+  assert.equal(shiftRes.code, 0, shiftRes.stderr);
+  const shiftData = JSON.parse(shiftRes.stdout);
+  const shiftV12 = shiftData.findings.filter((f) => f.id === 'V-12');
+  const summary = shiftV12.map((f) => `${f.evidence.selector}:${f.evidence.detail}`).join(' | ');
+
+  assert.ok(shiftV12.length >= 2, `应检出 SVG [role="button"] 与 SVG <a href> 的 V-12 兄弟位移，实际：${summary}`);
+  for (const f of shiftV12) {
+    assert.equal(f.rule, 'hover-layout-shift');
+    assert.equal(f.severity, 'warning');
+    assert.equal(f.confidence, 'certain');
+    assert.doesNotMatch(f.evidence.detail, /NaN/i, `V-12 detail 不得出现 NaN：${f.evidence.detail}`);
+    assert.match(f.evidence.detail, /\d+(?:\.\d+)?px/, `应包含有效像素位移：${f.evidence.detail}`);
+  }
+  assert.ok(shiftV12.some((f) => /svg-btn/.test(f.evidence.selector)), `应检出 SVG [role="button"] 悬停兄弟位移：${summary}`);
+  assert.ok(shiftV12.some((f) => /svg-link/.test(f.evidence.selector)), `应检出 SVG <a href> 悬停兄弟位移：${summary}`);
+
+  // 2. 正例：安全 SVG 悬停（纯 transform/fill/opacity）零 V-12 误报且无 NaN
+  const svgSafeHtml = path.join(dir, 'svg-hover-safe.html');
+  await fs.writeFile(svgSafeHtml, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+    body { margin: 0; padding: 32px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; }
+    .row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .btn {
+      padding: 8px 16px; background: #0F172A; color: #FFFFFF; border: none; border-radius: 6px;
+      cursor: pointer; font-size: 14px;
+    }
+    .btn:focus-visible, .svg-safe-btn:focus-visible, .svg-safe-link:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+    .svg-safe-btn { display: block; cursor: pointer; }
+    .svg-safe-btn:hover { transform: scale(1.06); opacity: 0.85; }
+    .svg-safe-link { cursor: pointer; }
+    .svg-safe-link:hover rect { fill: #1E40AF; }
+  </style></head><body>
+    <h1>V-12 SVG 安全悬停测试</h1>
+    <div class="row">
+      <svg class="svg-safe-btn" role="button" tabindex="0" aria-label="安全 SVG 按钮" width="44" height="44" viewBox="0 0 44 44">
+        <rect x="2" y="2" width="40" height="40" rx="8" fill="#0F172A"></rect>
+      </svg>
+      <button class="btn" type="button">右侧兄弟 A</button>
+    </div>
+    <div class="row">
+      <svg width="44" height="44" viewBox="0 0 44 44">
+        <a class="svg-safe-link" href="#safe-svg" aria-label="安全 SVG 链接">
+          <rect x="2" y="2" width="40" height="40" rx="8" fill="#1D4ED8"></rect>
+        </a>
+      </svg>
+      <button class="btn" type="button">右侧兄弟 B</button>
+    </div>
+  </body></html>`, 'utf8');
+
+  const safeRes = runScript('capture.mjs', [svgSafeHtml, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json', '--strict']);
+  assert.equal(safeRes.code, 0, `安全 SVG 悬停页面 --strict 应退出码 0：${safeRes.stdout}\n${safeRes.stderr}`);
+  const safeData = JSON.parse(safeRes.stdout);
+  const safeV12 = safeData.findings.filter((f) => f.id === 'V-12');
+  assert.equal(safeV12.length, 0, `安全 SVG 悬停不应误报 V-12：${JSON.stringify(safeV12)}`);
 });
 
 // ---------------- v0.5 #6：W3C DTCG 设计令牌导出 ----------------
