@@ -15,7 +15,8 @@
 | slop-signs-visual | https://github.com/heydamir/unslop | 620163e | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | signs.md 视觉/图标/间距症状组改写为中文条目（有修改） | 2026-11-15 |
 | slop-signs-copy-hero | https://github.com/heydamir/unslop | 620163e | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | signs.md 文案/Hero 症状组改写（有修改） | 2026-11-15 |
 | tokens-starting-values | https://github.com/heydamir/unslop | 620163e | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | tokens.md 数值体系摘要改写；投入度四档定义译自 impeccable（https://github.com/pbakaus/impeccable，Paul Bakaus，Apache-2.0）skill/reference/new-work.md（均有修改） | 2026-11-29 |
-| rtl-basics | https://github.com/heydamir/unslop | 620163e | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | rtl.md 方向/图标/混排/排版规则改写（有修改） | 2026-11-15 |
+| rtl-basics | https://github.com/heydamir/unslop | 896748a | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | rtl.md 方向/图标/混排/阿拉伯语与希伯来语排版文案规则改写（有修改） | 2026-12-15 |
+| cjk-typography | https://github.com/heydamir/unslop | 896748a | CC-BY-4.0 | Damir Sokolovsky (@heydamir) | cjk.md 中日韩字族/字重/禁斜体/断行/标点规则改写，融合 ui-ux-pro-max-skill（MIT, 8b1c526）简繁脚本区分原则（有修改） | 2026-12-15 |
 | uu-navigation-web | url=https://github.com/nextlevelbuilder/ui-ux-pro-max-skill | commit=d643997 | MIT | Next Level Builder | ux-guidelines.csv Navigation 全部 6 行聚合改写为中文条目（有修改） | 2026-11-17 |
 | uu-mobile-web | url=https://github.com/nextlevelbuilder/ui-ux-pro-max-skill | commit=d643997 | MIT | Next Level Builder | ux-guidelines.csv Touch 6 行与 Responsive 8 行聚合改写为中文条目（有修改） | 2026-11-17 |
 | uu-action-feedback | url=https://github.com/nextlevelbuilder/ui-ux-pro-max-skill | commit=d643997 | MIT | Next Level Builder | ux-guidelines.csv Interaction/Feedback 中按钮与反馈相关 11 行聚合改写为中文条目（有修改） | 2026-11-17 |
