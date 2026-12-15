@@ -4,8 +4,11 @@
 //   - tailwind-v4: @theme (concrete tokens for twtheme.mjs round-trip) + :root derived/surface + @layer base
 //   - tailwind-v3: module.exports theme.extend snippet + companion :root & :focus-visible CSS comment block
 import { toOklch } from './colors.mjs';
+import { exportContractDtcg, formatContractDtcg, TOKEN_EXPORT_FORMATS } from './dtcg-export.mjs';
 
-export const EXPORT_FORMATS = ['css', 'tailwind-v4', 'tailwind-v3'];
+export { exportContractDtcg, formatContractDtcg, TOKEN_EXPORT_FORMATS };
+
+export const EXPORT_FORMATS = ['css', 'tailwind-v4', 'tailwind-v3', 'dtcg'];
 
 const DEFAULT_BODY_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
 const DEFAULT_MONO_FONT = '"Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace';
@@ -593,10 +596,12 @@ export function exportContractCss(contract, opts = {}) {
   if (!EXPORT_FORMATS.includes(format)) {
     throw new Error(`Unsupported format "${format}". Expected one of: ${EXPORT_FORMATS.join(', ')}`);
   }
-  if (!contract || typeof contract !== 'object') {
+  if (!contract || typeof contract !== 'object' || Array.isArray(contract)) {
     throw new Error('Contract must be a valid JSON object');
   }
-  const model = normalizeModel(contract, opts && opts.surface ? opts.surface : null);
+  const surface = opts && opts.surface ? opts.surface : null;
+  if (format === 'dtcg') return formatContractDtcg(contract, { surface });
+  const model = normalizeModel(contract, surface);
   if (format === 'css') return renderCss(model);
   if (format === 'tailwind-v4') return renderTailwindV4(model);
   return renderTailwindV3(model);

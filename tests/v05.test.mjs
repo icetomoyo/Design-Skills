@@ -7,6 +7,12 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { findBrowser } from '../vismith/scripts/capture.mjs';
+import {
+  EXPORT_FORMATS,
+  exportContractCss,
+  exportContractDtcg,
+  formatContractDtcg
+} from '../vismith/scripts/lib/css-export.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKILL = path.join(ROOT, 'vismith');
@@ -655,4 +661,288 @@ test('v0.5 #5: Seam 3 — capture.mjs V-12 零误报（安全视觉样式、tran
   assert.equal(v12.length, 0, `安全悬停样式与隐藏按钮不应误报 V-12：${JSON.stringify(v12)}`);
   const v10 = data.findings.filter((f) => f.id === 'V-10');
   assert.equal(v10.length, 0, `V-12 悬停探针不应干扰后续 V-10 焦点探针：${JSON.stringify(v10)}`);
+});
+
+// ---------------- v0.5 #6：W3C DTCG 设计令牌导出 ----------------
+
+test('v0.5 #6: Seam 2 — exportContractDtcg / formatContractDtcg 完整映射颜色/字体/尺寸/阴影与表面材质', async () => {
+  const surfacesRaw = JSON.parse(await fs.readFile(path.join(SKILL, 'assets', 'surfaces.json'), 'utf8'));
+  const tactileSurface = surfacesRaw.surfaces.find((s) => s.id === 'tactile-hardware');
+  assert.ok(tactileSurface, 'surfaces.json 应包含 tactile-hardware');
+
+  const contract = {
+    version: 1,
+    meta: { product_type: 'data-intensive', audience: 'engineers', scenarios: [] },
+    style: { direction: 'precision dark hardware', surface: 'tactile-hardware', do_not: [] },
+    tokens: {
+      colors: {
+        primary: '#F59E0B',
+        accent: '#38BDF8',
+        surface: '#1C1F1D',
+        surface_page: '#121413',
+        text_on_primary: '#111111',
+        success: '#22C55E',
+        warning: '#EAB308',
+        danger: '#EF4444',
+        neutrals: ['#F8FAFC', '#CBD5E1', '#94A3B8'],
+        chart_series: ['#F59E0B', '#38BDF8'],
+        status: { ok: '#15803D', warn: '#B45309' }
+      },
+      typography: {
+        display: '"Space Grotesk", "PingFang SC", sans-serif',
+        body: 'Inter, "Microsoft YaHei", sans-serif',
+        mono: '"Cascadia Mono", Consolas, monospace',
+        scale: [12, 14, 16, 20, 28]
+      },
+      spacing: { base: 4, scale: [4, 8, 12, 16, 24] },
+      radius: { sm: 4, md: 6, lg: 10 },
+      shadow: { card: '0 8px 20px rgba(24,24,20,0.14)' }
+    },
+    a11y: { min_contrast_normal_text: 4.5, focus_visible: 'required', keyboard: 'required' },
+    precedence: ['invariants', 'a11y_hard', 'project_constraints', 'tokens', 'style_preferences'],
+    provenance: { note: 'init with palette obsidian-instrument + surface tactile-hardware' }
+  };
+
+  assert.ok(EXPORT_FORMATS.includes('dtcg'), 'EXPORT_FORMATS 应包含 dtcg');
+
+  const doc = exportContractDtcg(contract, { surface: tactileSurface });
+
+  // 顶层元数据
+  assert.equal(doc.$schema, 'https://design-tokens.org/schema.json');
+  assert.equal(typeof doc.$description, 'string');
+  assert.ok(doc.$description.includes('data-intensive'), `$description 应包含产品类别：${doc.$description}`);
+  assert.ok(doc.$description.includes('tactile-hardware'), `$description 应包含表面材质：${doc.$description}`);
+  assert.ok(doc.$description.includes('obsidian-instrument'), `$description 应包含色板信息：${doc.$description}`);
+
+  // color 分组：每项具备 $type: "color" 与有效 $value
+  assert.ok(doc.color && typeof doc.color === 'object');
+  const colorKeys = Object.keys(doc.color);
+  assert.ok(colorKeys.length >= 13, `color 应映射全部颜色令牌，实际：${colorKeys.join(', ')}`);
+  for (const [k, tok] of Object.entries(doc.color)) {
+    assert.equal(tok.$type, 'color', `color.${k}.$type 应为 color`);
+    assert.ok(typeof tok.$value === 'string' && tok.$value.trim().length > 0, `color.${k}.$value 应为非空字符串`);
+  }
+  assert.equal(doc.color.primary.$value, '#F59E0B');
+  assert.equal(doc.color['surface-page'].$value, '#121413');
+  assert.equal(doc.color['text-on-primary'].$value, '#111111');
+  assert.equal(doc.color['neutral-1'].$value, '#F8FAFC');
+  assert.equal(doc.color['chart-1'].$value, '#F59E0B');
+  assert.equal(doc.color['status-ok'].$value, '#15803D');
+  assert.equal(doc.color['status-warn'].$value, '#B45309');
+
+  // typography 分组：fontFamily & fontSize
+  assert.ok(doc.typography && doc.typography.fontFamily && doc.typography.fontSize);
+  assert.equal(doc.typography.fontFamily.display.$type, 'fontFamily');
+  assert.equal(doc.typography.fontFamily.display.$value, contract.tokens.typography.display);
+  assert.equal(doc.typography.fontFamily.body.$type, 'fontFamily');
+  assert.equal(doc.typography.fontFamily.body.$value, contract.tokens.typography.body);
+  assert.equal(doc.typography.fontFamily.mono.$type, 'fontFamily');
+  assert.equal(doc.typography.fontFamily.mono.$value, contract.tokens.typography.mono);
+
+  const fontSizes = Object.entries(doc.typography.fontSize);
+  assert.equal(fontSizes.length, 5);
+  for (const [k, tok] of fontSizes) {
+    assert.equal(tok.$type, 'dimension', `typography.fontSize.${k}.$type 应为 dimension`);
+    assert.match(tok.$value, /^\d+(?:\.\d+)?px$/, `typography.fontSize.${k}.$value 应带 px 单位`);
+  }
+  assert.equal(doc.typography.fontSize['scale-1'].$value, '12px');
+  assert.equal(doc.typography.fontSize['scale-5'].$value, '28px');
+
+  // dimension 分组：spacing & radius
+  assert.ok(doc.dimension && doc.dimension.spacing && doc.dimension.radius);
+  assert.equal(doc.dimension.spacing.base.$type, 'dimension');
+  assert.equal(doc.dimension.spacing.base.$value, '4px');
+  assert.equal(doc.dimension.spacing['1'].$value, '4px');
+  assert.equal(doc.dimension.spacing['4'].$value, '16px');
+  assert.equal(doc.dimension.spacing['6'].$value, '24px');
+  for (const [k, tok] of Object.entries(doc.dimension.spacing)) {
+    assert.equal(tok.$type, 'dimension', `dimension.spacing.${k}.$type 应为 dimension`);
+    assert.match(tok.$value, /^\d+(?:\.\d+)?px$/);
+  }
+
+  assert.equal(doc.dimension.radius.sm.$type, 'dimension');
+  assert.equal(doc.dimension.radius.sm.$value, '4px');
+  assert.equal(doc.dimension.radius.md.$value, '6px');
+  assert.equal(doc.dimension.radius.lg.$value, '10px');
+  for (const [k, tok] of Object.entries(doc.dimension.radius)) {
+    assert.equal(tok.$type, 'dimension', `dimension.radius.${k}.$type 应为 dimension`);
+    assert.match(tok.$value, /^\d+(?:\.\d+)?px$/);
+  }
+
+  // shadow 分组：映射 tokens.shadow 与 surface.css_tokens 阴影项
+  assert.ok(doc.shadow && typeof doc.shadow === 'object');
+  assert.equal(doc.shadow.card.$type, 'shadow');
+  assert.equal(doc.shadow.card.$value, '0 8px 20px rgba(24,24,20,0.14)');
+  assert.ok(doc.shadow['surface-shadow'], '应映射 surface.css_tokens 中的 --surface-shadow');
+  assert.equal(doc.shadow['surface-shadow'].$type, 'shadow');
+  assert.ok(doc.shadow['surface-oled-well'], '应映射 tactile-hardware 的内凹屏阴影 --surface-oled-well');
+  for (const [k, tok] of Object.entries(doc.shadow)) {
+    assert.equal(tok.$type, 'shadow', `shadow.${k}.$type 应为 shadow`);
+    assert.ok(typeof tok.$value === 'string' && tok.$value.trim().length > 0, `shadow.${k}.$value 应非空`);
+  }
+
+  // formatContractDtcg 与 exportContractCss(format='dtcg') 等价且为合法 JSON
+  const formatted = formatContractDtcg(contract, { surface: tactileSurface });
+  assert.deepEqual(JSON.parse(formatted), doc);
+  const viaCssExport = exportContractCss(contract, { format: 'dtcg', surface: tactileSurface });
+  assert.equal(viaCssExport, formatted);
+});
+
+test('v0.5 #6: Seam 2 — exportContractDtcg 边界输入鲁棒性（缺 mono、缺 surface、零圆角、深色 shadow: none、非法入参）', async () => {
+  const surfacesRaw = JSON.parse(await fs.readFile(path.join(SKILL, 'assets', 'surfaces.json'), 'utf8'));
+  const cleanSurface = surfacesRaw.surfaces.find((s) => s.id === 'clean-layered');
+
+  // 1. 缺 mono、display 为空、缺 surface、含 0px 圆角与嵌套对象 neutrals
+  const minimalContract = {
+    version: 1,
+    meta: { product_type: 'saas-dashboard' },
+    style: { direction: '' },
+    tokens: {
+      colors: {
+        primary: '#2563EB',
+        surface: '#FFFFFF',
+        neutrals: { 900: '#0F172A', 500: '#64748B' }
+      },
+      typography: {
+        display: '',
+        body: 'Inter, system-ui, sans-serif',
+        scale: [14, 16]
+      },
+      spacing: { base: 4, scale: [4, 8] },
+      radius: { sm: 0, md: 4 },
+      shadow: 'none'
+    }
+  };
+
+  const minDoc = exportContractDtcg(minimalContract);
+  assert.equal(minDoc.$schema, 'https://design-tokens.org/schema.json');
+  assert.equal(minDoc.color['neutrals-900'].$value, '#0F172A');
+  assert.equal(minDoc.typography.fontFamily.display.$value, 'Inter, system-ui, sans-serif');
+  assert.equal(minDoc.typography.fontFamily.body.$value, 'Inter, system-ui, sans-serif');
+  assert.equal(minDoc.typography.fontFamily.mono, undefined, '缺 mono 时应省略 typography.fontFamily.mono');
+  assert.equal(minDoc.dimension.radius.sm.$value, '0px');
+  assert.equal(minDoc.shadow.default.$type, 'shadow');
+  assert.equal(minDoc.shadow.default.$value, 'none');
+  assert.doesNotThrow(() => JSON.parse(formatContractDtcg(minimalContract)));
+
+  // 2. 深色 clean-layered + shadow.card = "none" 保留零阴影决策
+  const darkCleanContract = {
+    version: 1,
+    meta: { product_type: 'admin-console' },
+    style: { direction: 'dark console', surface: 'clean-layered' },
+    tokens: {
+      colors: { surface_page: '#0B0F19', surface: '#111827', primary: '#3B82F6' },
+      typography: { body: 'Inter, sans-serif', scale: [14, 16] },
+      spacing: { base: 4, scale: [4, 8] },
+      radius: { sm: 6, md: 8 },
+      shadow: { card: 'none' }
+    }
+  };
+  const darkDoc = exportContractDtcg(darkCleanContract, { surface: cleanSurface });
+  assert.ok(darkDoc.$description.includes('dark'), `暗底应标注 dark 模式：${darkDoc.$description}`);
+  assert.equal(darkDoc.shadow.card.$value, 'none');
+  assert.equal(darkDoc.shadow['surface-shadow'].$value, 'none');
+  assert.equal(darkDoc.shadow['surface-shadow-hover'].$value, 'none');
+
+  // 3. 空 tokens 不崩溃
+  const bareDoc = exportContractDtcg({ version: 1 });
+  assert.equal(bareDoc.$schema, 'https://design-tokens.org/schema.json');
+  assert.doesNotThrow(() => JSON.parse(formatContractDtcg({ version: 1 })));
+
+  // 4. 非对象入参抛出异常
+  assert.throws(() => exportContractDtcg(null), /object/i);
+  assert.throws(() => exportContractDtcg([]), /object/i);
+});
+
+test('v0.5 #6: Seam 1 — contract.mjs export-tokens 主命令与 export-css --format dtcg 兼容别名输出等价 DTCG JSON 并支持 --out', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-dtcg-cli-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  // 1. 无参 USAGE 文本应包含 export-tokens 与 dtcg
+  const helpRes = runScript('contract.mjs', []);
+  assert.equal(helpRes.code, 0, helpRes.stderr);
+  assert.match(helpRes.stdout, /export-tokens\s+<contract\.json>/, 'USAGE 应列出 export-tokens 命令');
+  assert.match(helpRes.stdout, /export-css[\s\S]*dtcg/, 'USAGE 应列出 export-css 支持 dtcg');
+
+  // 初始化一份含色板 + 表面材质 + 字体配对的契约
+  const initRes = runScript('contract.mjs', [
+    'init', '--dir', dir,
+    '--palette', 'fintech-cool',
+    '--surface', 'clean-layered',
+    '--typography', 'swiss-precision'
+  ]);
+  assert.equal(initRes.code, 0, initRes.stderr);
+  const cPath = path.join(dir, '.vismith', 'contract.json');
+
+  // 2. export-tokens 默认输出合法 DTCG JSON（exit 0）
+  const tokStdout = runScript('contract.mjs', ['export-tokens', cPath]);
+  assert.equal(tokStdout.code, 0, tokStdout.stderr);
+  const parsed = JSON.parse(tokStdout.stdout);
+  assert.equal(parsed.$schema, 'https://design-tokens.org/schema.json');
+  assert.ok(parsed.$description.includes('clean-layered'));
+  assert.equal(parsed.color.primary.$type, 'color');
+  assert.equal(parsed.typography.fontFamily.body.$type, 'fontFamily');
+  assert.equal(parsed.typography.fontFamily.mono.$type, 'fontFamily');
+  assert.equal(parsed.dimension.spacing.base.$type, 'dimension');
+  assert.equal(parsed.dimension.radius.md.$type, 'dimension');
+  assert.equal(parsed.shadow.card.$type, 'shadow');
+  assert.equal(parsed.shadow['surface-shadow'].$type, 'shadow');
+
+  // 3. export-tokens --format dtcg --out <tokens.json> 自动建目录并写盘
+  const outPath = path.join(dir, 'dist', 'tokens', 'design-tokens.json');
+  const tokFileRes = runScript('contract.mjs', ['export-tokens', cPath, '--format', 'dtcg', '--out', outPath]);
+  assert.equal(tokFileRes.code, 0, tokFileRes.stderr);
+  assert.ok(tokFileRes.stdout.includes('design-tokens.json'), '--out 应输出写盘确认');
+  const diskTokens = await fs.readFile(outPath, 'utf8');
+  assert.equal(diskTokens, tokStdout.stdout, 'export-tokens --out 写盘内容须与 stdout 一致');
+
+  // 4. export-css --format dtcg 作为兼容别名输出与 export-tokens 完全等价（stdout 与 --out）
+  const aliasStdout = runScript('contract.mjs', ['export-css', cPath, '--format', 'dtcg']);
+  assert.equal(aliasStdout.code, 0, aliasStdout.stderr);
+  assert.equal(aliasStdout.stdout, tokStdout.stdout, 'export-css --format dtcg 须与 export-tokens 输出等价');
+
+  const aliasOutPath = path.join(dir, 'dist', 'alias', 'tokens.json');
+  const aliasFileRes = runScript('contract.mjs', ['export-css', cPath, '--format', 'dtcg', '--out', aliasOutPath]);
+  assert.equal(aliasFileRes.code, 0, aliasFileRes.stderr);
+  assert.equal(await fs.readFile(aliasOutPath, 'utf8'), tokStdout.stdout);
+});
+
+test('v0.5 #6: Seam 1 — contract.mjs export-tokens 与 export-css --format dtcg 错误输入均返回退出码 2', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-dtcg-err-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const validContract = path.join(dir, 'contract.json');
+  await fs.copyFile(path.join(SKILL, 'assets', 'templates', 'contract.template.json'), validContract);
+
+  const brokenJson = path.join(dir, 'broken.json');
+  await fs.writeFile(brokenJson, '{ bad json', 'utf8');
+
+  const arrayJson = path.join(dir, 'array.json');
+  await fs.writeFile(arrayJson, '[]', 'utf8');
+
+  const missingJson = path.join(dir, 'does-not-exist.json');
+
+  const errorCases = [
+    ['缺少契约参数', ['export-tokens']],
+    ['首参为 flag 缺少路径', ['export-tokens', '--format', 'dtcg']],
+    ['契约文件不存在 (export-tokens)', ['export-tokens', missingJson]],
+    ['契约文件不存在 (export-css dtcg)', ['export-css', missingJson, '--format', 'dtcg']],
+    ['不支持的格式 yaml (export-tokens)', ['export-tokens', validContract, '--format', 'yaml']],
+    ['不支持的格式 css (export-tokens)', ['export-tokens', validContract, '--format', 'css']],
+    ['--format 缺少格式值 (export-tokens)', ['export-tokens', validContract, '--format']],
+    ['不支持的格式 yaml (export-css)', ['export-css', validContract, '--format', 'yaml']],
+    ['非法 JSON (export-tokens)', ['export-tokens', brokenJson]],
+    ['非法 JSON (export-css dtcg)', ['export-css', brokenJson, '--format', 'dtcg']],
+    ['非对象 JSON 数组 (export-tokens)', ['export-tokens', arrayJson]]
+  ];
+
+  for (const [label, args] of errorCases) {
+    const res = runScript('contract.mjs', args);
+    assert.equal(res.code, 2, `${label} 应返回退出码 2，实际 ${res.code}（stdout=${res.stdout} stderr=${res.stderr}）`);
+    assert.ok(res.stderr.trim().length > 0, `${label} 应向 stderr 输出明确错误信息`);
+  }
 });
