@@ -356,3 +356,152 @@ test('v0.5 #3: Seam 3 — capture.mjs V-04 豁免闭合 dialog/hidden/display:no
   assert.match(badV04[0].evidence.detail, /missing-visible\.png/);
   assert.equal(badV04[0].evidence.selector, 'img#img-visible');
 });
+
+// ---------------- v0.5 #4：静态层 Hover/Focus 布局抖动提醒（CHK-15） ----------------
+
+test('v0.5 #4: Seam 1 — CHK-15 静态检出 :hover/:focus/:focus-visible 占位属性抖动（warning/heuristic）', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-chk15-pos-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const positiveCases = [
+    ['hover-border.css', '.btn { color: #111; }\n.btn:hover { border: 2px solid #111; }'],
+    ['hover-border-1px.css', '.tag { padding: 4px 8px; }\n.tag:hover { border: 1px solid #2563eb; }'],
+    ['hover-border-mismatch.css', '.btn { border: 1px solid transparent; }\n.btn:hover { border: 2px solid #2563eb; }'],
+    ['hover-padding.css', '.item:hover { padding: 10px 16px; }'],
+    ['focus-margin.css', '.field:focus { margin-top: 4px; }'],
+    ['focus-visible-padding.css', '.tab:focus-visible { padding-left: 12px; }'],
+    ['nav-font-weight.css', '.nav-link { font-weight: 400; }\n.nav-link:hover { font-weight: 700; }'],
+    ['hover-border-width.css', '.pill:hover { border-width: 2px; }'],
+    ['hover-width.css', '.chip:hover { width: 120px; }'],
+    ['html-style.html', '<!doctype html><html lang="zh-CN"><head><style>.cta:hover { border: 2px solid #111; }</style></head><body><button class="cta">Go</button></body></html>']
+  ];
+
+  for (const [name, content] of positiveCases) {
+    const filePath = path.join(dir, name);
+    await fs.writeFile(filePath, content, 'utf8');
+    const res = runScript('checks.mjs', [filePath, '--rules', 'CHK-15', '--json']);
+    assert.equal(res.code, 0, `${name}: ${res.stderr}`);
+    const out = JSON.parse(res.stdout);
+    const hits = out.findings.filter((f) => f.id === 'CHK-15');
+    assert.ok(hits.length >= 1, `${name} 应触发 CHK-15，实际：${res.stdout}`);
+    assert.equal(hits[0].rule, 'hover-layout-shift', `${name} rule 应为 hover-layout-shift`);
+    assert.equal(hits[0].severity, 'warning', `${name} severity 应为 warning`);
+    assert.equal(hits[0].confidence, 'heuristic', `${name} confidence 应为 heuristic`);
+    assert.equal(hits[0].tier, 'reflex', `${name} tier 应为 reflex`);
+    assert.ok(hits[0].evidence.line >= 1, `${name} 应给出有效行号`);
+  }
+});
+
+test('v0.5 #4: Seam 1 — CHK-15 零误报豁免（预留同宽透明边框、border-color、安全视觉状态与无边框 border:none/0）', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-chk15-neg-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const safeCss = path.join(dir, 'safe-hover.css');
+  await fs.writeFile(safeCss, [
+    '.btn { border: 2px solid transparent; padding: 8px 16px; }',
+    '.btn:hover { border: 2px solid #2563eb; }',
+    '.btn-color { border: 2px solid transparent; }',
+    '.btn-color:hover { border-color: #2563eb; }',
+    '.btn-same-border { border: 1px solid #cbd5e1; }',
+    '.btn-same-border:hover { border: 1px solid #2563eb; }',
+    '.btn-bottom { border-bottom: 2px solid transparent; }',
+    '.btn-bottom:hover { border-bottom: 2px solid #111; }',
+    '.visual-only:hover {',
+    '  color: #fff;',
+    '  background: #111;',
+    '  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);',
+    '  outline: 2px solid #2563eb;',
+    '  transform: translateY(-1px);',
+    '}',
+    '.ghost { color: #334155; }',
+    '.ghost:hover { border: none; }',
+    '.ghost-zero:focus { border-width: 0; }',
+    '.fixed-btn { width: 140px; text-align: center; }',
+    '.fixed-btn:hover { font-weight: 700; }'
+  ].join('\n'), 'utf8');
+
+  const scriptOnlyHtml = path.join(dir, 'script-only.html');
+  await fs.writeFile(scriptOnlyHtml, [
+    '<!doctype html><html lang="zh-CN"><head><style>',
+    '.btn:hover { background: #111; color: #fff; }',
+    '</style></head><body><script>',
+    'const sample = ".btn:hover { border: 2px solid #111; padding: 12px; }";',
+    '</script></body></html>'
+  ].join('\n'), 'utf8');
+
+  for (const filePath of [safeCss, scriptOnlyHtml]) {
+    const res = runScript('checks.mjs', [filePath, '--rules', 'CHK-15', '--json']);
+    assert.equal(res.code, 0, `${path.basename(filePath)}: ${res.stderr}`);
+    const hits = JSON.parse(res.stdout).findings.filter((f) => f.id === 'CHK-15');
+    assert.equal(hits.length, 0, `${path.basename(filePath)} 不应误报 CHK-15：${JSON.stringify(hits)}`);
+  }
+});
+
+test('v0.5 #4: Seam 1 — CHK-15 协议集成（--rules 过滤、--format sarif 与 rules.json 豁免）', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-chk15-proto-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const target = path.join(dir, 'nav.css');
+  await fs.writeFile(target, [
+    '.nav-link { color: #111; padding: 7px; }',
+    '.nav-link:hover { border: 2px solid #111; font-weight: 700; }'
+  ].join('\n'), 'utf8');
+
+  // 1. --rules CHK-15 仅输出 CHK-15（排除 CHK-02/CHK-03 等其他规则）
+  const onlyRes = runScript('checks.mjs', [target, '--rules', 'CHK-15', '--json']);
+  assert.equal(onlyRes.code, 0, onlyRes.stderr);
+  const onlyData = JSON.parse(onlyRes.stdout);
+  assert.ok(onlyData.findings.length >= 1, '应输出 CHK-15 发现');
+  assert.ok(onlyData.findings.every((f) => f.id === 'CHK-15'), `仅应包含 CHK-15，实际：${JSON.stringify(onlyData.findings)}`);
+
+  // 2. --format sarif 正常输出 CHK-15 rule 与 result
+  const sarifRes = runScript('checks.mjs', [target, '--rules', 'CHK-15', '--format', 'sarif']);
+  assert.equal(sarifRes.code, 0, sarifRes.stderr);
+  const sarif = JSON.parse(sarifRes.stdout);
+  assert.equal(sarif.version, '2.1.0');
+  const run = sarif.runs[0];
+  const ruleEntry = run.tool.driver.rules.find((r) => r.id === 'CHK-15');
+  assert.ok(ruleEntry, `SARIF rules 应包含 CHK-15：${JSON.stringify(run.tool.driver.rules)}`);
+  assert.equal(ruleEntry.name, 'hover-layout-shift');
+  const resultEntry = run.results.find((r) => r.ruleId === 'CHK-15');
+  assert.ok(resultEntry, `SARIF results 应包含 CHK-15：${JSON.stringify(run.results)}`);
+  assert.equal(resultEntry.level, 'warning');
+  assert.equal(resultEntry.properties.confidence, 'heuristic');
+  assert.equal(resultEntry.properties.rule, 'hover-layout-shift');
+
+  // 3. rules.json 豁免：有效理由（>=12 有效字符）降为 info；短理由保持 warning
+  const validRules = path.join(dir, 'rules-valid.json');
+  await fs.writeFile(validRules, JSON.stringify({
+    'CHK-15': {
+      files: ['**/nav.css'],
+      reason: '该组件外层为固定尺寸容器且经过人工确认不会导致邻近元素位移',
+      evidence: '视觉验收确认单行独立卡片无兄弟位移'
+    }
+  }), 'utf8');
+  const ignRes = runScript('checks.mjs', [target, '--rules', 'CHK-15', '--config', validRules, '--json']);
+  assert.equal(ignRes.code, 0, ignRes.stderr);
+  const ignHits = JSON.parse(ignRes.stdout).findings.filter((f) => f.id === 'CHK-15');
+  assert.ok(ignHits.length >= 1);
+  assert.equal(ignHits[0].severity, 'info', `有效 rules.json 豁免应降为 info：${JSON.stringify(ignHits[0])}`);
+  assert.match(ignHits[0].evidence.detail, /已豁免/);
+
+  const shortRules = path.join(dir, 'rules-short.json');
+  await fs.writeFile(shortRules, JSON.stringify({
+    'CHK-15': {
+      files: ['**/nav.css'],
+      reason: '不需要管'
+    }
+  }), 'utf8');
+  const shortRes = runScript('checks.mjs', [target, '--rules', 'CHK-15', '--config', shortRules, '--json']);
+  assert.equal(shortRes.code, 0, shortRes.stderr);
+  const shortHits = JSON.parse(shortRes.stdout).findings.filter((f) => f.id === 'CHK-15');
+  assert.ok(shortHits.length >= 1);
+  assert.equal(shortHits[0].severity, 'warning', '理由不足 12 有效字符时豁免无效，应保持 warning');
+  assert.match(shortHits[0].evidence.detail, /豁免无效/);
+});

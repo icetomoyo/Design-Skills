@@ -1,5 +1,5 @@
 // Vismith - deterministic UI checks (M4, HLD 3.4). Lexical/regex level only.
-// Usage: node scripts/checks.mjs <paths...> [--contract F] [--json] [--rules a,b] [--config F] [--strict]
+// Usage: node scripts/checks.mjs <paths...> [--contract F] [--json|--format sarif] [--rules a,b] [--config F] [--strict]
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { walkFiles, readText, isUiSource, lineOfIndex } from './lib/fsutil.mjs';
@@ -1076,12 +1076,290 @@ function ruleCHK14(ctx) {
   return findings;
 }
 
+// ---------------- CHK-15 静态 Hover/Focus 布局抖动提醒（hover-layout-shift）----------------
+const INTERACTIVE_PSEUDO_RE = /:(?:hover|focus-visible|focus)(?![a-z0-9_-])/i;
+const INTERACTIVE_PSEUDO_STRIP_RE = /:(?:hover|focus-visible|focus)(?![a-z0-9_-])/gi;
+const PSEUDO_EL_RE = /::?(?:before|after)(?![a-z0-9_-])/i;
+const BORDER_SIDES_MAP = {
+  border: ['top', 'right', 'bottom', 'left'],
+  'border-width': ['top', 'right', 'bottom', 'left'],
+  'border-top': ['top'],
+  'border-top-width': ['top'],
+  'border-right': ['right'],
+  'border-right-width': ['right'],
+  'border-bottom': ['bottom'],
+  'border-bottom-width': ['bottom'],
+  'border-left': ['left'],
+  'border-left-width': ['left'],
+  'border-inline': ['left', 'right'],
+  'border-inline-width': ['left', 'right'],
+  'border-inline-start': ['left'],
+  'border-inline-start-width': ['left'],
+  'border-inline-end': ['right'],
+  'border-inline-end-width': ['right'],
+  'border-block': ['top', 'bottom'],
+  'border-block-width': ['top', 'bottom'],
+  'border-block-start': ['top'],
+  'border-block-start-width': ['top'],
+  'border-block-end': ['bottom'],
+  'border-block-end-width': ['bottom']
+};
+const BOX_SPACING_PROP_RE = /^(?:padding|margin)(?:-(?:top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?$/;
+const SIZE_PROP_RE = /^(?:width|height)$/;
+
+function normalizeCssSelector(sel) {
+  return String(sel || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([>+~])\s*/g, ' $1 ');
+}
+
+function splitTopLevelSpaces(s) {
+  const out = [];
+  let depth = 0, start = -1;
+  for (let i = 0; i <= s.length; i++) {
+    const ch = i < s.length ? s[i] : ' ';
+    if (ch === '(') { if (start < 0) start = i; depth++; }
+    else if (ch === ')' && depth > 0) depth--;
+    else if (/\s/.test(ch) && depth === 0) {
+      if (start >= 0) { out.push(s.slice(start, i)); start = -1; }
+    } else if (start < 0) start = i;
+  }
+  return out;
+}
+
+function parseCssDeclarations(body) {
+  const decls = [];
+  let depth = 0, quote = '', start = 0;
+  for (let i = 0; i <= body.length; i++) {
+    const ch = i < body.length ? body[i] : ';';
+    if (quote) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; continue; }
+    if (ch === '(') { depth++; continue; }
+    if (ch === ')' && depth > 0) { depth--; continue; }
+    if (ch === ';' && depth === 0) {
+      const seg = body.slice(start, i).trim();
+      start = i + 1;
+      if (!seg) continue;
+      const colon = seg.indexOf(':');
+      if (colon <= 0) continue;
+      const prop = seg.slice(0, colon).trim().toLowerCase();
+      if (!prop || prop.startsWith('--')) continue;
+      const val = seg.slice(colon + 1).replace(/!important/ig, '').trim();
+      if (!val) continue;
+      decls.push({ prop, val });
+    }
+  }
+  return decls;
+}
+
+function normalizeCssLength(tok) {
+  const s = String(tok || '').trim().toLowerCase();
+  if (!s || s === 'none' || s === 'hidden' || s === '0') return '0';
+  if (/^0(?:\.0+)?(?:px|rem|em|%|ch|ex|vw|vh|vmin|vmax|pt|cm|mm|in|pc)$/.test(s)) return '0';
+  const m = /^(\d+(?:\.\d+)?|\.\d+)([a-z%]+)$/.exec(s);
+  if (m) {
+    const n = parseFloat(m[1]);
+    return n === 0 ? '0' : String(n) + m[2];
+  }
+  if (s === 'thin') return '1px';
+  return s;
+}
+
+function parseBorderDeclWidths(prop, rawVal, vars) {
+  const sides = BORDER_SIDES_MAP[prop];
+  if (!sides) return null;
+  let val = String(rawVal || '').replace(/!important/ig, '').trim();
+  if (/^var\(\s*--/i.test(val)) {
+    const resolved = resolveCssRef(val, vars);
+    if (resolved) val = resolved.raw.trim();
+  }
+  if (!val) return null;
+  const tokens = splitTopLevelSpaces(val);
+  if (!tokens.length) return null;
+
+  if (prop === 'border-width') {
+    const low0 = tokens[0].toLowerCase();
+    if (low0 === 'none' || low0 === 'initial' || low0 === 'unset') {
+      return { top: '0', right: '0', bottom: '0', left: '0' };
+    }
+    if (low0 === 'inherit') return null;
+    const norm = tokens.slice(0, 4).map(normalizeCssLength);
+    const [t, r = t, b = t, l = r] = norm;
+    return { top: t, right: r, bottom: b, left: l };
+  }
+
+  if (prop.endsWith('-width')) {
+    const low0 = tokens[0].toLowerCase();
+    if (low0 === 'inherit') return null;
+    const w = (low0 === 'initial' || low0 === 'unset') ? '0' : normalizeCssLength(tokens[0]);
+    const out = {};
+    for (const s of sides) out[s] = w;
+    return out;
+  }
+
+  const lowerTokens = tokens.map((t) => t.toLowerCase());
+  let w = null;
+  if (lowerTokens.some((t) => t === 'none' || t === 'hidden') || (lowerTokens.length === 1 && (lowerTokens[0] === '0' || lowerTokens[0] === 'initial' || lowerTokens[0] === 'unset'))) {
+    w = '0';
+  } else {
+    const lenTok = tokens.find((t) => /^(?:(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|pt|cm|mm|in|pc|ch|ex|vw|vh|%)|0|thin|medium|thick)$/i.test(t));
+    if (lenTok) w = normalizeCssLength(lenTok);
+    else {
+      const calcTok = tokens.find((t) => /^calc\(/i.test(t));
+      if (calcTok) w = calcTok.toLowerCase().replace(/\s+/g, ' ');
+      else if (lowerTokens.some((t) => /^(?:solid|dashed|dotted|double|groove|ridge|inset|outset)$/.test(t))) w = 'medium';
+    }
+  }
+  if (w === null) return null;
+  const out = {};
+  for (const s of sides) out[s] = w;
+  return out;
+}
+
+function parseFontWeight(rawVal, vars) {
+  let val = String(rawVal || '').replace(/!important/ig, '').trim();
+  if (/^var\(\s*--/i.test(val)) {
+    const resolved = resolveCssRef(val, vars);
+    if (resolved) val = resolved.raw.trim();
+  }
+  const low = val.toLowerCase();
+  if (low === 'normal') return 400;
+  if (low === 'bold' || low === 'bolder') return 700;
+  if (low === 'lighter') return 300;
+  if (/^\d+(?:\.\d+)?$/.test(low)) return parseFloat(low);
+  return null;
+}
+
+function isFixedCenteredBase(base) {
+  if (!base) return false;
+  const w = base.props.get('width');
+  if (!w || /^(?:auto|fit-content|max-content|min-content|initial|unset|inherit)$/.test(w)) return false;
+  return base.props.get('text-align') === 'center' || base.props.get('justify-content') === 'center';
+}
+
+function isOutOfFlowPseudo(selPart, base) {
+  if (!PSEUDO_EL_RE.test(selPart) || !base) return false;
+  return /^(?:absolute|fixed)$/.test(base.props.get('position') || '');
+}
+
+function ruleCHK15(ctx) {
+  const findings = [];
+  const allBlocks = styleBlocks(ctx.files);
+  if (!allBlocks.length) return findings;
+  const vars = collectCssVars(allBlocks);
+
+  for (const f of ctx.files) {
+    const blocks = styleBlocks([f]);
+    if (!blocks.length) continue;
+
+    // Pass 1: 收集同文件基础选择器的边框宽度、盒模型占位属性与字重
+    const parsedBlocks = [];
+    const baseMap = new Map();
+    for (const b of blocks) {
+      const clean = b.text.replace(/\/\*[\s\S]*?\*\//g, (cm) => cm.replace(/[^\n]/g, ' '));
+      const blockRe = /([^{}]+)\{([^{}]+)\}/g;
+      let bm;
+      while ((bm = blockRe.exec(clean)) !== null) {
+        const parts = splitTopLevelCommas(bm[1]).map(normalizeCssSelector).filter(Boolean);
+        const decls = parseCssDeclarations(bm[2]);
+        parsedBlocks.push({ b, clean, index: bm.index, parts, decls });
+
+        for (const p of parts) {
+          if (INTERACTIVE_PSEUDO_RE.test(p) || /:active(?![a-z0-9_-])/i.test(p)) continue;
+          let rec = baseMap.get(p);
+          if (!rec) { rec = { borders: {}, props: new Map(), fontWeight: null }; baseMap.set(p, rec); }
+          for (const { prop, val } of decls) {
+            const bw = parseBorderDeclWidths(prop, val, vars);
+            if (bw) Object.assign(rec.borders, bw);
+            else if (prop === 'font-weight') {
+              const fw = parseFontWeight(val, vars);
+              if (fw !== null) rec.fontWeight = fw;
+            } else if (BOX_SPACING_PROP_RE.test(prop) || SIZE_PROP_RE.test(prop) || prop === 'position' || prop === 'text-align' || prop === 'justify-content') {
+              rec.props.set(prop, val.replace(/\s+/g, ' ').toLowerCase());
+            }
+          }
+        }
+      }
+    }
+
+    // Pass 2: 扫描含 :hover / :focus / :focus-visible 的规则块
+    for (const blk of parsedBlocks) {
+      const interactiveParts = blk.parts.filter((p) => INTERACTIVE_PSEUDO_RE.test(p));
+      if (!interactiveParts.length) continue;
+      const offenders = [];
+      const seenProps = new Set();
+
+      for (const { prop, val } of blk.decls) {
+        if (seenProps.has(prop)) continue;
+        let shifted = false;
+        const bw = parseBorderDeclWidths(prop, val, vars);
+        if (bw) {
+          for (const part of interactiveParts) {
+            const baseSel = normalizeCssSelector(part.replace(INTERACTIVE_PSEUDO_STRIP_RE, ''));
+            const base = baseSel ? baseMap.get(baseSel) : null;
+            if (isOutOfFlowPseudo(part, base)) continue;
+            for (const [side, hoverW] of Object.entries(bw)) {
+              const baseW = (base && base.borders && base.borders[side]) || '0';
+              if (hoverW !== baseW) { shifted = true; break; }
+            }
+            if (shifted) break;
+          }
+        } else if (BOX_SPACING_PROP_RE.test(prop) || SIZE_PROP_RE.test(prop)) {
+          const normVal = val.replace(/\s+/g, ' ').toLowerCase();
+          for (const part of interactiveParts) {
+            const baseSel = normalizeCssSelector(part.replace(INTERACTIVE_PSEUDO_STRIP_RE, ''));
+            const base = baseSel ? baseMap.get(baseSel) : null;
+            if (isOutOfFlowPseudo(part, base)) continue;
+            if (!base || base.props.get(prop) !== normVal) { shifted = true; break; }
+          }
+        } else if (prop === 'font-weight') {
+          const hw = parseFontWeight(val, vars);
+          if (hw !== null && hw >= 600) {
+            for (const part of interactiveParts) {
+              const baseSel = normalizeCssSelector(part.replace(INTERACTIVE_PSEUDO_STRIP_RE, ''));
+              const base = baseSel ? baseMap.get(baseSel) : null;
+              if (isOutOfFlowPseudo(part, base) || isFixedCenteredBase(base)) continue;
+              const baseW = base && base.fontWeight !== null ? base.fontWeight : 400;
+              if (hw > baseW) { shifted = true; break; }
+            }
+          }
+        }
+        if (shifted) {
+          seenProps.add(prop);
+          offenders.push(`${prop}: ${val}`);
+        }
+      }
+
+      if (offenders.length) {
+        findings.push(makeFinding('CHK-15', {
+          severity: 'warning',
+          confidence: 'heuristic',
+          rule: 'hover-layout-shift',
+          file: f.rel,
+          line: blk.b.startLine - 1 + lineOfIndex(blk.clean, blk.index),
+          detail: `交互态规则 "${interactiveParts.join(', ').slice(0, 60)}" 修改了占位属性（${offenders.slice(0, 4).join('; ')}），可能导致悬停/聚焦时自身或邻近元素布局抖动`,
+          fixHint: '改用预留同宽透明边框（border: Npx solid transparent + 悬停仅改 border-color）、box-shadow、outline、color 或 transform；确无位移可在 .vismith/rules.json 留痕豁免',
+          verify: '重跑 checks.mjs，CHK-15 hover-layout-shift 清零，并配合 capture.mjs V-12 验证真实悬停无位移'
+        }));
+        if (findings.length >= 20) return findings;
+      }
+    }
+  }
+
+  return findings;
+}
+
 const RULES = [
   { id: 'CHK-01', fn: ruleCHK01 }, { id: 'CHK-02', fn: ruleCHK02 }, { id: 'CHK-03', fn: ruleCHK03 },
   { id: 'CHK-04', fn: ruleCHK04 }, { id: 'CHK-05', fn: ruleCHK05 }, { id: 'CHK-06', fn: ruleCHK06 }, { id: 'CHK-07', fn: ruleCHK07 },
   { id: 'CHK-08', fn: ruleCHK08 }, { id: 'CHK-09', fn: ruleCHK09 }, { id: 'CHK-10', fn: ruleCHK10 },
   { id: 'CHK-11', fn: ruleCHK11 }, { id: 'CHK-12', fn: ruleCHK12 }, { id: 'CHK-13', fn: ruleCHK13 },
-  { id: 'CHK-14', fn: ruleCHK14 }
+  { id: 'CHK-14', fn: ruleCHK14 }, { id: 'CHK-15', fn: ruleCHK15 }
 ];
 
 function toSarif(payload) {
