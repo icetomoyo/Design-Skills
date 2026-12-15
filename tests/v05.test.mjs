@@ -505,3 +505,154 @@ test('v0.5 #4: Seam 1 — CHK-15 协议集成（--rules 过滤、--format sarif 
   assert.equal(shortHits[0].severity, 'warning', '理由不足 12 有效字符时豁免无效，应保持 warning');
   assert.match(shortHits[0].evidence.detail, /豁免无效/);
 });
+
+// ---------------- v0.5 #5：渲染层 CDP 真实 Hover 布局抖动探针（V-12） ----------------
+
+test('v0.5 #5: Seam 3 — capture.mjs V-12 捕获 border/padding/font-weight 真实悬停布局抖动，支持 --strict 与 rules.json 豁免', async (t) => {
+  // --help 应包含 V-12 说明
+  const helpRes = runScript('capture.mjs', ['--help']);
+  assert.equal(helpRes.code, 0, helpRes.stderr);
+  assert.match(helpRes.stdout, /V-12\s+hover-layout-shift/, 'capture.mjs --help 应列出 V-12 hover-layout-shift');
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-v12-pos-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const shiftHtml = path.join(dir, 'hover-shift.html');
+  await fs.writeFile(shiftHtml, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+    body { margin: 0; padding: 32px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; }
+    .row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .btn {
+      padding: 8px 16px; background: #0F172A; color: #FFFFFF; border: none; border-radius: 6px;
+      cursor: pointer; font-size: 14px; font-weight: 400;
+    }
+    .btn:focus-visible, .nav-item:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+    .shift-border:hover { border: 3px solid #1D4ED8; }
+    .shift-padding:hover { padding: 12px 24px; }
+    .nav-item {
+      display: inline-block; padding: 6px 10px; color: #1D4ED8; text-decoration: none;
+      font-size: 15px; font-weight: 400;
+    }
+    .shift-weight:hover { font-weight: 700; }
+  </style></head><body>
+    <h1>V-12 Hover 布局抖动正例测试</h1>
+    <div class="row">
+      <button class="btn shift-border" type="button">悬停加粗边框</button>
+      <button class="btn sib-after-border" type="button">邻近按钮 A</button>
+    </div>
+    <div class="row">
+      <button class="btn shift-padding" type="button">悬停增大内边距</button>
+      <button class="btn sib-after-padding" type="button">邻近按钮 B</button>
+    </div>
+    <nav class="row" aria-label="主导航">
+      <a class="nav-item shift-weight" href="#overview">Documentation Overview</a>
+      <a class="nav-item sib-after-weight" href="#pricing">Pricing</a>
+    </nav>
+  </body></html>`, 'utf8');
+
+  // 无浏览器降级契约
+  const deg = runScript('capture.mjs', [shiftHtml, '--browser', 'none', '--json', '--strict']);
+  assert.equal(deg.code, 0, deg.stderr);
+  assert.equal(JSON.parse(deg.stdout).status, 'degraded');
+
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  // 1. 桌面视口非 strict：退出码 0，稳定检出 border / padding / font-weight 三类悬停抖动
+  const res = runScript('capture.mjs', [shiftHtml, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json']);
+  assert.equal(res.code, 0, res.stderr);
+  const data = JSON.parse(res.stdout);
+  const v12 = data.findings.filter((f) => f.id === 'V-12');
+  const summary = v12.map((f) => `${f.severity}/${f.confidence}/${f.tier}:${f.rule}:${f.evidence.selector}:${f.evidence.detail}`).join(' | ');
+
+  assert.ok(v12.length >= 3, `应至少检出 3 条 V-12 悬停布局抖动，实际：${summary}`);
+  for (const f of v12) {
+    assert.equal(f.rule, 'hover-layout-shift');
+    assert.equal(f.severity, 'warning');
+    assert.equal(f.confidence, 'certain');
+    assert.equal(f.tier, 'reflex');
+    assert.equal(f.evidence.viewport, '1280x800');
+    assert.ok(f.evidence.selector.length > 0, `应包含触发选择器：${JSON.stringify(f)}`);
+    assert.match(f.evidence.detail, /\d+(?:\.\d+)?px/, `应包含位移像素数值：${f.evidence.detail}`);
+  }
+  assert.ok(v12.some((f) => /shift-border/.test(f.evidence.selector)), `应检出 border-width 悬停抖动：${summary}`);
+  assert.ok(v12.some((f) => /shift-padding/.test(f.evidence.selector)), `应检出 padding 悬停抖动：${summary}`);
+  assert.ok(v12.some((f) => /shift-weight/.test(f.evidence.selector)), `应检出 font-weight 悬停抖动：${summary}`);
+
+  // 2. --strict 模式：V-12 确定性 warning 触发退出码 1
+  const strictRes = runScript('capture.mjs', [shiftHtml, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json', '--strict']);
+  assert.equal(strictRes.code, 1, `存在未豁免 V-12 时 --strict 应返回退出码 1：${strictRes.stdout}`);
+
+  // 3. rules.json 豁免：有效理由降为 info 且 --strict 放行退出码 0
+  const rulesPath = path.join(dir, 'rules.json');
+  await fs.writeFile(rulesPath, JSON.stringify({
+    'V-12': {
+      files: ['**/hover-shift.html'],
+      reason: '该演示页交互控件位于独立隔离区，已人工复核并允许悬停尺寸变化',
+      evidence: 'v05-hover-review'
+    }
+  }, null, 2), 'utf8');
+
+  const ignRes = runScript('capture.mjs', [shiftHtml, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--config', rulesPath, '--json', '--strict']);
+  assert.equal(ignRes.code, 0, `V-12 经 rules.json 豁免后 --strict 应返回退出码 0：${ignRes.stdout}\n${ignRes.stderr}`);
+  const ignV12 = JSON.parse(ignRes.stdout).findings.filter((f) => f.id === 'V-12');
+  assert.ok(ignV12.length >= 3, '豁免后应保留 info 留痕记录');
+  assert.ok(
+    ignV12.every((f) => f.severity === 'info' && /已豁免/.test(f.evidence.detail)),
+    `rules.json 应将 V-12 降为 info 并附理由：${JSON.stringify(ignV12)}`
+  );
+
+  // 4. 移动端窄屏（< 640px）跳过 V-12
+  const mobRes = runScript('capture.mjs', [shiftHtml, '--no-shots', '--viewports', '390x844', '--wait', '100', '--json']);
+  assert.equal(mobRes.code, 0, mobRes.stderr);
+  const mobV12 = JSON.parse(mobRes.stdout).findings.filter((f) => f.id === 'V-12');
+  assert.equal(mobV12.length, 0, `移动端 390x844 应跳过 V-12，实际：${JSON.stringify(mobV12)}`);
+});
+
+test('v0.5 #5: Seam 3 — capture.mjs V-12 零误报（安全视觉样式、transform 位移/缩放、预留透明边框与隐藏元素）', async (t) => {
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-v12-neg-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const safeHtml = path.join(dir, 'hover-safe.html');
+  await fs.writeFile(safeHtml, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+    body { margin: 0; padding: 32px; background: #FFFFFF; color: #0F172A; font: 16px/1.5 system-ui, sans-serif; }
+    .row { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+    .btn {
+      padding: 10px 18px; background: #0F172A; color: #FFFFFF; border: 2px solid transparent;
+      border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500;
+    }
+    .btn:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+    .safe-bg:hover { background: #1E40AF; color: #F8FAFC; }
+    .safe-shadow:hover { box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25); outline: 2px solid #1D4ED8; outline-offset: 2px; }
+    .safe-transform:hover { transform: translateY(-2px); }
+    .safe-scale:hover { transform: scale(1.05); }
+    .safe-border:hover { border-color: #1D4ED8; }
+    .hidden-shift:hover { border: 4px solid #DC2626; padding: 20px; }
+  </style></head><body>
+    <h1>V-12 Hover 安全样式零误报测试</h1>
+    <div class="row">
+      <button class="btn safe-bg" type="button">改背景与文字色</button>
+      <button class="btn safe-shadow" type="button">改阴影与轮廓</button>
+      <button class="btn safe-transform" type="button">transform 上移</button>
+      <button class="btn safe-scale" type="button">transform 缩放</button>
+      <button class="btn safe-border" type="button">预留透明边框变色</button>
+    </div>
+    <div style="display:none"><button class="btn hidden-shift" type="button">display none 隐藏按钮</button></div>
+    <div hidden><button class="btn hidden-shift" type="button">hidden 属性隐藏按钮</button></div>
+    <dialog><button class="btn hidden-shift" type="button">闭合 dialog 内隐藏按钮</button></dialog>
+  </body></html>`, 'utf8');
+
+  const res = runScript('capture.mjs', [safeHtml, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json', '--strict']);
+  assert.equal(res.code, 0, `安全悬停页面 --strict 应退出码 0：${res.stdout}\n${res.stderr}`);
+  const data = JSON.parse(res.stdout);
+  const v12 = data.findings.filter((f) => f.id === 'V-12');
+  assert.equal(v12.length, 0, `安全悬停样式与隐藏按钮不应误报 V-12：${JSON.stringify(v12)}`);
+  const v10 = data.findings.filter((f) => f.id === 'V-10');
+  assert.equal(v10.length, 0, `V-12 悬停探针不应干扰后续 V-10 焦点探针：${JSON.stringify(v10)}`);
+});

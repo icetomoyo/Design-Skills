@@ -38,10 +38,10 @@ function usage() {
     '  --config <rules.json>    豁免配置文件（默认 .vismith/rules.json）',
     '  --no-shots               只跑渲染态检查，不落盘截图',
     '  --json                   输出结构化 JSON（与 checks.mjs findings 同构）',
-    '  --strict                 存在 error 级发现时以退出码 1 结束（无浏览器降级恒返回 0）',
+    '  --strict                 存在 error 或确定性 warning（如 V-12）时以退出码 1 结束（无浏览器降级恒返回 0）',
     '  --help                   打印本帮助',
     '',
-    '确定性视觉门禁（V-01 ~ V-11）：',
+    '确定性视觉门禁（V-01 ~ V-12）：',
     '  V-01 render-contrast       HTML 与 SVG <text> 真实计算前景/背景 WCAG 对比度（正文 4.5 / 大字 3.0）',
     '  V-02 horizontal-overflow   视口横向溢出或被 overflow-x:hidden 裁切的越界内容',
     '  V-03 runtime-error         页面加载期未捕获异常或 console.error',
@@ -52,7 +52,8 @@ function usage() {
     '  V-08 perceptual-readability 暗面/小字 APCA 感知可读性过低（抓 WCAG 通过但肉眼发灰）与过小微字',
     '  V-09 fold-clip-occlusion   首屏标题/主钮被底边腰斩、容器截字或元素遮挡文字',
     '  V-10 keyboard-focus-ring   真实 Tab 键焦点可见性、焦点环对比度（>=3:1）与防 overflow:hidden 裁切',
-    '  V-11 mobile-ergonomics     移动端（<640px）触控热区（<44x44px，排除行内链接）与主标题折行/水平溢出'
+    '  V-11 mobile-ergonomics     移动端（<640px）触控热区（<44x44px，排除行内链接）与主标题折行/水平溢出',
+    '  V-12 hover-layout-shift    桌面端（>=640px）真实悬停交互控件引发自身布局尺寸或邻近元素位移 >= 1px'
   ].join('\n');
 }
 
@@ -1438,6 +1439,249 @@ async function runFocusProbe(cdp, maxSteps = 16) {
   return { steps, checked, issues };
 }
 
+// ---------------- V-12 Real CDP hover layout-shift probe ----------------
+const HOVER_PREPARE_EXPR = `(maxItems) => {
+${DOM_COLOR_HELPERS}
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const HOVER_SEL = 'button, a[href], [role="button"], [role="tab"], input:not([type="hidden"]), summary';
+  const finishTransitions = (nodes) => {
+    for (const el of nodes) {
+      if (el && typeof el.getAnimations === 'function') {
+        for (const anim of el.getAnimations()) {
+          if ('transitionProperty' in anim) { try { anim.finish(); } catch {} }
+        }
+      }
+    }
+  };
+  const snapRect = (el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  };
+  const collectSiblings = (el) => {
+    const pickFromParent = (target, parent) => {
+      if (!parent || parent.nodeType !== 1) return [];
+      const kids = Array.from(parent.children);
+      const idx = kids.indexOf(target);
+      const visible = [];
+      for (let i = 0; i < kids.length; i++) {
+        const s = kids[i];
+        if (s === target || isEffectivelyHidden(s) || effOpacity(s) <= 0.05) continue;
+        const scs = getComputedStyle(s);
+        if (scs.position === 'fixed' || scs.position === 'absolute') continue;
+        const sr = s.getBoundingClientRect();
+        if (sr.width < 1 || sr.height < 1) continue;
+        visible.push({ el: s, dist: idx >= 0 ? Math.abs(i - idx) : i });
+      }
+      visible.sort((a, b) => a.dist - b.dist);
+      return visible.slice(0, 8).map((v) => v.el);
+    };
+    const direct = pickFromParent(el, el.parentElement);
+    if (direct.length) return direct;
+    const parent = el.parentElement;
+    if (parent && parent !== document.body && parent !== document.documentElement && parent.children.length === 1) {
+      return pickFromParent(parent, parent.parentElement);
+    }
+    return [];
+  };
+
+  const targets = [];
+  for (const el of document.querySelectorAll(HOVER_SEL)) {
+    if (targets.length >= maxItems) break;
+    if (isEffectivelyHidden(el) || isDisabled(el) || isAriaHidden(el)) continue;
+    if (effOpacity(el) <= 0.05) continue;
+    const cs = getComputedStyle(el);
+    if (cs.pointerEvents === 'none') continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || isSrOnly(cs, r)) continue;
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    if (cx < 1 || cx > vw - 1 || cy < 1 || cy > vh - 1) continue;
+    const hit = document.elementFromPoint(cx, cy);
+    if (!hit || (hit !== el && !el.contains(hit))) continue;
+    if (targets.some((t) => t.el.contains(el) || el.contains(t.el))) continue;
+    targets.push({ el, selector: selOf(el), siblings: collectSiblings(el) });
+  }
+
+  const corners = [
+    { x: 0, y: 0 },
+    { x: Math.max(0, vw - 1), y: Math.max(0, vh - 1) },
+    { x: 0, y: Math.max(0, vh - 1) },
+    { x: Math.max(0, vw - 1), y: 0 }
+  ];
+  let safePos = corners[0];
+  for (const pt of corners) {
+    const h = document.elementFromPoint(pt.x, pt.y);
+    if (!h || !targets.some((t) => t.el === h || t.el.contains(h))) {
+      safePos = pt;
+      break;
+    }
+  }
+
+  const seenIssues = new Set();
+  let current = null;
+
+  window.__vismithHoverProbe = {
+    before(index) {
+      const item = targets[index];
+      if (!item || !item.el.isConnected || isEffectivelyHidden(item.el)) return null;
+      const el = item.el;
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      if (r.width < 2 || r.height < 2 || cx < 1 || cx > vw - 1 || cy < 1 || cy > vh - 1) return null;
+      const hit = document.elementFromPoint(cx, cy);
+      if (!hit || (hit !== el && !el.contains(hit))) return null;
+      const cs = getComputedStyle(el);
+      current = {
+        item,
+        self: {
+          ow: el.offsetWidth,
+          oh: el.offsetHeight,
+          rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+          transform: cs.transform || 'none'
+        },
+        siblings: item.siblings
+          .filter((s) => s.isConnected && !isEffectivelyHidden(s))
+          .map((s) => ({ el: s, selector: selOf(s), rect: snapRect(s) }))
+      };
+      return { x: Math.round(cx), y: Math.round(cy) };
+    },
+    measure() {
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!current) { resolve({ checked: false, issue: null }); return; }
+          const { item, self: beforeSelf, siblings: beforeSibs } = current;
+          const el = item.el;
+          if (!el.isConnected) { resolve({ checked: false, issue: null }); return; }
+          finishTransitions([el, el.parentElement, ...beforeSibs.map((s) => s.el)]);
+          void el.offsetWidth;
+          const afterCs = getComputedStyle(el);
+          const afterRect = snapRect(el);
+          const afterTransform = afterCs.transform || 'none';
+          const transformChanged = beforeSelf.transform !== afterTransform;
+
+          let selfDw = Math.abs(el.offsetWidth - beforeSelf.ow);
+          let selfDh = Math.abs(el.offsetHeight - beforeSelf.oh);
+          if (!transformChanged) {
+            selfDw = Math.max(selfDw, Math.abs(afterRect.width - beforeSelf.rect.width));
+            selfDh = Math.max(selfDh, Math.abs(afterRect.height - beforeSelf.rect.height));
+          }
+          const selfShift = Math.max(selfDw, selfDh);
+
+          let sibShift = 0;
+          let shiftedSib = '';
+          for (const sb of beforeSibs) {
+            if (!sb.el.isConnected) continue;
+            const ar = snapRect(sb.el);
+            const d = Math.max(
+              Math.abs(ar.x - sb.rect.x),
+              Math.abs(ar.y - sb.rect.y),
+              Math.abs(ar.width - sb.rect.width),
+              Math.abs(ar.height - sb.rect.height)
+            );
+            if (d > sibShift) {
+              sibShift = d;
+              shiftedSib = sb.selector;
+            }
+          }
+
+          const maxShift = Math.max(selfShift, sibShift);
+          let issue = null;
+          if (maxShift >= 1.0 && !seenIssues.has(item.selector)) {
+            seenIssues.add(item.selector);
+            const parts = [];
+            if (selfShift >= 1.0) parts.push('自身布局尺寸变化 ' + selfShift.toFixed(1) + 'px');
+            if (sibShift >= 1.0 && shiftedSib) parts.push('邻近元素 ' + shiftedSib + ' 位移 ' + sibShift.toFixed(1) + 'px');
+            issue = {
+              selector: item.selector,
+              selfShift: Number(selfShift.toFixed(1)),
+              siblingShift: Number(sibShift.toFixed(1)),
+              shiftedSibling: shiftedSib,
+              maxShift: Number(maxShift.toFixed(1)),
+              detail: '悬停触发布局抖动：' + item.selector + ' ' + parts.join('，') + '（最大位移 ' + maxShift.toFixed(1) + 'px >= 1.0px）'
+            };
+          }
+          resolve({ checked: true, issue });
+        }));
+      });
+    },
+    settle() {
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          if (current) {
+            finishTransitions([current.item.el, current.item.el.parentElement, ...current.siblings.map((s) => s.el)]);
+            void document.documentElement.offsetHeight;
+          }
+          current = null;
+          resolve();
+        });
+      });
+    },
+    finish() {
+      current = null;
+      delete window.__vismithHoverProbe;
+    }
+  };
+
+  return { count: targets.length, safePos };
+}`;
+
+async function runHoverProbe(cdp, maxItems = 16) {
+  await cdp.send('Page.bringToFront').catch(() => {});
+  const prepRes = await cdp.send('Runtime.evaluate', {
+    expression: `(${HOVER_PREPARE_EXPR})(${maxItems})`,
+    returnByValue: true
+  });
+  const prep = prepRes && prepRes.result && prepRes.result.value;
+  if (!prep || !prep.count) {
+    await cdp.send('Runtime.evaluate', { expression: 'window.__vismithHoverProbe && window.__vismithHoverProbe.finish()' }).catch(() => {});
+    return { sampled: 0, checked: 0, issues: [] };
+  }
+
+  const safePos = prep.safePos || { x: 0, y: 0 };
+  const issues = [];
+  let checked = 0;
+  try {
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: safePos.x, y: safePos.y });
+    await cdp.send('Runtime.evaluate', {
+      expression: 'new Promise((r) => requestAnimationFrame(() => r()))',
+      awaitPromise: true
+    });
+
+    for (let i = 0; i < prep.count; i++) {
+      const posRes = await cdp.send('Runtime.evaluate', {
+        expression: `window.__vismithHoverProbe ? window.__vismithHoverProbe.before(${i}) : null`,
+        returnByValue: true
+      });
+      const pt = posRes && posRes.result && posRes.result.value;
+      if (!pt) continue;
+
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+      const measRes = await cdp.send('Runtime.evaluate', {
+        expression: 'window.__vismithHoverProbe ? window.__vismithHoverProbe.measure() : Promise.resolve({ checked: false, issue: null })',
+        awaitPromise: true,
+        returnByValue: true
+      });
+      const val = measRes && measRes.result && measRes.result.value;
+      if (val && val.checked) checked++;
+      if (val && val.issue) issues.push(val.issue);
+
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: safePos.x, y: safePos.y });
+      await cdp.send('Runtime.evaluate', {
+        expression: 'window.__vismithHoverProbe ? window.__vismithHoverProbe.settle() : Promise.resolve()',
+        awaitPromise: true
+      });
+    }
+  } finally {
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: safePos.x, y: safePos.y }).catch(() => {});
+    await cdp.send('Runtime.evaluate', {
+      expression: 'new Promise((r) => requestAnimationFrame(() => { if (window.__vismithHoverProbe) window.__vismithHoverProbe.finish(); r(); }))',
+      awaitPromise: true
+    }).catch(() => {});
+  }
+  return { sampled: prep.count, checked, issues };
+}
+
 // ---------------- ignore/tier helpers (same contract as checks.mjs) ----------------
 function wildcardToRe(pat) {
   let out = '';
@@ -1754,6 +1998,19 @@ export async function runCapture(opts) {
         }
       }
 
+      if (vp.w >= 640) {
+        const hp = await runHoverProbe(cdp, 16);
+        if (m) m.hoverProbe = { sampled: hp.sampled, checked: hp.checked, issues: hp.issues.length };
+        for (const it of hp.issues.slice(0, 8)) {
+          findings.push(makeFinding('V-12', {
+            severity: 'warning', confidence: 'certain', rule: 'hover-layout-shift',
+            file: opts.target, viewport: vpTag, selector: it.selector,
+            detail: `${vpTag} ${it.detail}`,
+            fixHint: '悬停态勿直接增减 border-width/padding/margin 或切换引发换宽的 font-weight；改用预留等宽透明边框（仅改 border-color）、color/background、box-shadow、outline 或 transform'
+          }));
+        }
+      }
+
       if (vpIdx === focusVpIdx) {
         const fp = await runFocusProbe(cdp, 16);
         if (m) m.focusProbe = { steps: fp.steps, checked: fp.checked, issues: fp.issues.length };
@@ -1836,7 +2093,7 @@ async function main() {
       for (const s of res.shots) console.log(`  - [${s.viewport}${opts.slices ? ' #' + s.slice : ''}] ${s.path}`);
     }
   }
-  if (opts.strict && res.status === 'ok' && res.summary.error > 0) return 1;
+  if (opts.strict && res.status === 'ok' && (res.summary.error > 0 || res.findings.some((f) => f.severity === 'warning' && f.confidence === 'certain'))) return 1;
   return 0;
 }
 
