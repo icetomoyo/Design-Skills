@@ -377,6 +377,19 @@ const DOM_COLOR_HELPERS = `
     }
     return false;
   };
+  const isEffectivelyHidden = (el) => {
+    if (!el || el.nodeType !== 1 || !el.isConnected) return true;
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement || (e.parentNode && e.parentNode.host) || null) {
+      const tag = e.tagName.toUpperCase();
+      if (tag === 'TEMPLATE') return true;
+      if (tag === 'DIALOG' && !e.hasAttribute('open')) return true;
+      if (e.hasAttribute('hidden')) return true;
+      const cs = getComputedStyle(e);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return true;
+      if (cs.contentVisibility === 'hidden') return true;
+    }
+    return false;
+  };
   const effOpacity = (el) => {
     let o = 1;
     for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
@@ -593,8 +606,7 @@ ${DOM_COLOR_HELPERS}
   // 2. Broken images
   const brokenMedia = [];
   for (const img of document.querySelectorAll('img')) {
-    const cs = getComputedStyle(img);
-    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    if (isEffectivelyHidden(img)) continue;
     if (!img.complete || img.naturalWidth === 0) {
       brokenMedia.push({ selector: selOf(img), src: (img.getAttribute('src') || '').slice(0, 80) });
     }

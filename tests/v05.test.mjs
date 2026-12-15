@@ -3,8 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { findBrowser } from '../vismith/scripts/capture.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKILL = path.join(ROOT, 'vismith');
@@ -233,4 +235,124 @@ test('v0.5 #2: SOURCES.md 登记与 uu-forms-errors / craft-floor-visual 核心�
   ]) {
     assert.ok(cf.includes(kw), `craft-floor-visual.md 缺少关键条款：${kw}`);
   }
+});
+
+// ---------------- v0.5 #3：修复 V-04 隐藏坏图与 CHK-13 引用线误报 ----------------
+
+test('v0.5 #3: Seam 1 — CHK-13 side-stripe-border 豁免引用块/代码槽/方角引用线，仍拦截圆角卡片与面板/提示框类', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-chk13-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  // 1. 正例豁免（CSS + HTML Tailwind）：均不应报 CHK-13 side-stripe-border
+  const okCss = path.join(dir, 'ok-quotes.css');
+  await fs.writeFile(okCss, [
+    'blockquote { border-left: 4px solid #3b82f6; padding-left: 16px; }',
+    '.code-gutter { border-left: 4px solid #64748b; padding-left: 8px; }',
+    '.line-numbers { border-left: 3px solid #94a3b8; }',
+    '.editorial-excerpt { border-left: 4px solid #475569; padding-left: 12px; }',
+    '.square-note { border-radius: 0; border-left: 4px solid #0ea5e9; padding-left: 12px; }'
+  ].join('\n'), 'utf8');
+
+  const okHtml = path.join(dir, 'ok-quotes.html');
+  await fs.writeFile(okHtml, [
+    '<!doctype html><html lang="zh-CN"><body>',
+    '<blockquote class="border-l-4 pl-4 border-blue-500">经典左侧引用线</blockquote>',
+    '<div class="code-gutter border-l-4 pl-2">01</div>',
+    '<div class="border-l-4 pl-4 text-slate-600">方角无圆角引用样式</div>',
+    '<div class="rounded-none border-l-4 pl-4">显式零圆角引用块</div>',
+    '</body></html>'
+  ].join('\n'), 'utf8');
+
+  for (const file of [okCss, okHtml]) {
+    const res = runScript('checks.mjs', [file, '--rules', 'CHK-13', '--json']);
+    assert.equal(res.code, 0, res.stderr);
+    const hits = JSON.parse(res.stdout).findings.filter((f) => f.id === 'CHK-13' && f.rule === 'side-stripe-border');
+    assert.equal(hits.length, 0, `${path.basename(file)} 不应误报 CHK-13 side-stripe-border：${JSON.stringify(hits)}`);
+  }
+
+  // 2. 反例拦截：圆角卡片 / 卡片面板提示框类 / Tailwind rounded + border-l-4 必报 CHK-13 side-stripe-border
+  const badCases = [
+    ['rounded-card.css', '.card { border-radius: 12px; border-left: 4px solid #22c55e; }'],
+    ['rounded-box.css', '.summary-box { border-radius: 8px; border-left: 4px solid #22c55e; }'],
+    ['panel.css', '.panel { border-left: 4px solid #22c55e; }'],
+    ['alert.css', '.alert { border-left: 4px solid #ef4444; }'],
+    ['callout.css', '.callout { border-left: 4px solid #f59e0b; }'],
+    ['tw-rounded.html', '<!doctype html><html lang="zh-CN"><body><blockquote class="border-l-4 pl-4">合法引用</blockquote><div class="rounded-lg border-l-4 border-emerald-500 p-4">圆角卡片</div></body></html>'],
+    ['tw-card.html', '<!doctype html><html lang="zh-CN"><body><div class="card border-l-4 border-emerald-500 p-4">卡片类</div></body></html>'],
+    ['mixed-css.css', 'blockquote { border-left: 4px solid #3b82f6; }\n.card { border-radius: 12px; border-left: 4px solid #22c55e; }']
+  ];
+
+  for (const [name, content] of badCases) {
+    const f = path.join(dir, name);
+    await fs.writeFile(f, content, 'utf8');
+    const res = runScript('checks.mjs', [f, '--rules', 'CHK-13', '--json']);
+    assert.equal(res.code, 0, res.stderr);
+    const hits = JSON.parse(res.stdout).findings.filter((x) => x.id === 'CHK-13' && x.rule === 'side-stripe-border');
+    assert.ok(hits.length >= 1, `${name} 应触发 CHK-13 side-stripe-border：${res.stdout}`);
+  }
+});
+
+test('v0.5 #3: Seam 3 — capture.mjs V-04 豁免闭合 dialog/hidden/display:none/template 内坏图，仍拦截可见坏图', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-v04-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const hiddenOnlyHtml = path.join(dir, 'hidden-broken-imgs.html');
+  await fs.writeFile(hiddenOnlyHtml, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+    body { margin: 0; padding: 24px; background: #F8FAFC; color: #0F172A; font: 16px/1.6 system-ui, sans-serif; }
+  </style></head><body>
+    <main>
+      <h1>隐藏容器内图片豁免测试</h1>
+      <p>可见正文内容确保首屏非空且对比度充足。</p>
+      <dialog><img id="img-dialog" src="missing-dialog.png" width="40" height="40" alt="dialog"></dialog>
+      <div hidden><img id="img-hidden" src="missing-hidden.png" width="40" height="40" alt="hidden"></div>
+      <div style="display:none"><img id="img-none" src="missing-none.png" width="40" height="40" alt="none"></div>
+      <div style="visibility:hidden"><img id="img-vis" src="missing-vis.png" width="40" height="40" alt="vis"></div>
+      <template><img id="img-tpl" src="missing-tpl.png" width="40" height="40" alt="tpl"></template>
+    </main>
+  </body></html>`, 'utf8');
+
+  // 无浏览器降级契约
+  const deg = runScript('capture.mjs', [hiddenOnlyHtml, '--browser', 'none', '--json']);
+  assert.equal(deg.code, 0, deg.stderr);
+  assert.equal(JSON.parse(deg.stdout).status, 'degraded');
+
+  const browser = await findBrowser();
+  if (!browser) { t.skip('未安装本地 Chrome/Edge，跳过 Seam 3 渲染断言'); return; }
+
+  // 1. 正例豁免：全部坏图位于闭合 dialog / [hidden] / display:none / visibility:hidden / template 中 -> 0 条 V-04
+  const okRes = runScript('capture.mjs', [hiddenOnlyHtml, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json', '--strict']);
+  assert.equal(okRes.code, 0, `仅隐藏坏图不应触发 --strict 失败：${okRes.stdout}\n${okRes.stderr}`);
+  const okData = JSON.parse(okRes.stdout);
+  const okV04 = okData.findings.filter((f) => f.id === 'V-04');
+  assert.equal(okV04.length, 0, `隐藏容器内的坏图不应误报 V-04：${JSON.stringify(okV04)}`);
+
+  // 2. 反例拦截：同页混入可见区坏图 -> 仅报可见坏图（error/certain），不报隐藏项
+  const withVisibleHtml = path.join(dir, 'visible-broken-img.html');
+  await fs.writeFile(withVisibleHtml, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+    body { margin: 0; padding: 24px; background: #F8FAFC; color: #0F172A; font: 16px/1.6 system-ui, sans-serif; }
+  </style></head><body>
+    <main>
+      <h1>可见坏图拦截测试</h1>
+      <p>可见正文内容确保首屏非空。</p>
+      <dialog><img id="img-dialog" src="missing-dialog.png" width="40" height="40" alt="dialog"></dialog>
+      <div hidden><img id="img-hidden" src="missing-hidden.png" width="40" height="40" alt="hidden"></div>
+      <div style="display:none"><img id="img-none" src="missing-none.png" width="40" height="40" alt="none"></div>
+      <template><img id="img-tpl" src="missing-tpl.png" width="40" height="40" alt="tpl"></template>
+      <img id="img-visible" src="missing-visible.png" width="40" height="40" alt="visible broken">
+    </main>
+  </body></html>`, 'utf8');
+
+  const badRes = runScript('capture.mjs', [withVisibleHtml, '--no-shots', '--viewports', '1280x800', '--wait', '100', '--json', '--strict']);
+  assert.equal(badRes.code, 1, `可见坏图在 --strict 下应退出码 1：${badRes.stdout}`);
+  const badData = JSON.parse(badRes.stdout);
+  const badV04 = badData.findings.filter((f) => f.id === 'V-04' && f.rule === 'broken-media');
+  assert.equal(badV04.length, 1, `应仅报告 1 条可见坏图 V-04，实际：${JSON.stringify(badV04)}`);
+  assert.equal(badV04[0].severity, 'error');
+  assert.equal(badV04[0].confidence, 'certain');
+  assert.match(badV04[0].evidence.detail, /missing-visible\.png/);
+  assert.equal(badV04[0].evidence.selector, 'img#img-visible');
 });

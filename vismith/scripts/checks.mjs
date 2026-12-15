@@ -803,37 +803,134 @@ function hasHeavyShadow(body, vars) {
   return false;
 }
 
+const SIDE_STRIPE_QUOTE_SEL_RE = /(?:^|[\s>+~,:])(?:blockquote|pre|code)(?=$|[\s>+~,.#:\[])|\.(?:[a-z0-9_-]*-)?(?:blockquote|quote|pull-?quote|code-?gutter|gutter|line-?numbers?)(?:-[a-z0-9_-]*)?(?=$|[\s>+~,.#:\[])/i;
+const SIDE_STRIPE_CARD_SEL_RE = /(?:\.|#)(?:[a-z0-9_-]*-)?(?:card|panel|alert|callout|banner|notice|toast|widget|tile|kpi|stat|metric)(?:-[a-z0-9_-]*)?(?=$|[\s>+~,.#:\[])/i;
+
+function hasPositiveBorderRadius(body, vars) {
+  const re = /(?:^|[;\s])border(?:-(?:top|bottom)-(?:left|right))?-radius\s*:\s*([^;{}]+)/gi;
+  let m;
+  let positive = false;
+  while ((m = re.exec(body)) !== null) {
+    let val = m[1].replace(/!important/ig, '').trim();
+    if (/^var\(\s*--/i.test(val)) {
+      const resolved = resolveCssRef(val, vars);
+      if (resolved) val = resolved.raw.trim();
+      else {
+        positive = !/radius-none|radius-0\b/i.test(val);
+        continue;
+      }
+    }
+    if (!val || /^(?:none|initial|unset|inherit)$/i.test(val)) {
+      positive = false;
+      continue;
+    }
+    const nums = val.match(/-?\d*\.?\d+/g);
+    positive = !!(nums && nums.some((n) => parseFloat(n) > 0));
+  }
+  return positive;
+}
+
+function isCssSideStripeOffender(sel, body, vars) {
+  const parts = splitTopLevelCommas(sel).map((s) => s.trim()).filter(Boolean);
+  if (parts.length && parts.every((p) => SIDE_STRIPE_QUOTE_SEL_RE.test(p) && !SIDE_STRIPE_CARD_SEL_RE.test(p))) {
+    return false;
+  }
+  if (parts.some((p) => SIDE_STRIPE_CARD_SEL_RE.test(p))) return true;
+  return hasPositiveBorderRadius(body, vars);
+}
+
+function hasPositiveTwRounded(scope) {
+  const re = /(?:^|[\s"'`{:])rounded(?:-([a-z0-9[\].%-]+))?(?=$|[\s"'`}])/gi;
+  let m;
+  let positive = false;
+  while ((m = re.exec(scope)) !== null) {
+    const suf = (m[1] || '').toLowerCase();
+    if (!suf) { positive = true; continue; }
+    if (/(?:^|-)none$/.test(suf)) { positive = false; continue; }
+    if (/^\[(?:0(?:px|rem|em|%)?)+\]$/.test(suf)) { positive = false; continue; }
+    if (/^(?:[trblse]{1,2}-)?(?:xs|sm|md|lg|xl|2xl|3xl|full|\[[1-9][^\]]*\]|\[0?\.[0-9]*[1-9][^\]]*\])$/.test(suf)) {
+      positive = true;
+    }
+  }
+  return positive;
+}
+
+function extractEnclosingTag(text, idx) {
+  const minStart = Math.max(0, idx - 600);
+  let openIdx = -1;
+  for (let i = idx; i >= minStart; i--) {
+    const ch = text[i];
+    if (ch === '>' && (i === 0 || text[i - 1] !== '=')) return null;
+    if (ch === '<') { openIdx = i; break; }
+  }
+  if (openIdx < 0) return null;
+  const tagMatch = /^<([A-Za-z][A-Za-z0-9:_-]*)\b/.exec(text.slice(openIdx, openIdx + 80));
+  if (!tagMatch) return null;
+  const maxEnd = Math.min(text.length, idx + 600);
+  let closeIdx = maxEnd - 1;
+  for (let i = idx; i < maxEnd; i++) {
+    if (text[i] === '>' && (i === 0 || text[i - 1] !== '=')) { closeIdx = i; break; }
+  }
+  return { tag: tagMatch[1].toLowerCase(), raw: text.slice(openIdx, closeIdx + 1) };
+}
+
+function isTwSideStripeOffender(text, idx, vars) {
+  const enclosing = extractEnclosingTag(text, idx);
+  const tag = enclosing ? enclosing.tag : '';
+  if (tag === 'blockquote' || tag === 'pre' || tag === 'code') return false;
+  let scope;
+  if (enclosing) {
+    scope = enclosing.raw;
+  } else {
+    const lineStart = text.lastIndexOf('\n', idx) + 1;
+    const nl = text.indexOf('\n', idx);
+    scope = text.slice(lineStart, nl >= 0 ? nl : text.length);
+  }
+  const isCardTag = /(?:^|[-_])(?:card|panel|alert|callout|banner|toast|widget|tile)$|^(?:card|panel|alert|callout)/i.test(tag);
+  const hasCardClass = /(?:^|[\s"'`{])(?:[a-z0-9_-]*-)?(?:card|panel|alert|callout|banner|toast|widget|tile|kpi|stat|metric)(?:-[a-z0-9_-]*)?(?=$|[\s"'`}])/i.test(scope);
+  const hasQuoteClass = /(?:^|[\s"'`{])(?:[a-z0-9_-]*-)?(?:blockquote|quote|pull-?quote|code-?gutter|gutter|line-?numbers?)(?:-[a-z0-9_-]*)?(?=$|[\s"'`}])/i.test(scope);
+  if (hasQuoteClass && !isCardTag && !hasCardClass) return false;
+  if (isCardTag || hasCardClass || hasPositiveTwRounded(scope)) return true;
+  const inlineStyle = /\bstyle\s*=\s*["']([^"']+)["']/i.exec(scope);
+  return !!(inlineStyle && hasPositiveBorderRadius(inlineStyle[1], vars));
+}
+
 function ruleCHK13(ctx) {
   const findings = [];
   const declaredSurface = String((ctx.contract && ctx.contract.style && ctx.contract.style.surface) || '').toLowerCase();
   const allowsFramedShadow = !!(ctx.surfaces && ctx.surfaces.framedShadow && ctx.surfaces.framedShadow.has(declaredSurface));
   const vars = collectCssVars(styleBlocks(ctx.files));
-  const sideStripeCssRe = /border-left\s*:\s*([3-8])px\s+solid\s+([^;{}]+)/gi;
+  const sideStripeCssRe = /(?:^|[;\s])border-left\s*:\s*([3-8])px\s+solid\s+([^;{}]+)/i;
   const sideStripeTwRe = /\bborder-l-(?:[348]|\[[3-8]px\])\b/g;
   const serialCostumeRe = />\s*(?:KPI|STAT|METRIC|CARD|SEC)-0?[1-9]\s*</g;
   for (const f of ctx.files) {
     if (STYLE_MARKUP_RE.test(f.rel)) {
-      sideStripeCssRe.lastIndex = 0;
-      let m = sideStripeCssRe.exec(f.text);
-      if (m) {
-        findings.push(makeFinding('CHK-13', {
-          severity: 'warning', confidence: 'heuristic', rule: 'side-stripe-border',
-          file: f.rel, line: lineOfIndex(f.text, m.index),
-          detail: `检测到 ${m[1]}px 粗左边框（border-left: ${m[1]}px solid ${m[2].trim()}）——这是易显陈旧的卡片状态竖条反模式`,
-          fixHint: '去掉粗左边框，改用 6px 状态圆点 + 清晰文字或低饱和微染标签（见 craft-floor-visual.md）',
-          verify: '重跑 checks.mjs，CHK-13 side-stripe-border 清零或留痕豁免'
-        }));
-      }
-      // 同一 CSS 规则块内同时使用实色边框与大偏移/硬偏移 box-shadow（仅扫 CSS 样式块，避免误扫 <script>）
-      if (!allowsFramedShadow) {
-        let hitFramed = false;
-        for (const b of styleBlocks([f])) {
-          const clean = b.text.replace(/\/\*[\s\S]*?\*\//g, (cm) => cm.replace(/[^\n]/g, ' '));
-          const blockRe = /([^{}]+)\{([^{}]+)\}/g;
-          let bm;
-          while ((bm = blockRe.exec(clean)) !== null) {
-            const sel = bm[1], body = bm[2];
-            if (/:focus/i.test(sel)) continue;
+      let hitSideStripe = false;
+      let hitFramed = false;
+      for (const b of styleBlocks([f])) {
+        const clean = b.text.replace(/\/\*[\s\S]*?\*\//g, (cm) => cm.replace(/[^\n]/g, ' '));
+        const blockRe = /([^{}]+)\{([^{}]+)\}/g;
+        let bm;
+        while ((bm = blockRe.exec(clean)) !== null) {
+          const sel = bm[1], body = bm[2];
+          if (!hitSideStripe) {
+            const sm = sideStripeCssRe.exec(body);
+            if (sm) {
+              const colorVal = sm[2].replace(/!important/ig, '').trim();
+              if (colorVal && !/^(?:transparent|none)$/i.test(colorVal) && isCssSideStripeOffender(sel, body, vars)) {
+                findings.push(makeFinding('CHK-13', {
+                  severity: 'warning', confidence: 'heuristic', rule: 'side-stripe-border',
+                  file: f.rel, line: b.startLine - 1 + lineOfIndex(clean, bm.index),
+                  detail: `检测到 ${sm[1]}px 粗左边框（border-left: ${sm[1]}px solid ${sm[2].trim()}）——这是易显陈旧的卡片状态竖条反模式`,
+                  fixHint: '去掉粗左边框，改用 6px 状态圆点 + 清晰文字或低饱和微染标签（见 craft-floor-visual.md）',
+                  verify: '重跑 checks.mjs，CHK-13 side-stripe-border 清零或留痕豁免'
+                }));
+                hitSideStripe = true;
+              }
+            }
+          }
+          // 同一 CSS 规则块内同时使用实色边框与大偏移/硬偏移 box-shadow（仅扫 CSS 样式块，避免误扫 <script>）
+          if (!allowsFramedShadow && !hitFramed && !/:focus/i.test(sel)) {
             if (hasHeavyBorder(body, vars) && hasHeavyShadow(body, vars)) {
               findings.push(makeFinding('CHK-13', {
                 severity: 'warning', confidence: 'heuristic', rule: 'heavy-border-on-shadow',
@@ -843,17 +940,18 @@ function ruleCHK13(ctx) {
                 verify: '重跑 checks.mjs，CHK-13 清零'
               }));
               hitFramed = true;
-              break;
             }
           }
-          if (hitFramed) break;
+          if (hitSideStripe && (allowsFramedShadow || hitFramed)) break;
         }
+        if (hitSideStripe && (allowsFramedShadow || hitFramed)) break;
       }
     }
     if (MARKUP_RE.test(f.rel)) {
       sideStripeTwRe.lastIndex = 0;
-      const tm = sideStripeTwRe.exec(f.text);
-      if (tm) {
+      let tm;
+      while ((tm = sideStripeTwRe.exec(f.text)) !== null) {
+        if (!isTwSideStripeOffender(f.text, tm.index, vars)) continue;
         findings.push(makeFinding('CHK-13', {
           severity: 'warning', confidence: 'heuristic', rule: 'side-stripe-border',
           file: f.rel, line: lineOfIndex(f.text, tm.index),
@@ -861,6 +959,7 @@ function ruleCHK13(ctx) {
           fixHint: '改用 6px 状态圆点 + 文字或统一细边/微染底',
           verify: '重跑 checks.mjs，CHK-13 清零'
         }));
+        break;
       }
       serialCostumeRe.lastIndex = 0;
       const sm = serialCostumeRe.exec(f.text);
