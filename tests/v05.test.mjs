@@ -116,3 +116,121 @@ test('v0.5 #1: SOURCES.md 登记、CC BY 4.0 署名与核心多语言规则完�
     assert.ok(rtl.includes(kw), `rtl-basics.md 缺少希伯来语关键规则：${kw}`);
   }
 });
+
+// ---------------- v0.5 #2：表单错误处理 UX 与视觉工艺底线补强 ----------------
+
+test('v0.5 #2: search.mjs 表单错误/预禁用与 modal 焦点/undo 查询稳定在 Top 3 命中 uu-forms-errors（不弃权）', () => {
+  const queries = [
+    '表单 错误 预禁用 submit',
+    'modal 焦点 撤销 undo'
+  ];
+
+  for (const q of queries) {
+    const res = runScript('search.mjs', [q, '--top', '3', '--json']);
+    assert.equal(res.code, 0, `${q}: ${res.stderr}`);
+    const out = JSON.parse(res.stdout);
+    assert.equal(out.abstain, false, `查询 "${q}" 不应弃权：${res.stdout}`);
+    assert.equal(out.broken_entries.length, 0, `知识库不应有解析失败条目：${JSON.stringify(out.broken_entries)}`);
+    const ids = out.results.map((r) => r.id);
+    assert.ok(ids.includes('uu-forms-errors'), `查询 "${q}" Top 3 应包含 uu-forms-errors，实际：${ids.join(', ')}`);
+  }
+
+  // category、source 与 scope_note 分工契约校验
+  const catRes = runScript('search.mjs', ['表单 错误 预禁用 submit', '--category', 'ux-pattern', '--top', '3', '--json']);
+  assert.equal(catRes.code, 0, catRes.stderr);
+  const catOut = JSON.parse(catRes.stdout);
+  assert.equal(catOut.abstain, false, catRes.stdout);
+  const hit = catOut.results.find((r) => r.id === 'uu-forms-errors');
+  assert.ok(hit, 'category=ux-pattern 过滤下应命中 uu-forms-errors');
+  assert.equal(hit.category, 'ux-pattern');
+  assert.equal(hit.source, 'upstream:ui-ux-pro-max#8b1c526 (MIT)');
+  assert.ok(hit.scope_note.includes('forms-ux') && hit.scope_note.includes('uu-forms-efficiency'),
+    `scope_note 应明确与 forms-ux / uu-forms-efficiency 分工，实际：${hit.scope_note}`);
+});
+
+test('v0.5 #2: search.mjs 浏览器原生表面查询稳定在 Top 3 命中 craft-floor-visual（不弃权）', () => {
+  const queries = [
+    'selection scrollbar 滚动条',
+    '浏览器 原生表面 caret-color'
+  ];
+
+  for (const q of queries) {
+    const res = runScript('search.mjs', [q, '--top', '3', '--json']);
+    assert.equal(res.code, 0, `${q}: ${res.stderr}`);
+    const out = JSON.parse(res.stdout);
+    assert.equal(out.abstain, false, `查询 "${q}" 不应弃权：${res.stdout}`);
+    assert.equal(out.broken_entries.length, 0, `知识库不应有解析失败条目：${JSON.stringify(out.broken_entries)}`);
+    const ids = out.results.map((r) => r.id);
+    assert.ok(ids.includes('craft-floor-visual'), `查询 "${q}" Top 3 应包含 craft-floor-visual，实际：${ids.join(', ')}`);
+  }
+});
+
+test('v0.5 #2: budget.mjs 全量过关且 uu-forms-errors / craft-floor-visual / synonyms.json 严守字节红线', async () => {
+  const res = runScript('budget.mjs', []);
+  assert.equal(res.code, 0, res.stdout + res.stderr);
+  assert.ok(res.stdout.includes('全部在预算内'), res.stdout);
+  const m = /(\d+)\s+files checked/.exec(res.stdout);
+  assert.ok(m && Number(m[1]) >= 62, `budget.mjs 应已纳入 uu-forms-errors（>=62 files checked），实际：${res.stdout}`);
+
+  const feStat = await fs.stat(path.join(KNOWLEDGE, 'uu-forms-errors.md'));
+  const cfStat = await fs.stat(path.join(KNOWLEDGE, 'craft-floor-visual.md'));
+  const synStat = await fs.stat(path.join(SKILL, 'assets', 'synonyms.json'));
+  assert.ok(feStat.size > 0 && feStat.size <= 3072, `uu-forms-errors.md 超出 3072 B：${feStat.size}`);
+  assert.ok(cfStat.size > 0 && cfStat.size <= 3072, `craft-floor-visual.md 超出 3072 B：${cfStat.size}`);
+  assert.ok(synStat.size > 0 && synStat.size <= 4096, `synonyms.json 超出 4096 B：${synStat.size}`);
+});
+
+test('v0.5 #2: SOURCES.md 登记与 uu-forms-errors / craft-floor-visual 核心规则完整性', async () => {
+  const sources = await fs.readFile(path.join(KNOWLEDGE, 'SOURCES.md'), 'utf8');
+  const fe = await fs.readFile(path.join(KNOWLEDGE, 'uu-forms-errors.md'), 'utf8');
+  const cf = await fs.readFile(path.join(KNOWLEDGE, 'craft-floor-visual.md'), 'utf8');
+
+  // SOURCES.md 登记检查
+  assert.match(
+    sources,
+    /^\|\s*uu-forms-errors\s*\|[^\n]*ui-ux-pro-max-skill[^\n]*\|\s*(?:commit=)?8b1c526\s*\|\s*MIT\s*\|[^\n]*\|\s*2026-12-15\s*\|$/m,
+    'SOURCES.md 缺少 uu-forms-errors（8b1c526 / MIT / 2026-12-15）登记行'
+  );
+  assert.match(
+    sources,
+    /^\|\s*craft-floor-visual\s*\|[^\n]*\|\s*2026-12-15\s*\|$/m,
+    'SOURCES.md 中 craft-floor-visual 应更新验证日期至 2026-12-15'
+  );
+
+  // uu-forms-errors.md 覆盖 rows 131-141 全部 11 项核心规则
+  for (const kw of [
+    'aria-invalid',
+    'onFocus',
+    '保留',
+    'Submit',
+    'beforeunload',
+    'trim',
+    '粘贴',
+    'toast',
+    'Undo',
+    'Modal',
+    'Escape'
+  ]) {
+    assert.ok(fe.includes(kw), `uu-forms-errors.md 缺少关键规则：${kw}`);
+  }
+
+  // craft-floor-visual.md 保留原有核心条款，并补入浏览器原生表面主题化与事实性文案纪律
+  for (const kw of [
+    'rgba(0,0,0,0.08)',
+    'rgba(255,255,255,0.08)',
+    'box-in-box',
+    'side-stripe',
+    'monospace',
+    '0.015',
+    'Operate',
+    '::selection',
+    'caret-color',
+    'text-underline-offset',
+    'tabular-nums',
+    '滚动条',
+    '事实',
+    '征询'
+  ]) {
+    assert.ok(cf.includes(kw), `craft-floor-visual.md 缺少关键条款：${kw}`);
+  }
+});

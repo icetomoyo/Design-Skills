@@ -55,6 +55,15 @@
     "forms",
     "input"
   ],
+  "form-error": [
+    "表单错误",
+    "预禁用",
+    "submit",
+    "撤销",
+    "undo",
+    "modal焦点",
+    "焦点陷阱"
+  ],
   "table": [
     "表格",
     "列表",
@@ -158,7 +167,11 @@
     "视觉底线",
     "表面阶梯",
     "surface ladder",
-    "craft floor"
+    "craft floor",
+    "原生表面",
+    "caret-color",
+    "scrollbar",
+    "滚动条"
   ],
   "archetype": [
     "原型",
