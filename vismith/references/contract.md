@@ -12,13 +12,13 @@
 1. 产品类别 + 受众/场景（可推断则复述请确认）
 2. 风格方向：brief 未钉死时不给默认推荐，告知用户方向将由 generate.md §1 方向抽签决定；契约 style.direction 初始留空，抽签固化后写回五行。brief 已钉死则照抄 brief 原话作 direction
 3. tokens 决策：起步数值只作数值（tokens-starting-values 知识），标题字与主色留空、方向定了再填，声明"可整体替换"
-然后 `node scripts/contract.mjs init --dir <项目> [--palette <色板id>] [--surface <表面语法id>] [--typography <字体配对id>] [--force]`（日常默认 `clean-layered`），编辑生成的契约（`invariants` 必须逐条按 brief 写，不能留示例），`validate` 通过后继续。
+然后 `node scripts/contract.mjs init --dir <项目> [--product-type <类别>] [--palette <色板id>] [--surface <表面语法id>] [--typography <字体配对id>] [--force]`（日常默认 `clean-layered`），编辑生成的契约（`invariants` 必须逐条按 brief 写，不能留示例），`validate` 通过后继续。
 
-### 2.1 正交三轴检索与极性护栏（Color × Surface × Typography）
+### 2.1 正交三轴检索与极性/后台护栏（Color × Surface × Typography）
 - **色板（Color）**：`contract.mjs palettes [--tone light|dark] [--dir <项目>]` / `palette <id>`（30 套校准色板；传 `--dir` 标出近期已用）。
-- **表面材质（Surface v2）**：`contract.mjs surfaces [--mood ...] [--product-type ...] [--dir <项目>]`（12 套表面语法；传 `--dir` 读 `.vismith/builds.json` 标出近期已用材质）。用 `contract.mjs surface <id> [--json]` 拉取完整 v2 工艺配方：`supported_tones`、`css_tokens`、`state_css`（`:hover`/`:active`/焦点）、`motion_character`、`surface_texture`（零依赖内联 SVG/CSS 微纹理）、`typography_voice`、`control_physics`、`micro_details` 与 `a11y_guardrails`。
+- **表面材质（Surface v2）**：`contract.mjs surfaces [--mood ...] [--product-type ...] [--all] [--dir <项目>]`（12 套表面语法；传 `--dir` 读 `.vismith/builds.json` 标出近期已用材质；传 `--product-type` 默认优先推荐适配材质，配 `--all` 时展示全部并将高密度不适配/含模糊材质降权标注）。用 `contract.mjs surface <id> [--json]` 拉取完整 v2 工艺配方：`supported_tones`、`css_tokens`、`state_css`（`:hover`/`:active`/焦点）、`motion_character`、`surface_texture`（零依赖内联 SVG/CSS 微纹理）、`typography_voice`、`control_physics`、`micro_details` 与 `a11y_guardrails`。
 - **字体配对（Typography）**：`contract.mjs type-pairings [--product-type ...] [--surface <id>] [--query ...]` / `type-pairing <id> [--json]`（12 套零 CDN 离线配对，均含 Windows/macOS/Linux 本地拉丁 + 中文字栈回退及 `mono` 等宽栈）。`init --typography <id>` 自动注入 `tokens.typography.{display, body, mono, scale}` 并写入决策日志。
-- **极性护栏与防呆联动**：`init` 同时指定 `--palette` 与 `--surface` 时校验 `surface.supported_tones` 包含 `palette.tone`；跨极性组合默认以退出码 `2` 拦截并打印推荐色板，确需强配时加 `--force`（告警后写入）。另：`clean-layered` 配暗色色板保留 `shadow: "none"`；`glassmorphism` 自动移除 `style.do_not` 冲突项。
+- **极性护栏与高密度后台软护栏**：`init` 同时指定 `--palette` 与 `--surface` 时校验 `surface.supported_tones` 包含 `palette.tone`；跨极性组合默认以退出码 `2` 拦截并打印推荐色板，确需强配时加 `--force`。`init --product-type <类别>` 写入 `meta.product_type`（非法类别退出码 `2`）；当类别为高密度后台（`admin-console` / `data-intensive`）却选用 `glassmorphism` 等非推荐/模糊材质时，仅向 `stderr` 输出软警告并推荐替代（如 `clean-layered`），**退出码仍为 `0` 不阻断**（`defaults, not bans`；`direction.mjs roll [--product-type]` 同步给温和提示）。另：`clean-layered` 配暗色色板保留 `shadow: "none"`；`glassmorphism` 自动移除 `style.do_not` 冲突项。
 
 ## 3. 提取草稿（refine/redesign 或导入 DESIGN.md）
 `node scripts/contract.mjs extract --dir <项目> [--design-md <DESIGN.md>] --out .vismith/contract.draft.json`
@@ -43,10 +43,12 @@ invariants > a11y 硬规则 > 项目约束 > tokens > 风格偏好
 - 字号同理：代码中 `text-lg` 等类（=18px）必须能在 typography.scale 中对上；否则先在契约登记 18 或改用阶内档位（checks CHK-04 已扫类名）。
 - 颜色类同纪律：契约存在时直接用 Tailwind 原生调色板类（bg-emerald-600 等）视为 off-token（CHK-02 off-token-color-class），应映射语义 token 或在契约显式登记。
 
-## 7. 编译主题样式（export-css）
-`node scripts/contract.mjs export-css .vismith/contract.json [--format css|tailwind-v4|tailwind-v3] [--out tokens.css|theme.css]`
-- 默认输出到 `stdout`，传 `--out <path>` 落盘；支持三种目标格式：
+## 7. 编译主题样式与设计令牌（export-css / export-tokens）
+- `node scripts/contract.mjs export-css .vismith/contract.json [--format css|tailwind-v4|tailwind-v3|dtcg] [--out tokens.css|theme.css]`
+- `node scripts/contract.mjs export-tokens .vismith/contract.json [--format dtcg] [--out tokens.json]`
+- 默认输出到 `stdout`，传 `--out <path>` 落盘；支持四种目标格式：
   - `css`（默认）：标准 `:root` 颜色/字体（含 `--font-mono`）/字号/间距/圆角/阴影/动效变量、`color-mix()` 自动推导的 `--color-primary-hover`/`-active` 与 `--color-accent-hover`/`-active`、当前 `style.surface` 对应的 v2 `css_tokens`/`state_css` 及 `:focus-visible` 兜底规则。
   - `tailwind-v4`：`@theme { ... }` 实体 token（可与 `checks.mjs` 类名检查无缝闭环）+ `:root` 推导态与材质变量 + `@layer base`。
   - `tailwind-v3`：可直接合入 `tailwind.config.{js,cjs,mjs}` 的 `theme.extend` 片段 + 配套 `:root`/`:focus-visible` CSS 注释块。
+  - `dtcg`（`export-tokens` 主命令，亦可用 `export-css --format dtcg` 兼容别名）：标准 W3C DTCG JSON（含 `$schema`、`$description` 及 `color`/`typography`/`dimension`/`shadow` 分层 `$type`/`$value`，可直接对接 Figma Tokens Studio / Style Dictionary）。
 - **推荐落盘文件名（零 `CHK-02` 误报）**：`checks.mjs` 将 `tokens.*`、`theme.*`、`vars.*`、`*.variables.*`、`tailwind.config.*` 视为 token 定义文件豁免硬编码色值扫描。落盘优先命名为 `tokens.css`（原生 CSS）或 `theme.css`（Tailwind v4），消费页统一引用生成的变量或语义类，即可同时通过 `CHK-02` 与 `CHK-05` 零误报验收。

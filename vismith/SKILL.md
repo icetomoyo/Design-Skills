@@ -29,13 +29,14 @@ description: 真实前端代码库的 UI 设计体系技能。建立并维护机
 ## 脚本速查
 - node scripts/search.mjs "表格 密度" --product-type data-intensive [--json] [--top N] [--min-score S]
 - node scripts/contract.mjs palettes [--tone light|dark] [--posture restrained|committed] [--product-type <类别>] [--query <词>] [--limit 12] [--dir <项目>]   |   palette <id>
-- node scripts/contract.mjs surfaces [--mood clean|tactile|spatial|playful|editorial|immersive] [--product-type <类别>] [--query <词>] [--dir <项目>] [--json]   |   surface <id> [--json]
+- node scripts/contract.mjs surfaces [--mood clean|tactile|spatial|playful|editorial|immersive] [--product-type <类别>] [--all] [--query <词>] [--dir <项目>] [--json]   |   surface <id> [--json]
 - node scripts/contract.mjs type-pairings [--product-type <类别>] [--surface <id>] [--query <词>] [--json]   |   type-pairing <id> [--json]
-- node scripts/contract.mjs init --dir <项目> [--palette <id>] [--surface <id>] [--typography <id>] [--force]   |   export-css <契约> [--format css|tailwind-v4|tailwind-v3] [--out tokens.css|theme.css]
-- node scripts/contract.mjs extract --dir <项目> [--design-md <DESIGN.md>] --out <草稿>   |   export-md <契约> [--out DESIGN.md]   |   validate <契约> [--dir <项目>]   |   map <契约> [--page <路径>]
-- node scripts/checks.mjs src/ --contract .vismith/contract.json [--json|--format sarif] [--rules CHK-01,CHK-06] [--strict]
-- node scripts/capture.mjs <file.html|url> [--viewports 1280x800,390x844] [--slices] [--scale 1|2] [--emulate-dark] [--out .vismith/captures] [--json] [--strict]（V-01~V-11）
-- node scripts/direction.mjs --help（方向抽签 roll [--register plain|safer|bolder] [--tone light|dark] / pick / recent）
+- node scripts/contract.mjs init --dir <项目> [--product-type <类别>] [--palette <id>] [--surface <id>] [--typography <id>] [--force]   |   export-tokens <契约> [--format dtcg] [--out tokens.json]
+- node scripts/contract.mjs export-css <契约> [--format css|tailwind-v4|tailwind-v3|dtcg] [--out tokens.css|theme.css]   |   export-md <契约> [--out DESIGN.md]
+- node scripts/contract.mjs extract --dir <项目> [--design-md <DESIGN.md>] --out <草稿>   |   validate <契约> [--dir <项目>]   |   map <契约> [--page <路径>]
+- node scripts/checks.mjs src/ --contract .vismith/contract.json [--json|--format sarif] [--rules CHK-01,CHK-15] [--strict]（CHK-01~CHK-15，含悬停抖动）
+- node scripts/capture.mjs <file.html|url> [--viewports 1280x800,390x844] [--slices] [--scale 1|2] [--emulate-dark] [--out .vismith/captures] [--json] [--strict]（V-01~V-12）
+- node scripts/direction.mjs --help（方向抽签 roll [--register plain|safer|bolder] [--tone light|dark] [--product-type <类别>] / pick / recent）
 
 ## 铁律
 1. 契约优先级固定：invariants > a11y 硬规则 > 项目约束 > tokens > 风格偏好。已确认的设计决策不重新发明。
