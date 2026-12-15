@@ -8,6 +8,13 @@ import fsSync from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { SKILL_ROOT, runMain } from './lib/cli.mjs';
+import {
+  getValidProductTypes,
+  normalizeProductType,
+  isValidProductType,
+  isDenseProductType,
+  evaluateSurfaceForProductType
+} from './lib/surface-guard.mjs';
 
 const SURFACES_PATH = path.join(SKILL_ROOT, 'assets', 'surfaces.json');
 const PALETTES_PATH = path.join(SKILL_ROOT, 'assets', 'palettes.json');
@@ -77,7 +84,7 @@ function usage() {
     'Vismith 方向抽签：列出候选方向并按偏好排序，脚本随机指派一个（序号恒 >= 3，模型最偏爱的前两个永不被默认选用）。',
     '',
     '用法：',
-    '  node scripts/direction.mjs roll --file <candidates.json> [--dir <项目目录>] [--key <复现用种子>] [--register plain|safer|bolder] [--tone light|dark]',
+    '  node scripts/direction.mjs roll --file <candidates.json> [--dir <项目目录>] [--key <复现用种子>] [--register plain|safer|bolder] [--tone light|dark] [--product-type <类别>]',
     '  node scripts/direction.mjs pick --file <candidates.json> --index <N> [--dir <项目目录>]',
     '  node scripts/direction.mjs recent [--dir <项目目录>] [--limit 3]',
     '  node scripts/direction.mjs --help',
@@ -117,13 +124,14 @@ function usage() {
     '抽签：被指派序号 = ' + FIRST_ASSIGNABLE + ' + floor(u × (n - 2))，u = SHA-256(key) 前 4 字节 / 4294967295，n 为候选数。',
     '      默认 key 随机生成并打印；同 key 同结果。',
     '记录：<项目目录>/' + BUILD_DIR + '/' + BUILDS_FILE + '（roll 追加一条；pick 把 picked 写进最近一条）',
-    '示意图：<项目目录>/' + BUILD_DIR + '/' + CARDS_FILE + '（单文件、零外部资源）'
+    '示意图：<项目目录>/' + BUILD_DIR + '/' + CARDS_FILE + '（单文件、零外部资源）',
+    '材质软护栏：指定 --product-type（或自动读取 <项目目录>/.vismith/contract.json）为高密度后台（admin-console / data-intensive）时，含模糊/非推荐材质仅输出温和提示与替代建议，不阻断抽签。'
   ].join('\n');
 }
 
 // ---------------------------------------------------------------- args
 function parseArgs(argv) {
-  const opts = { cmd: null, file: null, dir: process.cwd(), key: null, index: null, limit: null, register: 'plain', tone: null, help: false };
+  const opts = { cmd: null, file: null, dir: process.cwd(), key: null, index: null, limit: null, register: 'plain', tone: null, productType: null, help: false };
   const rest = argv.slice();
   while (rest.length) {
     const a = rest.shift();
@@ -137,6 +145,13 @@ function parseArgs(argv) {
       const t = expectValue(rest, '--tone').toLowerCase();
       if (!['light', 'dark'].includes(t)) throw new DirectionError('--tone 仅支持 light | dark，收到：' + t);
       opts.tone = t;
+    }
+    else if (a === '--product-type') {
+      const pt = normalizeProductType(expectValue(rest, '--product-type'));
+      if (!isValidProductType(pt)) {
+        throw new DirectionError('--product-type 仅支持 ' + getValidProductTypes().join(' | ') + '，收到：' + pt);
+      }
+      opts.productType = pt;
     }
     else if (a === '--register') {
       const r = expectValue(rest, '--register').toLowerCase();
@@ -660,6 +675,17 @@ export function renderCards(input, assignedIndex, key, at) {
 // ---------------------------------------------------------------- commands
 function quoteArg(s) { return '"' + String(s).replace(/"/g, '\\"') + '"'; }
 
+async function readContractProductType(dir) {
+  try {
+    const raw = await fs.readFile(path.join(dir, BUILD_DIR, 'contract.json'), 'utf8');
+    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    const pt = normalizeProductType(parsed?.meta?.product_type);
+    return isValidProductType(pt) ? pt : null;
+  } catch {
+    return null;
+  }
+}
+
 async function cmdRoll(opts) {
   const { abs, data } = await loadValidCandidates(opts.file, { tone: opts.tone });
   const n = data.candidates.length;
@@ -671,6 +697,29 @@ async function cmdRoll(opts) {
   const at = new Date().toISOString();
   const dir = path.resolve(opts.dir);
   const cardsFile = path.join(dir, BUILD_DIR, CARDS_FILE);
+  const effectiveProductType = opts.productType || (await readContractProductType(dir));
+
+  const surfaceWarnings = [];
+  if (effectiveProductType && isDenseProductType(effectiveProductType)) {
+    const sMap = getSurfaceMap();
+    const allSurfaces = [...sMap.values()];
+    data.candidates.forEach((c, i) => {
+      if (!isNonEmptyString(c.surface)) return;
+      const sid = normTag(c.surface);
+      const surfObj = sMap.get(sid);
+      if (!surfObj) return;
+      const ev = evaluateSurfaceForProductType(surfObj, effectiveProductType, allSurfaces);
+      if (ev.warning) {
+        surfaceWarnings.push({
+          no: i + 1,
+          title: c.title,
+          surface: sid,
+          isAssigned: i + 1 === index,
+          evaluation: ev
+        });
+      }
+    });
+  }
 
   const store = await readBuilds(dir);
   const record = {
@@ -709,8 +758,15 @@ async function cmdRoll(opts) {
   console.log('');
   console.log('被指派：#' + index + ' ' + assigned.title + (isNonEmptyString(assigned.surface) ? ' [材质 ' + assigned.surface.trim() + ']' : '') + (isNonEmptyString(assigned.palette) ? ' [色板 ' + assigned.palette.trim() + ']' : ''));
   console.log('模型首选：#1 ' + first.title + '（仅供用户改向）');
+  if (surfaceWarnings.length) {
+    const sourceNote = opts.productType ? '' : '（来自 .vismith/contract.json）';
+    for (const w of surfaceWarnings) {
+      const role = w.isAssigned ? '当前被指派 ' : '';
+      console.log('材质软提示（高密度类别 ' + effectiveProductType + sourceNote + '，不阻断抽签）：' + role + '#' + w.no + '「' + w.title + '」指定了 ' + w.surface + '——' + w.evaluation.reason + '；建议改用 ' + w.evaluation.alternatives.join(' / ') + '。');
+    }
+  }
   console.log('key：' + key);
-  console.log('复现：node ' + quoteArg(fileURLToPath(import.meta.url)) + ' roll --file ' + quoteArg(abs) + ' --key ' + key + ' --dir ' + quoteArg(dir));
+  console.log('复现：node ' + quoteArg(fileURLToPath(import.meta.url)) + ' roll --file ' + quoteArg(abs) + ' --key ' + key + ' --dir ' + quoteArg(dir) + (opts.productType ? ' --product-type ' + opts.productType : ''));
   console.log('示意图：' + cardsFile);
   console.log('记录：' + store.file);
   console.log('下一步：把被指派方向写成五行并继续；用户回复序号即改向并用 pick 记录。');

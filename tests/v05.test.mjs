@@ -946,3 +946,288 @@ test('v0.5 #6: Seam 1 — contract.mjs export-tokens 与 export-css --format dtc
     assert.ok(res.stderr.trim().length > 0, `${label} 应向 stderr 输出明确错误信息`);
   }
 });
+
+// ---------------- v0.5 #7：高密度后台材质软护栏（init / surfaces / direction） ----------------
+
+test('v0.5 #7: Seam 1 — contract.mjs init --product-type 写入 meta.product_type、高密度后台配模糊/非推荐材质仅 stderr 软警告（exit 0），非法类别 exit 2，极性冲突仍硬拦', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-init-pt-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  // 0. 无参 USAGE 文本应包含 init --product-type
+  const helpRes = runScript('contract.mjs', []);
+  assert.equal(helpRes.code, 0, helpRes.stderr);
+  assert.match(helpRes.stdout, /init[^\n]*--product-type/, 'USAGE 中 init 行应列出 --product-type');
+
+  // 1. 合法 --product-type admin-console + 适配表面 clean-layered：写盘、通过 validate、无材质软警告
+  const dClean = path.join(dir, 'admin-clean');
+  await fs.mkdir(dClean, { recursive: true });
+  const rClean = runScript('contract.mjs', [
+    'init', '--dir', dClean,
+    '--product-type', 'admin-console',
+    '--palette', 'swiss-mono',
+    '--surface', 'clean-layered'
+  ]);
+  assert.equal(rClean.code, 0, rClean.stderr);
+  assert.equal(rClean.stderr.trim(), '', `适配材质不应输出软警告，实际 stderr=${rClean.stderr}`);
+  const cleanContractPath = path.join(dClean, '.vismith', 'contract.json');
+  const cleanContract = JSON.parse(await fs.readFile(cleanContractPath, 'utf8'));
+  assert.equal(cleanContract.meta.product_type, 'admin-console');
+  assert.equal(cleanContract.style.surface, 'clean-layered');
+  assert.equal(runScript('contract.mjs', ['validate', cleanContractPath]).code, 0);
+
+  // 2. 高密度后台（admin-console / data-intensive）配 glassmorphism：exit 0 正常写盘，stderr 清晰软警告 + 推荐 clean-layered
+  for (const pt of ['admin-console', 'data-intensive']) {
+    const dGlass = path.join(dir, `${pt}-glass`);
+    await fs.mkdir(dGlass, { recursive: true });
+    const rGlass = runScript('contract.mjs', [
+      'init', '--dir', dGlass,
+      '--product-type', pt,
+      '--palette', 'fintech-cool',
+      '--surface', 'glassmorphism'
+    ]);
+    assert.equal(rGlass.code, 0, `${pt} + glassmorphism 应软警告放行（exit 0），实际 ${rGlass.code} stderr=${rGlass.stderr}`);
+    assert.match(rGlass.stderr, new RegExp(pt), `stderr 应点出产品类别 ${pt}：${rGlass.stderr}`);
+    assert.match(rGlass.stderr, /glassmorphism/, `stderr 应点出材质 glassmorphism：${rGlass.stderr}`);
+    assert.match(rGlass.stderr, /模糊|backdrop-filter|blur/i, `stderr 应说明模糊/高密度不适原因：${rGlass.stderr}`);
+    assert.match(rGlass.stderr, /clean-layered/, `stderr 应推荐替代材质 clean-layered：${rGlass.stderr}`);
+
+    const cPath = path.join(dGlass, '.vismith', 'contract.json');
+    const cObj = JSON.parse(await fs.readFile(cPath, 'utf8'));
+    assert.equal(cObj.meta.product_type, pt);
+    assert.equal(cObj.style.surface, 'glassmorphism');
+    assert.equal(runScript('contract.mjs', ['validate', cPath]).code, 0);
+  }
+
+  // 3. 高密度后台配非模糊但非推荐材质（admin-console + neumorphism + light palette）：exit 0 且 stderr 软警告
+  const dNeu = path.join(dir, 'admin-neu');
+  await fs.mkdir(dNeu, { recursive: true });
+  const rNeu = runScript('contract.mjs', [
+    'init', '--dir', dNeu,
+    '--product-type', 'admin-console',
+    '--palette', 'fintech-cool',
+    '--surface', 'neumorphism'
+  ]);
+  assert.equal(rNeu.code, 0, `admin-console + neumorphism 应软警告放行（exit 0），stderr=${rNeu.stderr}`);
+  assert.match(rNeu.stderr, /neumorphism/);
+  assert.match(rNeu.stderr, /clean-layered/);
+
+  // 4. 非高密度类别（marketing-site）配 glassmorphism：推荐适配，无软警告
+  const dMkt = path.join(dir, 'mkt-glass');
+  await fs.mkdir(dMkt, { recursive: true });
+  const rMkt = runScript('contract.mjs', [
+    'init', '--dir', dMkt,
+    '--product-type', 'marketing-site',
+    '--palette', 'flagship-platinum',
+    '--surface', 'glassmorphism'
+  ]);
+  assert.equal(rMkt.code, 0, rMkt.stderr);
+  assert.equal(rMkt.stderr.trim(), '', `marketing-site + glassmorphism 不应触发高密度软警告：${rMkt.stderr}`);
+
+  // 5. 非法 --product-type 与缺值 --product-type：stderr 报错、exit 2 且不写盘
+  for (const [label, extraArgs] of [
+    ['非法类别 unknown-foo', ['--product-type', 'unknown-foo']],
+    ['缺值 --product-type', ['--product-type']]
+  ]) {
+    const dBad = path.join(dir, label.replace(/\s+/g, '-'));
+    await fs.mkdir(dBad, { recursive: true });
+    const rBad = runScript('contract.mjs', ['init', '--dir', dBad, ...extraArgs]);
+    assert.equal(rBad.code, 2, `${label} 应返回 exit 2，实际 ${rBad.code} stderr=${rBad.stderr}`);
+    assert.match(rBad.stderr, /product-type|product_type|产品类别/i, `${label} stderr 应说明合法类别：${rBad.stderr}`);
+    await assert.rejects(() => fs.access(path.join(dBad, '.vismith', 'contract.json')), `${label} 不得创建 contract.json`);
+  }
+
+  // 6. 极性冲突硬拦不被破坏：admin-console + dark palette + light-only surface 未传 --force 仍 exit 2 且不写盘；--force 放行并输出双警告
+  const dClash = path.join(dir, 'admin-polarity-clash');
+  await fs.mkdir(dClash, { recursive: true });
+  const rClash = runScript('contract.mjs', [
+    'init', '--dir', dClash,
+    '--product-type', 'admin-console',
+    '--palette', 'graphite-console',
+    '--surface', 'neumorphism'
+  ]);
+  assert.equal(rClash.code, 2, `极性冲突仍应 exit 2，实际 ${rClash.code}`);
+  await assert.rejects(() => fs.access(path.join(dClash, '.vismith', 'contract.json')));
+
+  const rClashForce = runScript('contract.mjs', [
+    'init', '--dir', dClash,
+    '--product-type', 'admin-console',
+    '--palette', 'graphite-console',
+    '--surface', 'neumorphism',
+    '--force'
+  ]);
+  assert.equal(rClashForce.code, 0, rClashForce.stderr);
+  assert.match(rClashForce.stderr, /极性冲突/);
+  assert.match(rClashForce.stderr, /clean-layered/);
+});
+
+test('v0.5 #7: Seam 1 — contract.mjs surfaces --product-type [--all] 高密度类别优先适配材质并清晰降权/标注不推荐材质', () => {
+  // 0. USAGE 应包含 surfaces --all
+  const helpRes = runScript('contract.mjs', []);
+  assert.equal(helpRes.code, 0, helpRes.stderr);
+  assert.match(helpRes.stdout, /surfaces[^\n]*--all/, 'USAGE 中 surfaces 行应列出 --all');
+
+  // 1. admin-console 默认视图：clean-layered 排首位，不推荐材质（含 glassmorphism）不混入默认推荐
+  const adminJsonRes = runScript('contract.mjs', ['surfaces', '--product-type', 'admin-console', '--json']);
+  assert.equal(adminJsonRes.code, 0, adminJsonRes.stderr);
+  const adminList = JSON.parse(adminJsonRes.stdout);
+  assert.ok(adminList.length >= 1, 'admin-console 至少返回 1 套适配材质');
+  assert.equal(adminList[0].id, 'clean-layered', 'admin-console 首位应为 clean-layered');
+  assert.equal(adminList[0].product_type_fit, 'recommended');
+  assert.equal(adminList[0].demoted, false);
+  assert.ok(!adminList.some((s) => s.id === 'glassmorphism'), 'admin-console 默认视图不应推荐 glassmorphism');
+
+  // 2. data-intensive 默认视图：clean-layered 排首位，涵盖适配材质，不含 glassmorphism
+  const dataJsonRes = runScript('contract.mjs', ['surfaces', '--product-type', 'data-intensive', '--json']);
+  assert.equal(dataJsonRes.code, 0, dataJsonRes.stderr);
+  const dataList = JSON.parse(dataJsonRes.stdout);
+  assert.equal(dataList[0].id, 'clean-layered', 'data-intensive 首位应为 clean-layered');
+  const dataIds = dataList.map((s) => s.id);
+  assert.ok(dataIds.includes('tactile-hardware') && dataIds.includes('crt-synth'));
+  assert.ok(!dataIds.includes('glassmorphism'));
+
+  // 3. admin-console --all（JSON + 文本）：返回全部 12 套，clean-layered 居首，不适配材质降权，glassmorphism 排末位并标注模糊/不推荐
+  const adminAllJsonRes = runScript('contract.mjs', ['surfaces', '--product-type', 'admin-console', '--all', '--json']);
+  assert.equal(adminAllJsonRes.code, 0, adminAllJsonRes.stderr);
+  const adminAll = JSON.parse(adminAllJsonRes.stdout);
+  assert.equal(adminAll.length, 12, '--all 应返回全部 12 套材质');
+  assert.equal(adminAll[0].id, 'clean-layered');
+  assert.equal(adminAll[0].demoted, false);
+  assert.equal(adminAll[0].guardrail_note, null);
+
+  const glassItem = adminAll[adminAll.length - 1];
+  assert.equal(glassItem.id, 'glassmorphism', '含模糊且不适配的 glassmorphism 应降权至末位');
+  assert.equal(glassItem.demoted, true);
+  assert.equal(glassItem.product_type_fit, 'discouraged');
+  assert.equal(glassItem.has_backdrop_blur, true);
+  assert.match(String(glassItem.guardrail_note), /clean-layered/);
+  assert.match(String(glassItem.guardrail_note), /模糊|backdrop-filter|blur/i);
+
+  const adminAllTextRes = runScript('contract.mjs', ['surfaces', '--product-type', 'admin-console', '--all']);
+  assert.equal(adminAllTextRes.code, 0, adminAllTextRes.stderr);
+  const itemLines = adminAllTextRes.stdout.split('\n').filter((l) => l.startsWith('- '));
+  assert.equal(itemLines.length, 12);
+  assert.ok(itemLines[0].includes('clean-layered'), `文本模式首位应为 clean-layered：${itemLines[0]}`);
+  assert.ok(itemLines[itemLines.length - 1].includes('glassmorphism'), `文本模式末位应为 glassmorphism：${itemLines[itemLines.length - 1]}`);
+  assert.match(itemLines[itemLines.length - 1], /不推荐.*降权|不推荐.*模糊/, `文本模式应清晰标注不推荐/降权：${itemLines[itemLines.length - 1]}`);
+
+  // 4. data-intensive --all：前 3 位为适配材质（clean-layered 首位），glassmorphism 降权至末位
+  const dataAllRes = runScript('contract.mjs', ['surfaces', '--product-type', 'data-intensive', '--all', '--json']);
+  assert.equal(dataAllRes.code, 0, dataAllRes.stderr);
+  const dataAll = JSON.parse(dataAllRes.stdout);
+  assert.equal(dataAll.length, 12);
+  assert.deepEqual(dataAll.slice(0, 3).map((s) => s.id), ['clean-layered', 'tactile-hardware', 'crt-synth']);
+  assert.ok(dataAll.slice(0, 3).every((s) => s.demoted === false && s.product_type_fit === 'recommended'));
+  assert.equal(dataAll[dataAll.length - 1].id, 'glassmorphism');
+  assert.equal(dataAll[dataAll.length - 1].demoted, true);
+
+  // 5. 非高密度类别 marketing-site --all：glassmorphism 保持推荐不被高密度降权
+  const mktAllRes = runScript('contract.mjs', ['surfaces', '--product-type', 'marketing-site', '--all', '--json']);
+  assert.equal(mktAllRes.code, 0, mktAllRes.stderr);
+  const mktAll = JSON.parse(mktAllRes.stdout);
+  const mktGlass = mktAll.find((s) => s.id === 'glassmorphism');
+  assert.equal(mktGlass.product_type_fit, 'recommended');
+  assert.equal(mktGlass.demoted, false);
+  assert.equal(mktGlass.guardrail_note, null);
+
+  // 6. 非法或空 --product-type 返回退出码 2
+  for (const args of [
+    ['surfaces', '--product-type', 'unknown-foo'],
+    ['surfaces', '--product-type']
+  ]) {
+    const bad = runScript('contract.mjs', args);
+    assert.equal(bad.code, 2, `${args.join(' ')} 应返回 exit 2，实际 ${bad.code}`);
+    assert.match(bad.stderr, /product-type|product_type|产品类别/i);
+  }
+
+  // 7. 无 --product-type 保持原有 12 套输出结构零回归
+  const plainRes = runScript('contract.mjs', ['surfaces', '--json']);
+  assert.equal(plainRes.code, 0, plainRes.stderr);
+  const plainList = JSON.parse(plainRes.stdout);
+  assert.equal(plainList.length, 12);
+  assert.equal(plainList[0].demoted, undefined);
+});
+
+test('v0.5 #7: Seam 1 — direction.mjs roll [--product-type] 支持显式传参、读取项目契约自动判定、非法值 exit 2 与高密度后台材质软提示不阻断', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vismith-v05-dir-pt-'));
+  t.after(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  // 0. --help 应包含 --product-type 用法
+  const helpRes = runScript('direction.mjs', ['--help']);
+  assert.equal(helpRes.code, 0, helpRes.stderr);
+  assert.match(helpRes.stdout, /roll[^\n]*--product-type/, 'direction.mjs --help 中 roll 行应列出 --product-type');
+
+  const baseFixture = JSON.parse(
+    (await fs.readFile(path.join(ROOT, 'tests', 'fixtures', 'direction-candidates.json'), 'utf8')).replace(/^\uFEFF/, '')
+  );
+
+  // 构造含 glassmorphism 的候选集（#3 为 glassmorphism，#1 为 clean-layered）
+  const glassCandidates = structuredClone(baseFixture);
+  glassCandidates.candidates[0].surface = 'clean-layered';
+  glassCandidates.candidates[2].surface = 'glassmorphism';
+  const glassFile = path.join(dir, 'glass-candidates.json');
+  await fs.writeFile(glassFile, JSON.stringify(glassCandidates, null, 2), 'utf8');
+
+  // 构造仅含 clean-layered 的候选集
+  const cleanCandidates = structuredClone(baseFixture);
+  cleanCandidates.candidates[0].surface = 'clean-layered';
+  cleanCandidates.candidates[2].surface = 'clean-layered';
+  const cleanFile = path.join(dir, 'clean-candidates.json');
+  await fs.writeFile(cleanFile, JSON.stringify(cleanCandidates, null, 2), 'utf8');
+
+  // 1. 显式 --product-type admin-console + 候选含 glassmorphism：exit 0 正常抽签并输出温和材质护栏提示与 clean-layered 替代建议
+  const dExplicit = path.join(dir, 'explicit-admin');
+  await fs.mkdir(dExplicit, { recursive: true });
+  const rExplicit = runScript('direction.mjs', [
+    'roll', '--file', glassFile, '--dir', dExplicit, '--key', 'v05-admin-1', '--product-type', 'admin-console'
+  ]);
+  assert.equal(rExplicit.code, 0, `admin-console + glassmorphism 应正常完成抽签（exit 0），实际 ${rExplicit.code} stderr=${rExplicit.stderr}`);
+  assert.match(rExplicit.stdout, /被指派：#\d+/, '应正常输出被指派方向');
+  assert.match(rExplicit.stdout, /admin-console/, `输出应包含产品类别 admin-console：${rExplicit.stdout}`);
+  assert.match(rExplicit.stdout, /glassmorphism/, `输出应点出不适配材质 glassmorphism：${rExplicit.stdout}`);
+  assert.match(rExplicit.stdout, /模糊|backdrop-filter|blur/i, `输出应说明模糊/高密度不适原因：${rExplicit.stdout}`);
+  assert.match(rExplicit.stdout, /clean-layered/, `输出应推荐 clean-layered：${rExplicit.stdout}`);
+  await fs.access(path.join(dExplicit, '.vismith', 'builds.json'));
+  await fs.access(path.join(dExplicit, '.vismith', 'direction-cards.html'));
+
+  // 2. 未显式传 --product-type，自动从 --dir 项目 .vismith/contract.json 读取 meta.product_type = data-intensive
+  const dAuto = path.join(dir, 'auto-data-intensive');
+  await fs.mkdir(dAuto, { recursive: true });
+  const initRes = runScript('contract.mjs', ['init', '--dir', dAuto, '--product-type', 'data-intensive']);
+  assert.equal(initRes.code, 0, initRes.stderr);
+
+  const rAuto = runScript('direction.mjs', ['roll', '--file', glassFile, '--dir', dAuto, '--key', 'v05-auto-1']);
+  assert.equal(rAuto.code, 0, `自动读取契约 data-intensive 后应正常完成抽签（exit 0），stderr=${rAuto.stderr}`);
+  assert.match(rAuto.stdout, /data-intensive/, `应自动识别契约类别 data-intensive：${rAuto.stdout}`);
+  assert.match(rAuto.stdout, /glassmorphism/, `应点出候选中的 glassmorphism：${rAuto.stdout}`);
+  assert.match(rAuto.stdout, /clean-layered/, `应推荐替代材质 clean-layered：${rAuto.stdout}`);
+
+  // 3. 显式 --product-type marketing-site 覆盖契约中的 data-intensive：无高密度材质软提示
+  const rOverride = runScript('direction.mjs', [
+    'roll', '--file', glassFile, '--dir', dAuto, '--key', 'v05-override-1', '--product-type', 'marketing-site'
+  ]);
+  assert.equal(rOverride.code, 0, rOverride.stderr);
+  assert.doesNotMatch(rOverride.stdout, /材质软提示|高密度/, `marketing-site 不应输出高密度材质软提示：${rOverride.stdout}`);
+
+  // 4. 高密度后台仅配 clean-layered：无材质软提示
+  const dClean = path.join(dir, 'admin-clean-only');
+  await fs.mkdir(dClean, { recursive: true });
+  const rClean = runScript('direction.mjs', [
+    'roll', '--file', cleanFile, '--dir', dClean, '--key', 'v05-clean-1', '--product-type', 'admin-console'
+  ]);
+  assert.equal(rClean.code, 0, rClean.stderr);
+  assert.doesNotMatch(rClean.stdout, /材质软提示|高密度/, `适配材质不应输出高密度材质软提示：${rClean.stdout}`);
+
+  // 5. 非法 --product-type 返回非零退出码（2）且不写 builds.json
+  const dBad = path.join(dir, 'bad-pt');
+  await fs.mkdir(dBad, { recursive: true });
+  const rBad = runScript('direction.mjs', [
+    'roll', '--file', glassFile, '--dir', dBad, '--key', 'v05-bad-1', '--product-type', 'unknown-foo'
+  ]);
+  assert.equal(rBad.code, 2, `非法 --product-type 应返回退出码 2，实际 ${rBad.code}`);
+  assert.match(rBad.stderr, /--product-type|product_type|产品类别/i);
+  await assert.rejects(() => fs.access(path.join(dBad, '.vismith', 'builds.json')));
+});
