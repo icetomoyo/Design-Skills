@@ -144,7 +144,7 @@ Generated directly by `cutsmith/scripts/edit.mjs` + `verify.mjs` on local FFmpeg
 ## Development & License
 
 ```bash
-npm test          # 151 automated tests across all 4 skills (incl. real Chrome CDP & FFmpeg end-to-end checks)
+npm test          # 152 automated tests across all 4 skills (incl. real Chrome CDP & FFmpeg end-to-end checks)
 npm run budget    # enforce model-facing byte budgets across all 4 skills (89 files)
 ```
 

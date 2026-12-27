@@ -149,6 +149,18 @@ describe('diagsmith suite', () => {
     }
   });
 
+  it('checks.mjs catches sequence lifeline occluded by later opaque ALT fragment box (DG-08)', () => {
+    const occluded = `<!DOCTYPE html><html lang="zh-CN"><body><div class="svg-frame" style="overflow-x:auto">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" role="img" aria-labelledby="s-t s-d">
+      <title id="s-t">时序图</title><desc id="s-d">生命线被遮挡回归用例</desc>
+      <rect x="0" y="0" width="600" height="400" fill="#ffffff"/>
+      <line x1="140" y1="80" x2="140" y2="360" stroke="#99aabb" stroke-dasharray="4,4"/>
+      <rect x="40" y="140" width="520" height="160" fill="#f4f7f9" stroke="#cfdbe2"/>
+    </svg></div></body></html>`;
+    const res = checkDiagramSource(occluded, 'occluded.html');
+    assert.ok(res.findings.some((f) => f.rule === 'DG-08' && f.message.includes('生命线')), JSON.stringify(res.findings, null, 2));
+  });
+
   it('checks.mjs emits valid SARIF 2.1.0 via CLI', async () => {
     const tmp = await makeTmp();
     const f = path.join(tmp, 'clean.html');

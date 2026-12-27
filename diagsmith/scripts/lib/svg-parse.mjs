@@ -293,7 +293,7 @@ export function parseDiagramDocument(src) {
       curSvg = {
         line, offset, attrs, viewBox,
         firstChildTag: null, title: null, desc: null,
-        rects: [], texts: [], connectors: [], primitives: [],
+        rects: [], texts: [], connectors: [], lifelines: [], primitives: [],
         filters: []
       };
       svgs.push(curSvg);
@@ -382,6 +382,9 @@ export function parseDiagramDocument(src) {
         unparseable: false, stroke, dasharray: attrs['stroke-dasharray'] || null
       };
       if (isConn) curSvg.connectors.push(item);
+      else if (Math.abs(x1 - x2) <= 0.5 && Math.abs(y2 - y1) >= 120 && attrs['stroke-dasharray']) {
+        curSvg.lifelines.push({ x: x1, y1: Math.min(y1, y2), y2: Math.max(y1, y2), line, offset });
+      }
       curSvg.primitives.push({
         tag: 'line', line,
         minX: Math.min(x1, x2), minY: Math.min(y1, y2),

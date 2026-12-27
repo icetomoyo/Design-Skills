@@ -259,6 +259,20 @@ export function checkDiagramSource(src, filePath, opts = {}) {
       }
     }
 
+    // DG-08: sequence lifelines occluded by an opaque fragment box painted AFTER them
+    for (const ll of svg.lifelines || []) {
+      for (const box of strokedBoxes) {
+        if (box.offset <= ll.offset) continue;
+        if (!box.fill || box.fill === 'none' || box.fill === 'transparent') continue;
+        if (ll.x > box.x + 8 && ll.x < box.right - 8 && box.y > ll.y1 + 4 && box.bottom < ll.y2 - 4) {
+          add('DG-08', 'error', 'certain', box.line,
+            `时序图不透明片段框 ${rectLabel(box)} (L${box.line}) 画在生命线 (L${ll.line}) 之后，遮断了生命线`,
+            '将 ALT/OPT/LOOP 片段框移到虚线生命线之前绘制（或改用 fill="none"），保持生命线全程贯通');
+          break;
+        }
+      }
+    }
+
     // DG-05, DG-06, DG-07: connector geometry
     const edgePorts = new Map(); // key = `${nodeIdx}:${edge}` -> [{coord, line, edgeLen, node}]
     for (let ci = 0; ci < svg.connectors.length; ci++) {

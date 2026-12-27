@@ -25,9 +25,9 @@
 </head>
 <body>
 <div class="svg-frame">
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 468" role="img" aria-labelledby="oauth-seq-title oauth-seq-desc">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 524" role="img" aria-labelledby="oauth-seq-title oauth-seq-desc">
     <title id="oauth-seq-title">Bearer 令牌调用与 401 自动刷新时序图</title>
-    <desc id="oauth-seq-desc">展示客户端调用受保护 API 遇到 401 过期后，通过认证服务刷新令牌并重试请求的时序交互。</desc>
+    <desc id="oauth-seq-desc">展示客户端收到 401 后请求认证中心刷新令牌，按刷新成功重试或刷新失败退出登录两条分支流转的时序图。</desc>
     <defs>
       <marker id="oauth-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
         <path d="M 0 1 L 10 5 L 0 9 z" fill="#465a66" />
@@ -40,50 +40,74 @@
       </marker>
     </defs>
 
-    <rect x="0" y="0" width="920" height="468" fill="#ffffff" />
+    <!-- Layer 0: Background -->
+    <rect x="0" y="0" width="920" height="524" fill="#ffffff" />
 
     <!-- Header -->
     <text x="32" y="30" font-size="10" font-family="Consolas, Menlo, monospace" fill="#465a66" letter-spacing="1">DIAGSMITH SEQUENCE  /  PALETTE: COOL-LEDGER</text>
-    <text x="32" y="54" font-size="18" font-weight="600" fill="#14222b">受保护 API 调用与 401 令牌无感刷新（ALT 片段）</text>
+    <text x="32" y="54" font-size="18" font-weight="600" fill="#14222b">受保护 API 调用与 401 令牌无感刷新（ALT 分支）</text>
     <line x1="32" y1="68" x2="888" y2="68" stroke="#cfdbe2" stroke-width="1" />
 
-    <!-- Lifelines (drawn before ALT & messages) -->
-    <line x1="140" y1="132" x2="140" y2="416" stroke="#cfdbe2" stroke-width="1.2" stroke-dasharray="4,4" />
-    <line x1="460" y1="132" x2="460" y2="416" stroke="#cfdbe2" stroke-width="1.2" stroke-dasharray="4,4" />
-    <line x1="780" y1="132" x2="780" y2="416" stroke="#cfdbe2" stroke-width="1.2" stroke-dasharray="4,4" />
+    <!-- Layer 1: ALT Fragment Container (DRAWN BEFORE LIFELINES so lifelines stay continuous!) -->
+    <rect x="44" y="256" width="832" height="204" rx="4" fill="#f4f7f9" stroke="#cfdbe2" stroke-width="1" />
+    <rect x="44" y="256" width="60" height="22" rx="2" fill="#e9f5f0" stroke="#16654e" stroke-width="1" />
+    <text x="74" y="271" text-anchor="middle" font-size="10" font-weight="600" font-family="Consolas, Menlo, monospace" fill="#16654e">ALT</text>
+    <rect x="156" y="260" width="212" height="16" fill="#f4f7f9" />
+    <text x="160" y="272" font-size="11" font-weight="600" fill="#16654e">[200 刷新成功：单飞队列重放原请求]</text>
+    <line x1="44" y1="388" x2="876" y2="388" stroke="#cfdbe2" stroke-width="1" stroke-dasharray="5,4" />
+    <rect x="156" y="394" width="260" height="16" fill="#f4f7f9" />
+    <text x="160" y="406" font-size="11" font-weight="600" fill="#465a66">[ELSE: refresh_token 已失效或被吊销]</text>
 
-    <!-- ALT combined fragment -->
-    <rect x="44" y="196" width="832" height="204" rx="4" fill="#f4f7f9" stroke="#cfdbe2" stroke-width="1" />
-    <rect x="44" y="196" width="84" height="22" rx="2" fill="#e9f5f0" stroke="#16654e" stroke-width="1" />
-    <text x="86" y="211" text-anchor="middle" font-size="10" font-weight="600" font-family="Consolas, Menlo, monospace" fill="#16654e">ALT [401]</text>
-    <text x="148" y="211" font-size="11" fill="#465a66">access_token 已过期 → 触发单飞刷新队列</text>
-    <line x1="44" y1="336" x2="876" y2="336" stroke="#cfdbe2" stroke-width="1" stroke-dasharray="5,4" />
-    <text x="60" y="354" font-size="10" font-family="Consolas, Menlo, monospace" fill="#465a66">[ELSE: refresh_token 失效]</text>
+    <!-- Layer 2: Continuous Vertical Lifelines (unbroken top to bottom!) -->
+    <line x1="140" y1="132" x2="140" y2="472" stroke="#9eb1bf" stroke-width="1.2" stroke-dasharray="4,4" />
+    <line x1="460" y1="132" x2="460" y2="472" stroke="#9eb1bf" stroke-width="1.2" stroke-dasharray="4,4" />
+    <line x1="780" y1="132" x2="780" y2="472" stroke="#9eb1bf" stroke-width="1.2" stroke-dasharray="4,4" />
 
-    <!-- Messages -->
-    <path d="M 140 164 H 460" fill="none" stroke="#1d5b96" stroke-width="1.5" marker-end="url(#oauth-arr-link)" />
-    <path d="M 460 236 H 140" fill="none" stroke="#465a66" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#oauth-arr)" />
-    <path d="M 140 272 H 780" fill="none" stroke="#16654e" stroke-width="1.5" marker-end="url(#oauth-arr-acc)" />
-    <path d="M 780 304 H 140" fill="none" stroke="#16654e" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#oauth-arr-acc)" />
-    <path d="M 140 384 H 460" fill="none" stroke="#1d5b96" stroke-width="1.5" marker-end="url(#oauth-arr-link)" />
+    <!-- Layer 2.5: Activation Bars on Lifelines -->
+    <rect x="136" y="156" width="8" height="296" rx="2" fill="#ffffff" stroke="#465a66" stroke-width="1" />
+    <rect x="456" y="156" width="8" height="44" rx="2" fill="#ffffff" stroke="#1d5b96" stroke-width="1" />
+    <rect x="776" y="228" width="8" height="204" rx="2" fill="#e9f5f0" stroke="#16654e" stroke-width="1" />
+    <rect x="456" y="328" width="8" height="44" rx="2" fill="#ffffff" stroke="#1d5b96" stroke-width="1" />
 
-    <!-- Label masks -->
-    <rect x="216" y="144" width="168" height="16" fill="#ffffff" />
-    <text x="300" y="156" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#1d5b96">GET /v1/orders (Bearer)</text>
+    <!-- Layer 3: Messages -->
+    <!-- 1. Initial protected call -->
+    <path d="M 144 164 H 456" fill="none" stroke="#1d5b96" stroke-width="1.5" marker-end="url(#oauth-arr-link)" />
+    <!-- 2. 401 expired -->
+    <path d="M 456 196 H 144" fill="none" stroke="#465a66" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#oauth-arr)" />
+    <!-- 3. Refresh token call -->
+    <path d="M 144 236 H 776" fill="none" stroke="#16654e" stroke-width="1.5" marker-end="url(#oauth-arr-acc)" />
+    <!-- 4a. ALT [200]: new tokens -->
+    <path d="M 776 300 H 144" fill="none" stroke="#16654e" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#oauth-arr-acc)" />
+    <!-- 5a. ALT [200]: replay request -->
+    <path d="M 144 336 H 456" fill="none" stroke="#1d5b96" stroke-width="1.5" marker-end="url(#oauth-arr-link)" />
+    <!-- 6a. ALT [200]: 200 OK -->
+    <path d="M 456 368 H 144" fill="none" stroke="#465a66" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#oauth-arr)" />
+    <!-- 4b. ELSE [401]: invalid_grant -->
+    <path d="M 776 428 H 144" fill="none" stroke="#465a66" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#oauth-arr)" />
 
-    <rect x="216" y="216" width="168" height="16" fill="#f4f7f9" />
-    <text x="300" y="228" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#465a66">401 token_expired</text>
+    <!-- Layer 4: Label Masks & Labels -->
+    <rect x="196" y="144" width="208" height="16" fill="#ffffff" />
+    <text x="300" y="156" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#1d5b96">1. GET /v1/orders (Bearer)</text>
 
-    <rect x="328" y="252" width="264" height="16" fill="#f4f7f9" />
-    <text x="460" y="264" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#16654e">POST /oauth/token (refresh_token)</text>
+    <rect x="220" y="176" width="160" height="16" fill="#ffffff" />
+    <text x="300" y="188" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#465a66">2. 401 token_expired</text>
 
-    <rect x="364" y="284" width="192" height="16" fill="#f4f7f9" />
-    <text x="460" y="296" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#16654e">200 new access + refresh</text>
+    <rect x="316" y="216" width="288" height="16" fill="#ffffff" />
+    <text x="460" y="228" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#16654e">3. POST /oauth/token (refresh_token)</text>
 
-    <rect x="200" y="364" width="200" height="16" fill="#f4f7f9" />
-    <text x="300" y="376" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#1d5b96">重试原请求 或 跳转重新登录</text>
+    <rect x="352" y="280" width="216" height="16" fill="#f4f7f9" />
+    <text x="460" y="292" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#16654e">200 new access + refresh</text>
 
-    <!-- Participant Boxes -->
+    <rect x="192" y="316" width="216" height="16" fill="#f4f7f9" />
+    <text x="300" y="328" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#1d5b96">重试 GET /v1/orders (new Bearer)</text>
+
+    <rect x="236" y="348" width="128" height="16" fill="#f4f7f9" />
+    <text x="300" y="360" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#465a66">200 OK (orders)</text>
+
+    <rect x="308" y="408" width="304" height="16" fill="#f4f7f9" />
+    <text x="460" y="420" text-anchor="middle" font-size="11" font-family="Consolas, Menlo, monospace" fill="#465a66">401 invalid_grant -> 清空会话并跳转登录</text>
+
+    <!-- Layer 5: Participant Boxes -->
     <rect x="64" y="84" width="152" height="48" rx="6" fill="#ffffff" stroke="#14222b" stroke-width="1" />
     <text x="140" y="106" text-anchor="middle" font-size="13" font-weight="600" fill="#14222b">前端 SDK</text>
     <text x="140" y="123" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#465a66">Client Interceptor</text>
@@ -97,14 +121,14 @@
     <text x="780" y="123" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#16654e">Auth Server (Focal)</text>
 
     <!-- Footer Legend -->
-    <line x1="32" y1="428" x2="888" y2="428" stroke="#cfdbe2" stroke-width="1" />
-    <line x1="32" y1="448" x2="64" y2="448" stroke="#1d5b96" stroke-width="1.5" marker-end="url(#oauth-arr-link)" />
-    <text x="72" y="452" font-size="10" fill="#465a66">业务 API 请求</text>
-    <line x1="168" y1="448" x2="200" y2="448" stroke="#16654e" stroke-width="1.5" marker-end="url(#oauth-arr-acc)" />
-    <text x="208" y="452" font-size="10" fill="#465a66">焦点刷新链路</text>
-    <line x1="308" y1="448" x2="340" y2="448" stroke="#465a66" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#oauth-arr)" />
-    <text x="348" y="452" font-size="10" fill="#465a66">响应返回</text>
-    <text x="888" y="452" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#16654e">DG-01~14 &amp; DV-01~08: 0 error / 0 warning</text>
+    <line x1="32" y1="484" x2="888" y2="484" stroke="#cfdbe2" stroke-width="1" />
+    <line x1="32" y1="504" x2="64" y2="504" stroke="#1d5b96" stroke-width="1.5" marker-end="url(#oauth-arr-link)" />
+    <text x="72" y="508" font-size="10" fill="#465a66">业务 API 请求</text>
+    <line x1="168" y1="504" x2="200" y2="504" stroke="#16654e" stroke-width="1.5" marker-end="url(#oauth-arr-acc)" />
+    <text x="208" y="508" font-size="10" fill="#465a66">焦点刷新链路</text>
+    <line x1="308" y1="504" x2="340" y2="504" stroke="#465a66" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#oauth-arr)" />
+    <text x="348" y="508" font-size="10" fill="#465a66">响应返回</text>
+    <text x="888" y="508" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#16654e">DG-01~14 &amp; DV-01~08: 0 error / 0 warning</text>
   </svg>
 </div>
 </body>

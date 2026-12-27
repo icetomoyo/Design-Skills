@@ -290,7 +290,7 @@ npx skills add icetomoyo/Design-Skills --agent universal -y -g
 ### 仓库布局与自动化验证
 
 ```bash
-npm test          # 全量 151 个自动化测试（vismith + diagsmith + cutsmith + wordsmith，含真实 Chrome CDP 与 FFmpeg 实测）
+npm test          # 全量 152 个自动化测试（vismith + diagsmith + cutsmith + wordsmith，含真实 Chrome CDP 与 FFmpeg 实测）
 npm run budget    # 校验全部 4 套技能 89 个面向模型文件的字节预算
 ```
 
