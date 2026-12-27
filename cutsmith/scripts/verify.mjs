@@ -177,7 +177,7 @@ export async function verifyRenderedVideo(videoPath, opts = {}) {
     await fs.mkdir(path.dirname(path.resolve(opts.sheet)), { recursive: true });
     await execBin(ff.ffmpeg, [
       '-y', '-i', videoPath,
-      '-vf', `fps=1/${interval.toFixed(2)},scale=426:-1,tile=3x3`,
+      '-vf', `fps=1/${interval.toFixed(2)},scale=426:-1,tile=3x3:padding=8:margin=8:color=#16212c`,
       '-frames:v', '1', opts.sheet
     ]);
     sheet = opts.sheet;

@@ -69,8 +69,11 @@ export function buildEditPlan(edl, contract, outPath, opts = {}) {
       ? `,fade=t=out:st=${Math.max(0, dur - 0.6).toFixed(2)}:d=0.60`
       : '';
 
-    // Aspect-preserving scale + center crop (never stretches footage)
-    const vf = `[${idx}:v]fps=${fps},scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,format=yuv420p${speedPart}${fadeIn}${fadeOut}[v${i}]`;
+    // Video footage uses cover (increase+crop); image-card uses contain (decrease+pad) so diagram text is never clipped
+    const scaleFilter = c.kind === 'image-card'
+      ? `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=#f7f6f2`
+      : `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}`;
+    const vf = `[${idx}:v]fps=${fps},${scaleFilter},setsar=1,format=yuv420p${speedPart}${fadeIn}${fadeOut}[v${i}]`;
     filters.push(vf);
     concatLabels.push(`[v${i}]`);
   }

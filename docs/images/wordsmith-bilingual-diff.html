@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordsmith 中英双语去 AI 味对照与事实零损检验</title>
+<style>
+  :root {
+    --paper: #f7f6f2; --surface: #ffffff; --ink: #1e232c; --muted: #525c6b;
+    --rule: #d6dae0; --accent: #16654e; --accent-tint: #eaf6f1;
+    --danger: #b42318; --danger-tint: #fef2f2;
+    --protect: #1d5b96; --protect-tint: #edf4fb;
+    --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    --font-mono: "SFMono-Regular", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: var(--paper); color: var(--ink); font-family: var(--font-sans); }
+  .plate {
+    max-width: 1224px; margin: 0 auto; background: var(--surface);
+    border: 1px solid var(--rule); border-radius: 8px; padding: 24px 28px;
+  }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 6px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 18px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 16px; }
+  .pane { border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px; }
+  .pane.before { background: #fdfbfa; border-color: #e6c9c5; }
+  .pane.after { background: #fcfefd; border-color: #b5dbc9; }
+  .pane-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+  .pane-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .score { font-family: var(--font-mono); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 4px; }
+  .score.hi { background: var(--danger-tint); color: var(--danger); border: 1px solid #f4c2be; }
+  .score.lo { background: var(--accent-tint); color: var(--accent); border: 1px solid #a7d8c3; }
+  .lang-tag { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; margin: 12px 0 6px; }
+  .lang-tag:first-of-type { margin-top: 0; }
+  .prose { font-size: 13.5px; line-height: 1.75; margin: 0; color: var(--ink); }
+  .mark-bad { background: #fee2e2; color: #991b1b; padding: 1px 4px; border-radius: 3px; border-bottom: 1.5px solid #dc2626; }
+  .mark-prot { background: var(--protect-tint); color: var(--protect); padding: 1px 4px; border-radius: 3px; border-bottom: 1.5px solid var(--protect); font-weight: 500; }
+  .code-snip {
+    margin: 10px 0 0; padding: 8px 12px; border-radius: 4px; background: #f3f5f8;
+    border: 1px solid var(--rule); font-family: var(--font-mono); font-size: 11.5px; color: #334155;
+  }
+  .receipt {
+    border: 1px solid #b5dbc9; background: var(--accent-tint); border-radius: 6px; padding: 12px 16px;
+    display: grid; grid-template-columns: 220px repeat(5, 1fr); gap: 10px; align-items: center;
+  }
+  .receipt-title { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--accent); }
+  .receipt-title span { display: block; font-family: var(--font-sans); font-size: 12px; font-weight: 500; color: var(--ink); margin-top: 2px; }
+  .stat { background: #ffffff; border: 1px solid #bde0cf; border-radius: 4px; padding: 7px 10px; }
+  .stat code { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--accent); font-weight: 700; }
+  .stat b { font-size: 12px; color: var(--ink); }
+</style>
+</head>
+<body>
+<main class="plate">
+  <p class="eyebrow">WORDSMITH  /  BILINGUAL (ZH + EN) AI-SMELL LINTER (WS-01~12) + FACT-PRESERVATION DIFF GATE (WD-01~05)</p>
+  <h1>中英双语去 AI 味实测对照：降噪同时用程序锁死原话、数字、代码与术语零损</h1>
+
+  <div class="cols">
+    <section class="pane before">
+      <div class="pane-head">
+        <h2 class="pane-title">改写前（典型中英双语 AI 稿）</h2>
+        <span class="score hi">aiScore 88 / 100 · 6 error</span>
+      </div>
+
+      <p class="lang-tag">中文段落（命中 WS-01 / WS-02 / WS-03）</p>
+      <p class="prose">
+        <span class="mark-bad">好问题！以下是为您整理的发布说明。</span>
+        <span class="mark-bad">在当今这个快速变化的时代</span>，我们在 <span class="mark-prot">2026-12-20</span> 发布的 <span class="mark-prot">v2.1.0</span>
+        <span class="mark-bad">不仅仅是一次脚本迁移，更是重塑体验的范式转移</span>，
+        <span class="mark-bad">无缝衔接</span>现有流水线并<span class="mark-bad">深度赋能</span>团队，单次打包从 <span class="mark-prot">14 分钟</span>缩到 <span class="mark-prot">9 分钟</span>。
+        运维在群里提醒过：<span class="mark-prot">“千万别动旧缓存。”</span>
+        <span class="mark-bad">这正是工程纪律的真正意义。</span>
+      </p>
+
+      <p class="lang-tag">English Paragraph (WS-05 / WS-06 / WS-07)</p>
+      <p class="prose">
+        <span class="mark-bad">Additionally</span>, this <span class="mark-bad">pivotal, robust</span> release is
+        <span class="mark-bad">not just a faster exporter, but a transformative upgrade</span>,
+        cutting <span class="mark-prot">2 GB</span> exports by <span class="mark-prot">35%</span>,
+        <span class="mark-bad">underscoring strong execution</span>. <span class="mark-bad">That is the real win.</span>
+      </p>
+
+      <div class="code-snip">```sh  # masked by prose-mask.mjs (never flagged or altered)<br>npm test -- --test-timeout=60000<br>```</div>
+    </section>
+
+    <section class="pane after">
+      <div class="pane-head">
+        <h2 class="pane-title">Wordsmith 改写后（真人平实口吻）</h2>
+        <span class="score lo">aiScore 0 / 100 · 0 error</span>
+      </div>
+
+      <p class="lang-tag">中文成稿（去空词、去假转折、停在事实）</p>
+      <p class="prose">
+        <span class="mark-prot">2026-12-20</span> 发布的 <span class="mark-prot">v2.1.0</span> 把导出脚本迁到了现有流水线，单次打包从 <span class="mark-prot">14 分钟</span>缩到 <span class="mark-prot">9 分钟</span>。
+        运维在群里提醒过：<span class="mark-prot">“千万别动旧缓存。”</span>
+      </p>
+
+      <p class="lang-tag">English Output (Direct &amp; Concrete)</p>
+      <p class="prose">
+        This release cuts <span class="mark-prot">2 GB</span> export time by <span class="mark-prot">35%</span>.
+      </p>
+
+      <div class="code-snip">```sh  # byte-for-byte identical after rewrite<br>npm test -- --test-timeout=60000<br>```</div>
+    </section>
+  </div>
+
+  <section class="receipt" aria-label="事实保真门禁结果">
+    <div class="receipt-title">VERIFY-DIFF.MJS  /  PASS<span>改写前后零失真校验回执</span></div>
+    <div class="stat"><code>WD-01 直接引语</code><b>1 / 1 逐字保留</b></div>
+    <div class="stat"><code>WD-02 数字与日期</code><b>5 / 5 精确匹配</b></div>
+    <div class="stat"><code>WD-03 代码块</code><b>1 / 1 零改动</b></div>
+    <div class="stat"><code>WD-04 链接 URL</code><b>100% 保留</b></div>
+    <div class="stat"><code>WD-05 术语表</code><b>0 意外删改</b></div>
+  </section>
+</main>
+</body>
+</html>

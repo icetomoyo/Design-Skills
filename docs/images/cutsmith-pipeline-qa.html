@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cutsmith 零生图 API 素材寻源与 FFmpeg 剪辑闭环</title>
+<style>
+  :root {
+    --paper: #f5f7f9; --surface: #ffffff; --ink: #16212c; --muted: #4c5e6f;
+    --rule: #d0dbe5; --accent: #16654e; --accent-tint: #e8f5ef; --link: #1c588d; --link-tint: #edf4fb;
+    --warn: #9a4b0b; --warn-tint: #fdf3e7;
+    --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    --font-mono: "SFMono-Regular", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: var(--paper); color: var(--ink); font-family: var(--font-sans); }
+  .plate {
+    max-width: 1224px; margin: 0 auto; background: var(--surface);
+    border: 1px solid var(--rule); border-radius: 8px; padding: 24px 28px;
+  }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--rule); padding-bottom: 14px; margin-bottom: 18px; }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.06em; margin: 0 0 6px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  .pill { font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 4px; background: var(--accent-tint); color: var(--accent); border: 1px solid #a9d9c4; }
+
+  .sec-label { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase; margin: 0 0 8px; }
+  .sources { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+  .src-card { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; background: #fafcfd; }
+  .src-card strong { display: block; font-size: 13px; margin-bottom: 3px; }
+  .src-card span { display: block; font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .src-tag { display: inline-block; font-family: var(--font-mono); font-size: 10px; margin-top: 6px; padding: 1px 6px; border-radius: 3px; }
+  .src-tag.free { background: var(--accent-tint); color: var(--accent); }
+  .src-tag.key { background: var(--link-tint); color: var(--link); }
+  .src-tag.local { background: var(--warn-tint); color: var(--warn); }
+
+  /* Multi-track visual timeline */
+  .timeline-box { border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; background: #fbfcfd; margin-bottom: 18px; }
+  .track { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .track:last-child { margin-bottom: 0; }
+  .track-name { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--muted); }
+  .lane { display: flex; gap: 4px; height: 42px; align-items: stretch; }
+  .clip {
+    border-radius: 4px; padding: 4px 8px; display: flex; flex-direction: column; justify-content: center;
+    font-size: 11px; border: 1px solid var(--rule); overflow: hidden;
+  }
+  .clip b { font-size: 11.5px; line-height: 1.25; white-space: nowrap; }
+  .clip small { font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .clip.hero { background: var(--accent-tint); border-color: var(--accent); }
+  .clip.vid { background: #ffffff; border-color: #93a7ba; }
+  .clip.card { background: var(--link-tint); border-color: var(--link); }
+  .clip.vo { background: #eef2f6; border-color: #7c90a6; }
+  .clip.bgm { background: #f8f5ef; border-color: #cbbba0; position: relative; }
+  .clip.sub { background: #ffffff; border-style: dashed; border-color: #8ca0b3; }
+
+  .gates { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .gate-panel { border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; background: #ffffff; }
+  .gate-panel h2 { font-size: 13px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
+  .gate-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 11.5px; color: var(--muted); }
+  .gate-item code { font-family: var(--font-mono); font-size: 10.5px; color: var(--accent); font-weight: 600; margin-right: 4px; }
+</style>
+</head>
+<body>
+<main class="plate">
+  <div class="top">
+    <div>
+      <p class="eyebrow">CUTSMITH  /  REAL-FOOTAGE SOURCING + FFMPEG EDITING + TWO-STAGE QA</p>
+      <h1>零生图 API 视频剪辑工作台：真实素材寻源 → 多轨节奏编排 → 双层门禁</h1>
+    </div>
+    <span class="pill">allowGenerativeApi: false</span>
+  </div>
+
+  <p class="sec-label">STAGE 1 — 真实免费素材源 + 版权溯源（provenance.json）</p>
+  <div class="sources">
+    <div class="src-card"><strong>Archive.org</strong><span>历史影像 / 纪录片档案</span><span class="src-tag free">免 Key · 公版/CC</span></div>
+    <div class="src-card"><strong>NASA / Wikimedia</strong><span>科学太空实拍与开源视频</span><span class="src-tag free">免 Key · 公版/CC</span></div>
+    <div class="src-card"><strong>Pexels / Pixabay</strong><span>现代高清实拍与 B-Roll</span><span class="src-tag key">免费 Developer Key</span></div>
+    <div class="src-card"><strong>本地视频 / 录屏</strong><span>先 ffprobe 实测，严禁瞎猜</span><span class="src-tag local">user-owned</span></div>
+    <div class="src-card"><strong>Diagsmith 信息卡</strong><span>矢量导出 PNG 标题/架构卡</span><span class="src-tag key">跨技能零生图</span></div>
+  </div>
+
+  <p class="sec-label">STAGE 2 — 确定性 EDL 多轨编排（节奏起伏 + 人声自动闪避 Ducking + 字幕安全区）</p>
+  <div class="timeline-box">
+    <div class="track">
+      <div class="track-name">V1  画面轨</div>
+      <div class="lane">
+        <div class="clip hero" style="flex:4.5"><b>c1 城市雨夜全景 [Hero]</b><small>archive.org · wide · 4.5s · fade_in</small></div>
+        <div class="clip vid" style="flex:2.5"><b>c2 行人撑伞过街</b><small>pexels · medium · 2.5s · cut</small></div>
+        <div class="clip vid" style="flex:2.2"><b>c3 车窗雨滴特写</b><small>wikimedia · closeup · 2.2s</small></div>
+        <div class="clip card" style="flex:2.8"><b>c4 架构/片尾信息卡</b><small>diagsmith PNG · card · 2.8s</small></div>
+      </div>
+    </div>
+    <div class="track">
+      <div class="track-name">A1  旁白 / 口播</div>
+      <div class="lane">
+        <div style="flex:0.6"></div>
+        <div class="clip vo" style="flex:4.2"><b>人声旁白段 #1（已切长气口）</b><small>0.6s → 4.8s · -14 LUFS</small></div>
+        <div style="flex:1.2"></div>
+        <div class="clip vo" style="flex:4.5"><b>人声旁白段 #2（触发 BGM 闪避）</b><small>6.0s → 10.5s · sidechain</small></div>
+        <div style="flex:1.5"></div>
+      </div>
+    </div>
+    <div class="track">
+      <div class="track-name">A2  BGM 闪避</div>
+      <div class="lane">
+        <div class="clip bgm" style="flex:12"><b>背景音乐（fade_in 1s → 人声段自动压低 -12 dB → 尾段 3.5s 自然淡出 · loudnorm I=-14）</b><small>sidechaincompress=threshold=0.04:ratio=6  |  EBU R128 TP=-1.0 dBTP</small></div>
+      </div>
+    </div>
+    <div class="track">
+      <div class="track-name">S1  SRT 字幕</div>
+      <div class="lane">
+        <div style="flex:0.6"></div>
+        <div class="clip sub" style="flex:4.2"><b>凌晨四点，整座城市刚洗完澡。</b><small>13 字 &lt;= 18 上限 · 0 重叠</small></div>
+        <div style="flex:1.2"></div>
+        <div class="clip sub" style="flex:4.5"><b>路灯把每滴雨拉成细线。</b><small>11 字 &lt;= 18 上限 · MarginV=36</small></div>
+        <div style="flex:1.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="sec-label">STAGE 3 — 剪辑前静态门禁（VC-01~12）与渲染后 FFmpeg 实测门禁（VR-01~08）</p>
+  <div class="gates">
+    <div class="gate-panel">
+      <h2>剪辑前 EDL 静态门禁（checks.mjs） <span class="pill">0 error</span></h2>
+      <div class="gate-list">
+        <div class="gate-item"><code>VC-02</code> 裁剪出点 &lt;= 真实时长防冻帧</div>
+        <div class="gate-item"><code>VC-04</code> 总时长偏差控制在 ±10%</div>
+        <div class="gate-item"><code>VC-05</code> 禁止相邻同源且同景别连撞</div>
+        <div class="gate-item"><code>VC-06</code> 节奏方差 + 静态卡 &lt;=35% 反幻灯片</div>
+        <div class="gate-item"><code>VC-08</code> 克制转场白名单（&lt;=4 种）</div>
+        <div class="gate-item"><code>VC-09/12</code> 版权溯源必全 + 严禁生图源</div>
+      </div>
+    </div>
+    <div class="gate-panel">
+      <h2>渲染后 FFmpeg 实测（verify.mjs） <span class="pill">FFmpeg 9.1</span></h2>
+      <div class="gate-list">
+        <div class="gate-item"><code>VR-01/02</code> ffprobe 容器、画幅与帧率校验</div>
+        <div class="gate-item"><code>VR-03</code> 成片时长误差 &lt;= 1.5s</div>
+        <div class="gate-item"><code>VR-04</code> blackdetect 异常中段黑帧检测</div>
+        <div class="gate-item"><code>VR-05</code> freezedetect 静止冻帧告警</div>
+        <div class="gate-item"><code>VR-06/07</code> silencedetect + ebur128 响度</div>
+        <div class="gate-item"><code>VR-08</code> 输出 3×3 Contact Sheet 看图巡检</div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
