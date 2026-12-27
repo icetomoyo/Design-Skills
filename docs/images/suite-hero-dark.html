@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design-Skills — Dark Graphite Hero</title>
+<style>
+  :root {
+    --ds-paper: #12151b; --ds-paper2: #191d26; --ds-ink: #eef1f6;
+    --ds-muted: #a3adbd; --ds-rule: #2e3545; --ds-accent: #f28b50;
+    --ds-accent-tint: #2d221c; --ds-link: #6db4f2;
+    --ds-font-title: "Noto Serif SC", "Songti SC", Georgia, serif;
+    --ds-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    --ds-font-mono: "SFMono-Regular", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: var(--ds-paper); color: var(--ds-ink); font-family: var(--ds-font-sans); }
+  .svg-frame { overflow-x: auto; }
+  .svg-frame svg { display: block; min-width: 1120px; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="svg-frame">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 440" role="img" aria-labelledby="hero-d-title hero-d-desc">
+    <title id="hero-d-title">Design-Skills 四技能套件编辑级架构头图（深色版）</title>
+    <desc id="hero-d-desc">深色石墨主题架构头图：左侧展示套件定位与四步闭环，右侧展示 Vismith、Diagsmith、Cutsmith、Wordsmith 四个自包含技能及协作关系。</desc>
+    <defs>
+      <pattern id="hd-dots" width="20" height="20" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="0.9" fill="#2a3140" />
+      </pattern>
+      <marker id="hd-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#f28b50" />
+      </marker>
+      <marker id="hd-arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#6db4f2" />
+      </marker>
+    </defs>
+
+    <!-- Graphite Dark Background -->
+    <rect x="0" y="0" width="1120" height="440" fill="#12151b" />
+    <rect x="20" y="20" width="1080" height="400" rx="8" fill="#191d26" stroke="#2e3545" stroke-width="1" />
+    <rect x="444" y="21" width="655" height="398" rx="7" fill="url(#hd-dots)" />
+    <line x1="444" y1="20" x2="444" y2="420" stroke="#2e3545" stroke-width="1" />
+
+    <!-- LEFT 5-COL -->
+    <rect x="52" y="52" width="168" height="22" rx="3" fill="#2d221c" stroke="#6a422b" stroke-width="1" />
+    <text x="136" y="67" text-anchor="middle" font-size="10" font-weight="600" font-family="Consolas, Menlo, monospace" fill="#f28b50">AGENT SKILLS · NODE ESM</text>
+
+    <text x="52" y="122" font-size="38" font-weight="700" font-family="Georgia, 'Noto Serif SC', serif" fill="#eef1f6">Design-Skills</text>
+    <text x="52" y="152" font-size="14" font-weight="600" fill="#eef1f6">契约驱动 · 确定性自检 · 零 npm 依赖</text>
+    <text x="52" y="176" font-size="12" fill="#a3adbd">覆盖前端 UI、编辑级图表、真实素材视频剪辑与</text>
+    <text x="52" y="196" font-size="12" fill="#a3adbd">中英双语文风校对——让 Agent 每次交付有据可查。</text>
+
+    <!-- Vertical 4-Stage Rail -->
+    <line x1="68" y1="236" x2="68" y2="368" stroke="#2e3545" stroke-width="1.5" />
+    <circle cx="68" cy="240" r="5" fill="#f28b50" />
+    <text x="86" y="244" font-size="12" font-weight="600" fill="#eef1f6">01  机器可读契约</text>
+    <text x="208" y="244" font-size="11" font-family="Consolas, Menlo, monospace" fill="#a3adbd">contract.json + Schema</text>
+
+    <circle cx="68" cy="282" r="5" fill="#6db4f2" />
+    <text x="86" y="286" font-size="12" font-weight="600" fill="#eef1f6">02  静态确定性门禁</text>
+    <text x="208" y="286" font-size="11" font-family="Consolas, Menlo, monospace" fill="#a3adbd">56 条规则 + SARIF</text>
+
+    <circle cx="68" cy="324" r="5" fill="#6db4f2" />
+    <text x="86" y="328" font-size="12" font-weight="600" fill="#eef1f6">03  实测与看图巡检</text>
+    <text x="208" y="328" font-size="11" font-family="Consolas, Menlo, monospace" fill="#a3adbd">CDP / FFmpeg / Diff</text>
+
+    <circle cx="68" cy="366" r="5" fill="#a3adbd" />
+    <text x="86" y="370" font-size="12" font-weight="600" fill="#eef1f6">04  跨会话项目记忆</text>
+    <text x="208" y="370" font-size="11" font-family="Consolas, Menlo, monospace" fill="#a3adbd">decisions + budget</text>
+
+    <!-- RIGHT 7-COL -->
+    <circle cx="772" cy="220" r="142" fill="none" stroke="#2e3545" stroke-width="1" stroke-dasharray="4,4" />
+
+    <path d="M 728 104 A 145 85 0 0 1 876 112" fill="none" stroke="#f28b50" stroke-width="1.6" marker-end="url(#hd-arr)" />
+    <path d="M 956 208 A 110 110 0 0 1 956 260" fill="none" stroke="#6db4f2" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#hd-arr-b)" />
+    <path d="M 808 340 A 145 85 0 0 1 672 348" fill="none" stroke="#6db4f2" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#hd-arr-b)" />
+
+    <rect x="772" y="84" width="64" height="16" rx="2" fill="#191d26" />
+    <text x="804" y="96" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#f28b50">继承色板</text>
+    <rect x="972" y="226" width="64" height="16" rx="2" fill="#191d26" />
+    <text x="1004" y="238" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#6db4f2">插矢量卡</text>
+    <rect x="708" y="346" width="76" height="16" rx="2" fill="#191d26" />
+    <text x="746" y="358" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#6db4f2">文案去AI味</text>
+
+    <!-- Central Hub Circle -->
+    <circle cx="772" cy="220" r="54" fill="#2d221c" stroke="#f28b50" stroke-width="1.5" />
+    <text x="772" y="214" text-anchor="middle" font-size="13" font-weight="700" fill="#eef1f6">155 Tests</text>
+    <text x="772" y="232" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#f28b50">89 Budget OK</text>
+
+    <!-- Skill 1: Vismith -->
+    <rect x="484" y="88" width="232" height="84" rx="8" fill="#202633" stroke="#f28b50" stroke-width="1.5" />
+    <g transform="translate(500,104)" fill="none" stroke="#f28b50" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="3" width="16" height="11" rx="2"/><path d="M6 17h8M10 14v3"/>
+    </g>
+    <text x="528" y="118" font-size="14" font-weight="700" fill="#eef1f6">Vismith</text>
+    <text x="698" y="118" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#f28b50">UI · v0.3</text>
+    <text x="500" y="142" font-size="11.5" fill="#a3adbd">30 色板 × 12 材质 × 12 字体</text>
+    <text x="500" y="160" font-size="10" font-family="Consolas, Menlo, monospace" fill="#a3adbd">CHK-01~15  |  CDP V-01~12</text>
+
+    <!-- Skill 2: Diagsmith -->
+    <rect x="836" y="120" width="232" height="84" rx="8" fill="#202633" stroke="#465269" stroke-width="1.2" />
+    <g transform="translate(852,136)" fill="none" stroke="#6db4f2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 17h14M6 14v-4M10 14V6M14 14V8"/>
+    </g>
+    <text x="880" y="150" font-size="14" font-weight="700" fill="#eef1f6">Diagsmith</text>
+    <text x="1050" y="150" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#6db4f2">SVG · v0.2</text>
+    <text x="852" y="174" font-size="11.5" fill="#a3adbd">32 图型 · 32 图标 · 4 导入器</text>
+    <text x="852" y="192" font-size="10" font-family="Consolas, Menlo, monospace" fill="#a3adbd">DG-01~14   |  getBBox DV-01~08</text>
+
+    <!-- Skill 3: Cutsmith -->
+    <rect x="816" y="268" width="232" height="84" rx="8" fill="#202633" stroke="#465269" stroke-width="1.2" />
+    <g transform="translate(832,284)" fill="none" stroke="#eef1f6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="5" width="11" height="10" rx="2"/><path d="M13 8l5-2.5v9L13 12V8z"/>
+    </g>
+    <text x="860" y="298" font-size="14" font-weight="700" fill="#eef1f6">Cutsmith</text>
+    <text x="1030" y="298" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#a3adbd">NO GEN-API</text>
+    <text x="832" y="322" font-size="11.5" fill="#a3adbd">5 免费源 · xfade · 静音精剪</text>
+    <text x="832" y="340" font-size="10" font-family="Consolas, Menlo, monospace" fill="#a3adbd">VC-01~12   |  FFmpeg VR-01~08</text>
+
+    <!-- Skill 4: Wordsmith -->
+    <rect x="484" y="256" width="232" height="84" rx="8" fill="#202633" stroke="#465269" stroke-width="1.2" />
+    <g transform="translate(500,272)" fill="none" stroke="#f28b50" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 2h7l4 4v12H4V2z"/><path d="M11 2v4h4M7 10h6M7 14h4"/>
+    </g>
+    <text x="528" y="286" font-size="14" font-weight="700" fill="#eef1f6">Wordsmith</text>
+    <text x="698" y="286" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#f28b50">ZH+EN · v0.2</text>
+    <text x="500" y="310" font-size="11.5" fill="#a3adbd">26 EN + 16 ZH Keep 去 AI 味</text>
+    <text x="500" y="328" font-size="10" font-family="Consolas, Menlo, monospace" fill="#a3adbd">WS-01~15   |  Diff WD-01~05</text>
+
+    <text x="1080" y="404" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#a3adbd">Diagsmith v0.2 Dual-Theme Hero · Dark</text>
+  </svg>
+</div>
+</body>
+</html>

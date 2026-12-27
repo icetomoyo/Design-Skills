@@ -3,114 +3,305 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wordsmith 中英双语去 AI 味对照与事实零损检验</title>
+<title>Wordsmith 中英双语去 AI 味校样与事实零损检验</title>
 <style>
   :root {
-    --paper: #f7f6f2; --surface: #ffffff; --ink: #1e232c; --muted: #525c6b;
-    --rule: #d6dae0; --accent: #16654e; --accent-tint: #eaf6f1;
-    --danger: #b42318; --danger-tint: #fef2f2;
-    --protect: #1d5b96; --protect-tint: #edf4fb;
+    --desk: #ede7dc;
+    --paper: #faf7f0;
+    --paper-alt: #f5f0e5;
+    --ink: #1e1b18;
+    --muted: #5c554c;
+    --rule: #d5cbb9;
+    --rule-strong: #b8ac97;
+    --red-ink: #9f1239;
+    --red-bg: #fce7ec;
+    --blue-ink: #1e40af;
+    --blue-bg: #e7eefb;
+    --green-ink: #165b3c;
+    --green-bg: #e6f4ec;
+    --font-serif: "Songti SC", "STSong", "Noto Serif SC", Georgia, "Times New Roman", serif;
     --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
     --font-mono: "SFMono-Regular", Consolas, Menlo, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 28px; background: var(--paper); color: var(--ink); font-family: var(--font-sans); }
-  .plate {
-    max-width: 1224px; margin: 0 auto; background: var(--surface);
-    border: 1px solid var(--rule); border-radius: 8px; padding: 24px 28px;
+  body {
+    margin: 0;
+    padding: 20px 24px;
+    background: var(--desk);
+    color: var(--ink);
+    font-family: var(--font-sans);
   }
-  .eyebrow { font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 6px; }
-  h1 { font-size: 20px; font-weight: 600; margin: 0 0 18px; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 16px; }
-  .pane { border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px; }
-  .pane.before { background: #fdfbfa; border-color: #e6c9c5; }
-  .pane.after { background: #fcfefd; border-color: #b5dbc9; }
-  .pane-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
-  .pane-title { font-size: 14px; font-weight: 600; margin: 0; }
-  .score { font-family: var(--font-mono); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 4px; }
-  .score.hi { background: var(--danger-tint); color: var(--danger); border: 1px solid #f4c2be; }
-  .score.lo { background: var(--accent-tint); color: var(--accent); border: 1px solid #a7d8c3; }
-  .lang-tag { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; margin: 12px 0 6px; }
-  .lang-tag:first-of-type { margin-top: 0; }
-  .prose { font-size: 13.5px; line-height: 1.75; margin: 0; color: var(--ink); }
-  .mark-bad { background: #fee2e2; color: #991b1b; padding: 1px 4px; border-radius: 3px; border-bottom: 1.5px solid #dc2626; }
-  .mark-prot { background: var(--protect-tint); color: var(--protect); padding: 1px 4px; border-radius: 3px; border-bottom: 1.5px solid var(--protect); font-weight: 500; }
-  .code-snip {
-    margin: 10px 0 0; padding: 8px 12px; border-radius: 4px; background: #f3f5f8;
-    border: 1px solid var(--rule); font-family: var(--font-mono); font-size: 11.5px; color: #334155;
+  .sheet {
+    max-width: 1232px;
+    margin: 0 auto;
+    background: var(--paper);
+    border: 1px solid var(--rule-strong);
+    border-radius: 4px;
+    padding: 20px 26px 22px;
   }
-  .receipt {
-    border: 1px solid #b5dbc9; background: var(--accent-tint); border-radius: 6px; padding: 12px 16px;
-    display: grid; grid-template-columns: 220px repeat(5, 1fr); gap: 10px; align-items: center;
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    border-bottom: 2px solid var(--ink);
+    gap: 16px;
   }
-  .receipt-title { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--accent); }
-  .receipt-title span { display: block; font-family: var(--font-sans); font-size: 12px; font-weight: 500; color: var(--ink); margin-top: 2px; }
-  .stat { background: #ffffff; border: 1px solid #bde0cf; border-radius: 4px; padding: 7px 10px; }
-  .stat code { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--accent); font-weight: 700; }
-  .stat b { font-size: 12px; color: var(--ink); }
+  .kicker {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 0 0 5px;
+  }
+  h1 {
+    font-family: var(--font-serif);
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0;
+    color: var(--ink);
+    letter-spacing: 0.01em;
+  }
+  .delta-badge {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--green-ink);
+    background: var(--green-bg);
+    border: 1px solid #96ccb0;
+    border-radius: 3px;
+    padding: 6px 12px;
+    white-space: nowrap;
+  }
+
+  .spread {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    border: 1px solid var(--rule);
+    margin-bottom: 14px;
+  }
+  .col {
+    padding: 15px 18px 16px;
+  }
+  .col.proof {
+    background: var(--paper-alt);
+    border-right: 1px solid var(--rule-strong);
+  }
+  .col.final {
+    background: #fffdf9;
+  }
+  .col-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 9px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .col-head h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .pill {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 3px;
+  }
+  .pill.bad { background: var(--red-bg); color: var(--red-ink); border: 1px solid #e7b4c0; }
+  .pill.good { background: var(--green-bg); color: var(--green-ink); border: 1px solid #9bcbb2; }
+
+  .sec-tag {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 12px 0 6px;
+    text-transform: uppercase;
+  }
+  .sec-tag:first-of-type { margin-top: 0; }
+
+  .prose {
+    font-size: 13.5px;
+    line-height: 1.85;
+    margin: 0;
+    color: var(--ink);
+  }
+  .del {
+    background: var(--red-bg);
+    color: var(--red-ink);
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+    padding: 1px 4px;
+    border-radius: 2px;
+  }
+  .tag {
+    display: inline-block;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--red-ink);
+    background: #f8d8e0;
+    padding: 0 5px;
+    border-radius: 2px;
+    margin-left: 2px;
+    margin-right: 3px;
+  }
+  .prot {
+    background: var(--blue-bg);
+    color: var(--blue-ink);
+    padding: 1px 5px;
+    border-radius: 2px;
+    border-bottom: 1.5px solid #6b91dc;
+    font-weight: 600;
+  }
+  .code-block {
+    margin: 12px 0 0;
+    padding: 8px 12px;
+    background: #f1ece1;
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #3a342e;
+  }
+  .final-note {
+    margin: 12px 0 0;
+    padding: 9px 12px;
+    background: var(--green-bg);
+    border: 1px solid #a7d4bc;
+    border-radius: 3px;
+    font-size: 12px;
+    color: var(--green-ink);
+    line-height: 1.5;
+  }
+  .final-note strong { font-weight: 700; }
+
+  /* Archival Diff Stamp */
+  .stamp {
+    border: 1.5px solid #2b6f4e;
+    background: var(--green-bg);
+    border-radius: 4px;
+    padding: 11px 14px;
+    display: grid;
+    grid-template-columns: 225px repeat(5, 1fr);
+    gap: 9px;
+    align-items: center;
+  }
+  .stamp-title {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--green-ink);
+    letter-spacing: 0.03em;
+  }
+  .stamp-title span {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 2px;
+  }
+  .seal {
+    background: #fffdf9;
+    border: 1px solid #9dc9b2;
+    border-radius: 3px;
+    padding: 6px 9px;
+  }
+  .seal code {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--green-ink);
+  }
+  .seal b {
+    font-size: 12px;
+    color: var(--ink);
+  }
 </style>
 </head>
 <body>
-<main class="plate">
-  <p class="eyebrow">WORDSMITH  /  BILINGUAL (ZH + EN) AI-SMELL LINTER (WS-01~12) + FACT-PRESERVATION DIFF GATE (WD-01~05)</p>
-  <h1>中英双语去 AI 味实测对照：降噪同时用程序锁死原话、数字、代码与术语零损</h1>
+<main class="sheet">
+  <header class="masthead">
+    <div>
+      <p class="kicker">WORDSMITH EDITORIAL PROOF  /  BILINGUAL LINTER (WS-01~15) + ZERO-LOSS DIFF GATE (WD-01~05)</p>
+      <h1>中英双语编辑校样：红笔删去 AI 腔，程序锁死原话、数字与代码块零损</h1>
+    </div>
+    <span class="delta-badge">aiScore: 88 → 0  (-88 pts)</span>
+  </header>
 
-  <div class="cols">
-    <section class="pane before">
-      <div class="pane-head">
-        <h2 class="pane-title">改写前（典型中英双语 AI 稿）</h2>
-        <span class="score hi">aiScore 88 / 100 · 6 error</span>
+  <section class="spread" aria-label="改写前后编辑校样对照">
+    <div class="col proof">
+      <div class="col-head">
+        <h2>改写前校样（命中 6 条确定性 AI 腔）</h2>
+        <span class="pill bad">aiScore 88 / 100</span>
       </div>
 
-      <p class="lang-tag">中文段落（命中 WS-01 / WS-02 / WS-03）</p>
+      <p class="sec-tag">中文段落 · 命中 WS-01 / WS-02 / WS-03</p>
       <p class="prose">
-        <span class="mark-bad">好问题！以下是为您整理的发布说明。</span>
-        <span class="mark-bad">在当今这个快速变化的时代</span>，我们在 <span class="mark-prot">2026-12-20</span> 发布的 <span class="mark-prot">v2.1.0</span>
-        <span class="mark-bad">不仅仅是一次脚本迁移，更是重塑体验的范式转移</span>，
-        <span class="mark-bad">无缝衔接</span>现有流水线并<span class="mark-bad">深度赋能</span>团队，单次打包从 <span class="mark-prot">14 分钟</span>缩到 <span class="mark-prot">9 分钟</span>。
-        运维在群里提醒过：<span class="mark-prot">“千万别动旧缓存。”</span>
-        <span class="mark-bad">这正是工程纪律的真正意义。</span>
+        <span class="del">好问题！以下是为您整理的发布说明。</span><span class="tag">WS-01</span>
+        <span class="del">在当今这个快速变化的时代</span><span class="tag">WS-02</span>，我们在 <span class="prot">2026-12-20</span> 发布的 <span class="prot">v2.1.0</span>
+        <span class="del">不仅仅是一次脚本迁移，更是重塑体验的范式转移</span><span class="tag">WS-02</span>，
+        <span class="del">无缝衔接</span>现有流水线并<span class="del">深度赋能</span><span class="tag">WS-03</span>团队，单次打包从 <span class="prot">14 分钟</span>缩到 <span class="prot">9 分钟</span>。
+        运维在群里提醒过：<span class="prot">“千万别动旧缓存。”</span>
+        <span class="del">这正是工程纪律的真正意义。</span><span class="tag">WS-02</span>
       </p>
 
-      <p class="lang-tag">English Paragraph (WS-05 / WS-06 / WS-07)</p>
+      <p class="sec-tag">English Paragraph · WS-05 / WS-06 / WS-07</p>
       <p class="prose">
-        <span class="mark-bad">Additionally</span>, this <span class="mark-bad">pivotal, robust</span> release is
-        <span class="mark-bad">not just a faster exporter, but a transformative upgrade</span>,
-        cutting <span class="mark-prot">2 GB</span> exports by <span class="mark-prot">35%</span>,
-        <span class="mark-bad">underscoring strong execution</span>. <span class="mark-bad">That is the real win.</span>
+        <span class="del">Additionally</span><span class="tag">WS-06</span>, this <span class="del">pivotal, robust</span><span class="tag">WS-06</span> release is
+        <span class="del">not just a faster exporter, but a transformative upgrade</span><span class="tag">WS-05</span>,
+        cutting <span class="prot">2 GB</span> exports by <span class="prot">35%</span>,
+        <span class="del">underscoring strong execution</span><span class="tag">WS-07</span>. <span class="del">That is the real win.</span><span class="tag">WS-05</span>
       </p>
 
-      <div class="code-snip">```sh  # masked by prose-mask.mjs (never flagged or altered)<br>npm test -- --test-timeout=60000<br>```</div>
-    </section>
+      <div class="code-block">```sh  # masked by prose-mask.mjs (never flagged or altered)<br>npm test -- --test-timeout=60000<br>```</div>
+    </div>
 
-    <section class="pane after">
-      <div class="pane-head">
-        <h2 class="pane-title">Wordsmith 改写后（真人平实口吻）</h2>
-        <span class="score lo">aiScore 0 / 100 · 0 error</span>
+    <div class="col final">
+      <div class="col-head">
+        <h2>Wordsmith 定稿清样（真人平实口吻）</h2>
+        <span class="pill good">aiScore 0 / 100 · PASS</span>
       </div>
 
-      <p class="lang-tag">中文成稿（去空词、去假转折、停在事实）</p>
+      <p class="sec-tag">中文成稿 · 删去空话，直接停在事实</p>
       <p class="prose">
-        <span class="mark-prot">2026-12-20</span> 发布的 <span class="mark-prot">v2.1.0</span> 把导出脚本迁到了现有流水线，单次打包从 <span class="mark-prot">14 分钟</span>缩到 <span class="mark-prot">9 分钟</span>。
-        运维在群里提醒过：<span class="mark-prot">“千万别动旧缓存。”</span>
+        <span class="prot">2026-12-20</span> 发布的 <span class="prot">v2.1.0</span> 把导出脚本迁到了现有流水线，单次打包从 <span class="prot">14 分钟</span>缩到 <span class="prot">9 分钟</span>。
+        运维在群里提醒过：<span class="prot">“千万别动旧缓存。”</span>
       </p>
 
-      <p class="lang-tag">English Output (Direct &amp; Concrete)</p>
+      <p class="sec-tag">English Final · Direct &amp; Concrete</p>
       <p class="prose">
-        This release cuts <span class="mark-prot">2 GB</span> export time by <span class="mark-prot">35%</span>.
+        This release cuts <span class="prot">2 GB</span> export time by <span class="prot">35%</span>.
       </p>
 
-      <div class="code-snip">```sh  # byte-for-byte identical after rewrite<br>npm test -- --test-timeout=60000<br>```</div>
-    </section>
-  </div>
+      <div class="code-block">```sh  # byte-for-byte identical after rewrite<br>npm test -- --test-timeout=60000<br>```</div>
 
-  <section class="receipt" aria-label="事实保真门禁结果">
-    <div class="receipt-title">VERIFY-DIFF.MJS  /  PASS<span>改写前后零失真校验回执</span></div>
-    <div class="stat"><code>WD-01 直接引语</code><b>1 / 1 逐字保留</b></div>
-    <div class="stat"><code>WD-02 数字与日期</code><b>5 / 5 精确匹配</b></div>
-    <div class="stat"><code>WD-03 代码块</code><b>1 / 1 零改动</b></div>
-    <div class="stat"><code>WD-04 链接 URL</code><b>100% 保留</b></div>
-    <div class="stat"><code>WD-05 术语表</code><b>0 意外删改</b></div>
+      <p class="final-note">
+        <strong>保留例外边界（Keep）生效：</strong>26 条英文与 16 条中文规则均定义合法保留场景，避免把真实对比与作者质感误删干瘪。
+      </p>
+    </div>
+  </section>
+
+  <section class="stamp" aria-label="事实保真差分门禁回执">
+    <div class="stamp-title">VERIFY-DIFF.MJS  /  ZERO-LOSS<span>程序锁死 5 类关键事实零改动</span></div>
+    <div class="seal"><code>WD-01 直接引语</code><b>1 / 1 逐字保留</b></div>
+    <div class="seal"><code>WD-02 数字日期</code><b>5 / 5 精确一致</b></div>
+    <div class="seal"><code>WD-03 代码块</code><b>1 / 1 零字符损</b></div>
+    <div class="seal"><code>WD-04 链接 URL</code><b>100% 完整保留</b></div>
+    <div class="seal"><code>WD-05 术语表</code><b>0 意外删改</b></div>
   </section>
 </main>
 </body>
