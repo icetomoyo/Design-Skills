@@ -12,12 +12,14 @@ import {
   normalizeArchiveResults, normalizeNasaResults, normalizeWikimediaResults,
   normalizePexelsResults, normalizePixabayResults, recordProvenance
 } from '../cutsmith/scripts/search.mjs';
-import { buildEditPlan, buildSrt } from '../cutsmith/scripts/edit.mjs';
+import { buildEditPlan, buildSrt, runSilenceCut } from '../cutsmith/scripts/edit.mjs';
 import { parseFfprobeOutput, probeMedia } from '../cutsmith/scripts/probe.mjs';
 import {
   parseBlackDetect, parseFreezeDetect, parseSilenceDetect, parseLoudness,
   evaluateRenderMetrics, verifyRenderedVideo
 } from '../cutsmith/scripts/verify.mjs';
+import { runSceneDetect, runSilenceDetect, runRefBrief } from '../cutsmith/scripts/analyze.mjs';
+import { saveCheckpoint, approveCheckpoint, readStatus } from '../cutsmith/scripts/checkpoint.mjs';
 import { detectFfmpeg, execBin } from '../cutsmith/scripts/lib/ffutil.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -218,6 +220,60 @@ describe('cutsmith suite', () => {
     assert.equal(verified.summary.errors, 0, JSON.stringify(verified.findings, null, 2));
     assert.equal(verified.probe.video.width, 1920);
     assert.ok((await fs.stat(sheetPng)).size > 1000, 'Contact Sheet PNG should be rendered');
+  });
+
+  it('v0.2: checkpoint gate enforcement, real xfade + colorGrade + voiceEnhance, silence-cut & ref-brief analysis', async () => {
+    const tmp = await makeTmp();
+    // 1. Checkpoint approval gate rejects unapproved completed on gated stage
+    await assert.rejects(() => saveCheckpoint(tmp, { stage: 'edl', status: 'completed', approved: false }), /GATE VIOLATION/);
+    await saveCheckpoint(tmp, { stage: 'edl', status: 'awaiting_human', artifact: 'edl.json' });
+    await approveCheckpoint(tmp, 'edl', 'looks great');
+    const st = await readStatus(tmp);
+    assert.equal(st.stages.edl.status, 'completed');
+    assert.equal(st.stages.edl.humanApproved, true);
+
+    const ff = await detectFfmpeg();
+    if (!ff.available) return;
+
+    // 2. Synthesize clip with 1.5s tone -> 1.5s dead silence -> 1.5s tone for real silence-cut + ref-brief test
+    const talkMp4 = path.join(tmp, 'talk.mp4');
+    await execBin(ff.ffmpeg, [
+      '-y',
+      '-f', 'lavfi', '-i', 'testsrc2=duration=4.5:size=640x360:rate=30',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1.5',
+      '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=1.5',
+      '-f', 'lavfi', '-i', 'sine=frequency=520:duration=1.5',
+      '-filter_complex', '[1:a][2:a][3:a]concat=n=3:v=0:a=1[a]',
+      '-map', '0:v', '-map', '[a]',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', talkMp4
+    ]);
+    const sil = await runSilenceDetect(talkMp4, { noise: '-35dB', minDur: 0.6, pad: 0.1 });
+    assert.equal(sil.degraded, false);
+    assert.ok(sil.silences.length >= 1, 'should detect mid-clip dead air');
+    const tightMp4 = path.join(tmp, 'tight.mp4');
+    const cutRes = await runSilenceCut(talkMp4, tightMp4, { noise: '-35dB', minDur: 0.6, pad: 0.1 });
+    assert.ok(cutRes.keptDurationSec < 3.8, `expected tight cut < 3.8s, got ${cutRes.keptDurationSec}`);
+
+    const brief = await runRefBrief(talkMp4);
+    assert.equal(brief.degraded, false);
+    assert.equal(brief.audioProfile.hasAudio, true);
+
+    // 3. Real xfade dissolve + warm-film colorGrade + voiceEnhance render
+    const xOut = path.join(tmp, 'xfade.mp4');
+    const edl = {
+      version: '1.0', title: 'Xfade Test', mode: 'montage', profile: 'bilibili-16x9', colorGrade: 'warm-film', targetDurationSec: 3.5,
+      clips: [
+        { id: 'c1', src: talkMp4, kind: 'video', inSec: 0, outSec: 2.0, shotSize: 'wide', reason: 'open' },
+        { id: 'c2', src: talkMp4, kind: 'video', inSec: 2.0, outSec: 4.0, shotSize: 'closeup', transitionIn: 'dissolve', transitionSec: 0.5, reason: 'dissolve' }
+      ],
+      audio: { voiceover: talkMp4, voiceEnhance: true }
+    };
+    const plan = buildEditPlan(edl, { profile: { width: 640, height: 360, fps: 30 }, audio: { targetLufs: -14 } }, xOut, { baseDir: tmp });
+    assert.equal(plan.hasXfade, true);
+    assert.ok(plan.ffmpegArgs.join(' ').includes('xfade=transition=fade'));
+    assert.ok(plan.ffmpegArgs.join(' ').includes('afftdn'));
+    await execBin(ff.ffmpeg, plan.ffmpegArgs);
+    assert.ok((await fs.stat(xOut)).size > 5000);
   });
 
   it('cutsmith budget.mjs passes', async () => {

@@ -124,46 +124,58 @@ node vismith/scripts/capture.mjs index.html --viewports 1280x800,390x844 --slice
 
 很多 AI 生成的架构图看起来像半成品：斜线穿过方框、中文标题撑破边框、霓虹暗底配彩虹配色、导出后文字挤成一团。Diagsmith 把编辑级图表品味写进了 **14 条静态几何规则 + 8 条真实浏览器 `getBBox()` DOM 门禁**，支持画图、精修、导入重绘与独立审查五种模式。
 
-### 直观对照：常见 AI 糙图 vs Diagsmith 精绘与双层门禁
+### 多形态双极性画廊（全部实测 `DG 0 error / DV 0 error`）
+
+不局限于「白底方框箭头」——Diagsmith 内置 **32 种几何形态**、**12 套浅/深色板（含防撞脸抽签 `contract.mjs roll`）**、**32 枚 1px 矢量图标**与按需投影数学助手（`recipe.mjs iso / polar`）：
+
+| `exploded-axonometric`（暗场 2:1 等轴测爆炸图 · `graphite-studio`） | `sankey`（暖纸贝塞尔流量桑基图 · `editorial-stone`） |
+|---|---|
+| <img src="docs/images/diagsmith-gallery-exploded.png" alt="Diagsmith 暗场 2:1 等轴测五层爆炸架构图" width="100%"> | <img src="docs/images/diagsmith-gallery-sankey.png" alt="Diagsmith 暖纸三次贝塞尔桑基流向图" width="100%"> |
+| **`loop-flywheel`（深蓝环形正反馈飞轮 · `midnight-slate`）** | **`quadrant`（暖档二维四象限散点矩阵 · `warm-archive`）** |
+| <img src="docs/images/diagsmith-gallery-flywheel.png" alt="Diagsmith 深蓝环形飞轮图" width="100%"> | <img src="docs/images/diagsmith-gallery-quadrant.png" alt="Diagsmith 暖档二维四象限散点图" width="100%"> |
+
+### 同题对照与 UML 时序图示例
 
 <p align="center">
   <img src="docs/images/diagsmith-ab-compare.png" alt="Diagsmith 同题对照：左侧展示中文撑框、斜线穿框、节点重叠与霓虹投影缺陷，右侧为 Diagsmith 正交网格精绘与 0 error 门禁" width="100%">
 </p>
 
-### 真实成图示例：OAuth 401 令牌刷新时序图（`DG 0 error / DV 0 error`）
+<details>
+<summary>展开查看真实 OAuth 401 令牌刷新时序图（贯通生命线 + 激活条 + ALT 分支，DG/DV 0 error）</summary>
 
 <p align="center">
-  <img src="docs/images/diagsmith-sample-oauth.png" alt="Diagsmith 生成的 OAuth Bearer 调用与 401 自动刷新时序图（含 ALT 组合片段与 cool-ledger 色板）" width="100%">
+  <img src="docs/images/diagsmith-sample-oauth.png" alt="Diagsmith 生成的 OAuth Bearer 调用与 401 自动刷新时序图（贯通生命线与 ALT 分支）" width="100%">
 </p>
 
-*上两张图源文件均存于仓库：[diagsmith-ab-compare.html](docs/images/diagsmith-ab-compare.html)、[diagsmith-sample-oauth.html](docs/images/diagsmith-sample-oauth.html)。*
+</details>
 
 ### 核心能力与检查矩阵
 
 | 能力模块 | 具体覆盖 |
 |---|---|
-| **五模式路由** | `generate`（从零绘制）/ `refine`（最小 diff 精修）/ `redraw`（Mermaid & `.drawio` 含 raw-deflate 压缩 XML 拓扑抽取重绘 + 保真账本）/ **`review`（独立体检任意 SVG/HTML/Mermaid 并输出五维评分报告）**/ `contract` |
-| **品牌契约互通** | `contract.mjs inherit --vismith .vismith/contract.json` 一键继承前端色板与字体并自动校准 WCAG AA 对比度；另自带 **12 套预校准编辑级色板**（8 浅 + 4 深）与 **7 套尺寸/字号阶梯预设**（`doc-inline` / `slide-16x9` / `social-og` / `print-a4` 等） |
-| **语义模式 + 18 核心图型** | 先判 8 种行为语义模式（扇入瓶颈、架构演进 Delta、信任边界、补偿安全层、策略双轨、生命周期、可追溯分解、阶段槽位），再落 18 类高频图型（架构/Delta/数据流/部署/分层/嵌套/树/ER/依赖 + 流程/时序/状态机/泳道/时间线/甘特/四象限/桑基/对比条形图） |
-| **静态与几何门禁（`DG-01 ~ DG-14`）** | 无障碍 `<title>/<desc>`、离线安全、viewBox 越界、节点重叠（精确报像素偏移建议）、正交折线（零斜线）、连线穿框、端口贴角/拥挤/并行重合、标签遮罩绘制顺序、**CJK 中文 `1.0em` 字宽预算**、零阴影反 Slop、焦点色 ≤ 2、4px 网格、WCAG 对比度、SARIF 输出 |
-| **真实 DOM 渲染门禁（`DV-01 ~ DV-08`）** | 零 Playwright，通过本机 Chrome/Edge CDP 直接调真实 `getBBox()` 抓**真实字体渲染后的文字溢出与标签碰撞**、最小字号、实际对比度与运行报错；支持 `--export-png`（默认 2x 仅裁切 `<svg>`）与 `--export-svg`（内联 CSS 变量，可直接拖入 Figma） |
+| **五模式路由与四大导入器** | `generate` / `refine`（最小 diff）/ `redraw`（**Mermaid 含 gitGraph + draw.io 含压缩 XML + Excalidraw + PlantUML** 四源拓扑抽取重绘 + 保真账本）/ **`review`（独立体检任意 SVG/HTML/源文件）**/ `contract` |
+| **品牌互通与防撞脸** | `contract.mjs inherit --vismith .vismith/contract.json` 一键继承前端品牌色板并自动校准 WCAG AA；`contract.mjs roll` 记录近期色板避免连画撞脸；自带 12 套浅/深色板与 7 套尺寸阶梯预设 |
+| **32 种差异化图型 + 按需配方** | `recipe.mjs` 按需查询 32 种图型配方（系统拓扑 10 + 行为流程 7 + 空间/环形/2:1 等轴测 5 + 时间排期 3 + 桑基/雷达/热力/瀑布/鱼骨/哑铃分析 7）+ **32 枚内联矢量图标** + 等轴测/极坐标数学计算器 + 暗场与可交互探索拓扑模板 |
+| **静态与几何门禁（`DG-01 ~ DG-14`）** | 无障碍 `<title>/<desc>`、离线安全、viewBox 越界、节点重叠、正交折线、连线穿框、端口贴角/拥挤/并行重合、标签遮罩与**时序生命线遮挡拦截**、**CJK 中文 `1.0em` 字宽预算**、零阴影反 Slop、焦点色 ≤ 2、4px 网格、WCAG 对比度、SARIF 输出 |
+| **真实 DOM 渲染与多格式导出（`DV-01 ~ DV-08`）** | 零 Playwright，本机 Chrome/Edge CDP 实测真实 `getBBox()` 文字撑框与碰撞、最小字号与实际对比度；支持 **`--export-png`（2x）、独立 `--export-svg` 与 `--export-pdf`** |
 
 **直接这样说即可触发 Diagsmith**：
 ```text
-画一张订单支付系统的架构图，继承当前项目的 .vismith/contract.json 配色并导出 2x PNG
-把 docs/arch.mmd 重绘成 16:9 幻灯片用的精简架构图，给我保真账本
-审查一下 docs/flow.svg 有没有中文撑框、连线穿框或对比度问题，先别改原文件
+画一张暗色 2:1 等轴测爆炸图，拆解我们的五层 AI Agent 架构并导出 2x PNG
+把 whiteboard.excalidraw 或 docs/arch.mmd 重绘成 16:9 幻灯片架构图，给我保真账本
+审查一下 docs/flow.svg 有没有中文撑框、生命线遮挡或连线穿框问题，先别改原文件
 ```
 
 <details>
 <summary>展开查看 Diagsmith CLI 速查</summary>
 
 ```bash
-node diagsmith/scripts/contract.mjs palettes [--tone light|dark]
+node diagsmith/scripts/recipe.mjs list [--family spatial|analytical]  # 32 图型 + icons + iso/polar 坐标算子
+node diagsmith/scripts/contract.mjs roll --tone dark --dir <项目> --record
 node diagsmith/scripts/contract.mjs inherit --vismith .vismith/contract.json --dir <项目>
-node diagsmith/scripts/extract.mjs docs/arch.mmd --json              # 支持 .mmd / Markdown 代码块 / .drawio
+node diagsmith/scripts/extract.mjs scene.excalidraw --json            # 支持 Mermaid / draw.io / Excalidraw / PlantUML
 node diagsmith/scripts/checks.mjs diagram.html --contract .diagsmith/contract.json --strict
-node diagsmith/scripts/render.mjs diagram.html --preview tmp/p.png --export-png out.png --export-svg out.svg --strict
+node diagsmith/scripts/render.mjs diagram.html --export-png out.png --export-svg out.svg --export-pdf out.pdf --strict
 ```
 
 </details>
@@ -193,10 +205,10 @@ node diagsmith/scripts/render.mjs diagram.html --preview tmp/p.png --export-png 
 | 能力模块 | 具体覆盖 |
 |---|---|
 | **契约硬护栏** | `.cutsmith/contract.json` 强制锁死 `allowGenerativeApi: false`（`VC-12` 校验），内置 8 套平台画幅（B站/YouTube 16:9、抖音/Shorts 9:16、小红书 3:4、1:1、21:9、4K）、5 套剪辑情绪节拍表、`-14 LUFS` 响度目标与 ≤ 4 种克制转场白名单 |
-| **5 大免费真实素材源 + 版权溯源** | 免 Key 即搜即下 **Archive.org / NASA / Wikimedia Commons**，配置免费 Key 解锁 **Pexels / Pixabay**，自动落盘 `provenance.json`（来源/原 URL/许可）；本地素材强制先跑 `probe.mjs` 实测分辨率、帧率、时长与音轨，绝不凭文件名瞎猜 |
-| **4 大真实素材剪辑模式** | `montage`（主题找素材混剪）/ `clip-cut`（长视频/播客/录屏智能拆条与横竖屏重构图）/ `broll-polish`（已有口播/录屏切气口配 B-Roll 与人声闪避）/ `review`（独立成片与 EDL 体检） |
+| **5 大免费源 + 缩略图挑片 + 参考片拆解** | 免 Key 即搜即下 **Archive.org / NASA / Wikimedia Commons**，免费 Key 解锁 **Pexels / Pixabay**，加 `--thumbs` 自动抽中帧缩略图供目视选片并落盘 `provenance.json`；`analyze.mjs` 支持参考片节奏拆解（`ref-brief`）、镜头切分（`scene-detect`）、静音定位（`silence-detect`）与音乐能量踩点（`beat-detect`） |
+| **4 大真实素材剪辑模式 + 断点审批** | `montage`（主题找素材混剪）/ `clip-cut`（长视频/播客/录屏智能拆条与横竖屏重构图）/ `broll-polish`（已有口播/录屏一键 `--silence-cut` 切气口配 B-Roll 与人声降噪闪避）/ `review`（独立成片与 EDL 体检）；`checkpoint.mjs` 落盘断点续剪与强制人工审批门禁 |
 | **剪辑前 EDL 门禁（`VC-01 ~ VC-12`）** | 渲染前拦住裁剪出点越界（杜绝尾帧冻帧）、文件缺失、总时长偏差超 ±15%、相邻同源同景别连撞、机械等长幻灯片感、静态卡占比过高、转场越界、版权溯源缺失、字幕重叠/超字数/超语速与误引生图源 |
-| **渲染与成片实测（`edit.mjs` + `VR-01 ~ VR-08`）** | 确定性生成 FFmpeg `filter_complex`（视频 `scale+crop` 满画幅、信息图 `decrease+pad` 零裁切、`sidechaincompress` 人声自动闪避、`loudnorm`、SRT 烧录，支持 `--dry-run`）；渲染后实测 `ffprobe` 容器画幅、`blackdetect` 黑帧、`freezedetect` 冻帧、`silencedetect` 长静音、`ebur128` 响度/削波与 3×3 Contact Sheet |
+| **专业 FFmpeg 合成与实测（`edit.mjs` + `VR-01 ~ VR-08`）** | 支持**真实 `xfade` 叠化/黑场转场**、**跨源统一调色**（`warm-film`/`cool-doc`/`bw-archive`）、**`afftdn` 人声降噪增强**、**一键 `--silence-cut` 自动切静音气口**、信息图 `decrease+pad` 零裁切、人声 `sidechaincompress` 闪避与 `loudnorm`；渲染后实测 `blackdetect`/`freezedetect`/`silencedetect`/`ebur128` 与 3×3 Contact Sheet |
 
 **直接这样说即可触发 Cutsmith**：
 ```text
@@ -239,7 +251,7 @@ node cutsmith/scripts/verify.mjs renders/final.mp4 --edl edl.json --contract .cu
 | **双语正文扫描**（`checks.mjs`，先用 `prose-mask.mjs` 屏蔽代码/URL/引语） | `WS-01` | 中/英文聊天机器人残渣（“好问题！”、“希望这对您有帮助”、“Great question!”） |
 | | `WS-02 ~ WS-04` | 中文假转折（“不仅是…更是…”）、宏观时代大帽、段末强行升华、中文 AI 空词簇（`赋能`/`抓手`/`底层逻辑`/`范式转移`/`无缝衔接` 等，按密度判定）、三重「的」字欧化长定语与堆叠限定词 |
 | | `WS-05 ~ WS-07` | 英文 Not-X-but-Y、staged openers、one-line closers、stock AI 词簇（`delve`/`tapestry`/`pivotal`/`robust` 等）、浅层 `, underscoring/highlighting...` 附庸从句 |
-| | `WS-08 ~ WS-12` | 连续 `**加粗标签：**` 列表模板、正式文档标题装饰 Emoji、破折号过载、连续机械同开头句、`.wordsmith/contract.json` 自定义禁用词；综合计算 `aiScore`（0–100）与句长方差 |
+| | `WS-08 ~ WS-15` | 连续 `**加粗标签：**` 列表模板、标题装饰 Emoji、破折号过载、连续机械同开头句、自定义禁用词、**标题首句空洞复读（`WS-13`）**、**文档元叙述（`WS-14`）**、**中文句内夹半角标点（`WS-15`）**；支持 `--compare <原稿>` 输出 `aiScore` 降噪差值，英文全量 26 条与中文 16 条模式均配 **Keep 保留例外** 防止改干瘪 |
 | **改写保真门禁**（`verify-diff.mjs`） | `WD-01 ~ WD-05` | 改写前后自动校验：**直接引语（`"..."`/`“...”`/`「...」`）逐字零损**、**数字/日期/百分比/版本零损**、**围栏代码块逐字符零损**、**链接 URL 零损**、**契约保护术语（`glossary`）零损** |
 
 **直接这样说即可触发 Wordsmith**：
@@ -290,7 +302,7 @@ npx skills add icetomoyo/Design-Skills --agent universal -y -g
 ### 仓库布局与自动化验证
 
 ```bash
-npm test          # 全量 152 个自动化测试（vismith + diagsmith + cutsmith + wordsmith，含真实 Chrome CDP 与 FFmpeg 实测）
+npm test          # 全量 155 个自动化测试（vismith + diagsmith + cutsmith + wordsmith，含真实 Chrome CDP 与 FFmpeg 实测）
 npm run budget    # 校验全部 4 套技能 89 个面向模型文件的字节预算
 ```
 

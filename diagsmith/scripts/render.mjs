@@ -19,6 +19,7 @@ function usage() {
     '  --preview <out.png>     渲染 1:1 预览图（写入临时目录供看图巡检）',
     '  --export-png <out.png>  导出高清 PNG（默认仅裁切 <svg>；配合 --scale 2）',
     '  --export-svg <out.svg>  导出独立自包含 .svg（内联 CSS 变量，无需浏览器）',
+    '  --export-pdf <out.pdf>  通过本地 Chrome CDP 导出矢量 PDF（支持打印/幻灯片）',
     '  --full-page             --export-png 时导出整页而非仅 <svg>',
     '  --scale <1|2>           导出缩放倍数（默认 preview=1, export-png=2）',
     '  --browser <path|none>   指定 Chrome/Edge 路径（传 none 测试无浏览器降级）',
@@ -466,16 +467,22 @@ export async function runRenderAudit(targetPath, opts = {}) {
       return outPath;
     };
 
-    let previewPng = null, exportedPng = null;
+    let previewPng = null, exportedPng = null, exportedPdf = null;
     if (opts.preview) previewPng = await takeShot(opts.preview, 1, false);
     if (opts.exportPng) exportedPng = await takeShot(opts.exportPng, opts.scale || 2, Boolean(opts.fullPage));
+    if (opts.exportPdf) {
+      const pdfRes = await send('Page.printToPDF', { landscape: true, printBackground: true, preferCSSPageSize: false });
+      await fs.mkdir(path.dirname(path.resolve(opts.exportPdf)), { recursive: true });
+      await fs.writeFile(opts.exportPdf, Buffer.from(pdfRes.data, 'base64'));
+      exportedPdf = opts.exportPdf;
+    }
 
     const errors = findings.filter((f) => f.severity === 'error').length;
     const warnings = findings.length - errors;
     return {
       degraded: false,
       browser: browserPath,
-      exportedSvg, exportedPng, previewPng,
+      exportedSvg, exportedPng, exportedPdf, previewPng,
       findings,
       summary: { total: findings.length, errors, warnings }
     };
@@ -502,6 +509,7 @@ async function main() {
     preview: getOpt('--preview'),
     exportPng: getOpt('--export-png'),
     exportSvg: getOpt('--export-svg'),
+    exportPdf: getOpt('--export-pdf'),
     fullPage: args.includes('--full-page'),
     scale: parseFloat(getOpt('--scale', '2')) || 2,
     browser: getOpt('--browser')
@@ -524,6 +532,7 @@ async function main() {
     if (res.previewPng) console.log(`  预览图: ${res.previewPng}`);
     if (res.exportedPng) console.log(`  导出 PNG: ${res.exportedPng}`);
     if (res.exportedSvg) console.log(`  导出 SVG: ${res.exportedSvg}`);
+    if (res.exportedPdf) console.log(`  导出 PDF: ${res.exportedPdf}`);
   }
   return (strict && !res.degraded && res.summary.errors > 0) ? 1 : 0;
 }

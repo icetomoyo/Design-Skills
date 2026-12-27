@@ -92,6 +92,23 @@ const msg = "不仅如此，更是未来可期";
     }
   });
 
+  it('v0.2: catches WS-13 heading repeat, WS-14 meta-narration, WS-15 ZH half-width punct, and --compare delta', async () => {
+    const draft = `## 性能\n\n性能非常重要。下文表格详细对比了各方案。\n\n响应更快,错误更少,成本更低。\n`;
+    const res = await checkProse(draft, 'draft.md');
+    const rules = new Set(res.findings.map((f) => f.rule));
+    for (const expected of ['WS-13', 'WS-14', 'WS-15']) {
+      assert.ok(rules.has(expected), `expected ${expected} in ${[...rules].join(',')}`);
+    }
+    const tmp = await makeTmp();
+    const beforeFile = path.join(tmp, 'before.md');
+    const afterFile = path.join(tmp, 'after.md');
+    await fs.writeFile(beforeFile, draft, 'utf8');
+    await fs.writeFile(afterFile, '## 性能\n\nP99 从 420ms 降到 180ms。\n', 'utf8');
+    const { stdout } = await execFileAsync('node', [path.join(WORD_SCRIPTS, 'checks.mjs'), afterFile, '--compare', beforeFile, '--json']);
+    const out = JSON.parse(stdout);
+    assert.ok(out.comparison.delta < 0, `expected score drop, got ${JSON.stringify(out.comparison)}`);
+  });
+
   it('wordsmith budget.mjs passes and SARIF output works', async () => {
     const tmp = await makeTmp();
     const f = path.join(tmp, 'note.md');

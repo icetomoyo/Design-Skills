@@ -79,21 +79,34 @@ The exact same interactive page (["Acoustic Focus Desk"](eval/style-lab/index.ht
 
 ## 2. Diagsmith — Editorial Diagrams & Geometry/DOM Verification
 
-### Before / After: Typical AI Diagram Defects vs. Diagsmith Verified Output
+### Multi-Shape Light & Dark Gallery (All Verified `DG 0 error / DV 0 error`)
+
+Not just boxes and arrows—Diagsmith ships **32 visual diagram types**, **12 light/dark palettes** (with anti-convergence `contract.mjs roll`), **32 1px inline vector icons**, and deterministic math helpers (`recipe.mjs iso / polar`):
+
+| `exploded-axonometric` (Dark 2:1 Isometric · `graphite-studio`) | `sankey` (Warm Bezier Flow · `editorial-stone`) |
+|---|---|
+| <img src="docs/images/diagsmith-gallery-exploded.png" alt="Dark 2:1 exploded axonometric 5-layer agent stack" width="100%"> | <img src="docs/images/diagsmith-gallery-sankey.png" alt="Warm editorial cubic-bezier Sankey flow diagram" width="100%"> |
+| **`loop-flywheel` (Dark Radial Flywheel · `midnight-slate`)** | **`quadrant` (Warm Archive 2×2 Matrix · `warm-archive`)** |
+| <img src="docs/images/diagsmith-gallery-flywheel.png" alt="Dark midnight radial reinforcing flywheel" width="100%"> | <img src="docs/images/diagsmith-gallery-quadrant.png" alt="Warm archive 2x2 strategy quadrant" width="100%"> |
+
+### Before / After Comparison & Sequence Sample
 
 <p align="center">
   <img src="docs/images/diagsmith-ab-compare.png" alt="Diagsmith comparison: left shows CJK overflow, diagonal arrows transiting boxes, node overlap and drop shadows; right shows clean orthogonal Diagsmith output with 0 errors" width="100%">
 </p>
 
-### Live Verified Sample: OAuth 401 Token Refresh Sequence (`DG 0 error / DV 0 error`)
+<details>
+<summary>View OAuth 401 Token Refresh Sequence Sample (continuous lifelines + activation bars + ALT, 0 error)</summary>
 
 <p align="center">
   <img src="docs/images/diagsmith-sample-oauth.png" alt="OAuth Bearer call and 401 token refresh sequence diagram generated and verified by Diagsmith" width="100%">
 </p>
 
-- **5-mode lifecycle**: `generate`, `refine` (minimal diff), `redraw` (extracts Mermaid / `.drawio` including raw-deflate compressed XML + Fidelity Ledger), **`review` (standalone 5-axis audit for existing SVG/HTML/Mermaid)**, and `contract`.
-- **Direct Vismith interop**: `contract.mjs inherit --vismith .vismith/contract.json` maps app colors and typography with automatic WCAG AA contrast calibration; also ships 12 calibrated palettes and 7 size/type-ramp presets.
-- **Two-layer verification**: 14 static/geometric rules (`DG-01 ~ DG-14`, CJK width estimation, exact pixel fix hints, SARIF) + 8 real Chrome CDP `getBBox()` DOM gates (`DV-01 ~ DV-08`) + `--export-png` / standalone `--export-svg`.
+</details>
+
+- **5-mode lifecycle + 4 importers**: `generate`, `refine` (minimal diff), `redraw` (**Mermaid incl. gitGraph + draw.io incl. compressed XML + Excalidraw + PlantUML** with Fidelity Ledger), **`review` (standalone audit)**, and `contract`.
+- **Direct Vismith interop & anti-convergence**: `contract.mjs inherit --vismith .vismith/contract.json` calibrates WCAG AA contrast automatically; `contract.mjs roll` avoids repeating recent palettes; `recipe.mjs` loads 32 diagram recipes, 32 vector icons, and iso/polar projections on demand.
+- **Two-layer verification + PNG/SVG/PDF export**: 14 static/geometric rules (`DG-01 ~ DG-14`, incl. sequence lifeline occlusion & CJK width, SARIF) + 8 real Chrome CDP `getBBox()` DOM gates (`DV-01 ~ DV-08`) + `--export-png`, `--export-svg`, and `--export-pdf`.
 
 ---
 
@@ -114,8 +127,8 @@ Generated directly by `cutsmith/scripts/edit.mjs` + `verify.mjs` on local FFmpeg
 </p>
 
 - **Hard no-gen-API contract**: `.cutsmith/contract.json` locks `allowGenerativeApi: false` (`VC-12`), 8 platform profiles, 5 editorial rhythm tables, `-14 LUFS` loudness target, caption limits, and a ≤4 transition whitelist.
-- **5 free footage sources + provenance**: Search and download from **Archive.org, NASA, and Wikimedia Commons** without API keys, plus **Pexels and Pixabay** with free developer keys, logging `provenance.json`; local footage is inspected via `probe.mjs` before planning.
-- **Pre-render + post-render QA**: `checks.mjs` (`VC-01 ~ VC-12`, SARIF) prevents trim overruns, missing assets, slideshow pacing, and caption collisions; `edit.mjs` builds auditable FFmpeg `filter_complex` plans (with `--dry-run`, `sidechaincompress` voice ducking, `loudnorm`, SRT burn); `verify.mjs` (`VR-01 ~ VR-08`) checks black/freeze/silence/LUFS and outputs a 3×3 Contact Sheet.
+- **5 free footage sources + auto thumbnails + reference video analysis**: Search/download from **Archive.org, NASA, Wikimedia Commons** (zero keys) and **Pexels / Pixabay** (free keys) with `--thumbs` visual contact selection and `provenance.json`; `analyze.mjs` provides `ref-brief` reference pacing breakdown, `scene-detect`, `silence-detect`, and `beat-detect`; `checkpoint.mjs` enforces resumable human approval gates.
+- **Pro FFmpeg editing & two-stage QA**: `checks.mjs` (`VC-01 ~ VC-12`, SARIF) prevents trim overruns, missing assets, slideshow pacing, and caption collisions; `edit.mjs` supports real **`xfade` dissolve/fade-black transitions**, **cross-source color grading** (`warm-film`/`cool-doc`/`bw-archive`), **`afftdn` voice denoise**, **one-command `--silence-cut` dead-air removal**, `sidechaincompress` ducking, `loudnorm`, and SRT burn; `verify.mjs` (`VR-01 ~ VR-08`) checks black/freeze/silence/LUFS and outputs a 3×3 Contact Sheet.
 
 ---
 
@@ -127,7 +140,7 @@ Generated directly by `cutsmith/scripts/edit.mjs` + `verify.mjs` on local FFmpeg
   <img src="docs/images/wordsmith-bilingual-diff.png" alt="Wordsmith bilingual before/after comparison showing aiScore drop from 88/100 to 0/100 and WD-01~05 zero-loss verification receipt" width="100%">
 </p>
 
-- **Native Chinese & English rules (`WS-01 ~ WS-12`)**: Masks YAML frontmatter, fenced/inline code, URLs, and direct quotes (`"..."` / `“...”` / `「...」`) before scanning; catches both Chinese tells (假转折, buzzword clusters like `赋能`/`抓手`/`范式转移`, nested `的`-chains, forced moral closers) and English tells (Not-X-but-Y, staged openers, stock AI clusters, shallow `-ing` commentary, chatbot residue), outputting an objective `aiScore` (0–100) and SARIF.
+- **Native Chinese (16 patterns) & English (full 26 patterns) with Keep boundaries (`WS-01 ~ WS-15`)**: Masks YAML frontmatter, fenced/inline code, URLs, and direct quotes (`"..."` / `“...”` / `「...」`) before scanning; catches Chinese tells, English tells, heading repetition (`WS-13`), meta-narration (`WS-14`), and mixed Chinese/half-width punctuation (`WS-15`), outputting an objective `aiScore` (0–100), `--compare` score delta, and SARIF.
 - **Zero-loss rewrite verifier (`verify-diff.mjs`, `WD-01 ~ WD-05`)**: Verifies before vs. after text to guarantee 100% preservation of direct quotes, numbers/dates/percentages/versions, fenced code blocks, link URLs, and contract-protected glossary terms.
 
 ---
@@ -144,7 +157,7 @@ Generated directly by `cutsmith/scripts/edit.mjs` + `verify.mjs` on local FFmpeg
 ## Development & License
 
 ```bash
-npm test          # 152 automated tests across all 4 skills (incl. real Chrome CDP & FFmpeg end-to-end checks)
+npm test          # 155 automated tests across all 4 skills (incl. real Chrome CDP & FFmpeg end-to-end checks)
 npm run budget    # enforce model-facing byte budgets across all 4 skills (89 files)
 ```
 

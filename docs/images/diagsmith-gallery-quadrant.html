@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工程自动化优先级四象限矩阵</title>
+<style>
+  :root {
+    --ds-paper: #f8f5ef; --ds-paper2: #fffdf9; --ds-ink: #22201d;
+    --ds-muted: #5a554c; --ds-rule: #dcd5c9; --ds-accent: #2b4c7e;
+    --ds-accent-tint: #eef2f8; --ds-link: #8c4a1c;
+    --ds-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    --ds-font-mono: "SFMono-Regular", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--ds-paper); color: var(--ds-ink); font-family: var(--ds-font-sans); }
+  .svg-frame { overflow-x: auto; max-width: 820px; margin: 0 auto; border: 1px solid var(--ds-rule); border-radius: 6px; background: var(--ds-paper2); padding: 12px; }
+  .svg-frame svg { display: block; min-width: 760px; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="svg-frame">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" role="img" aria-labelledby="quad-roi-title quad-roi-desc">
+    <title id="quad-roi-title">研发技能自动化投入产出四象限图</title>
+    <desc id="quad-roi-desc">以交付收益为纵轴、实现成本为横轴，定位 7 项工程自动化举措的优先级分布。</desc>
+    <rect x="0" y="0" width="760" height="520" fill="#fffdf9" />
+
+    <!-- Header -->
+    <text x="32" y="30" font-size="10" font-family="Consolas, Menlo, monospace" fill="#5a554c" letter-spacing="1">2x2 QUADRANT  /  PALETTE: WARM-ARCHIVE</text>
+    <text x="32" y="54" font-size="18" font-weight="600" fill="#22201d">Q2 研发工程能力建设：收益 vs 投入成本定位</text>
+    <line x1="32" y1="68" x2="728" y2="68" stroke="#dcd5c9" stroke-width="1" />
+
+    <!-- Quadrant Plot Area (x=88..696, y=96..444 -> center 392, 270) -->
+    <!-- Highlight top-left (High Impact, Low Effort) softly -->
+    <rect x="88" y="96" width="304" height="174" fill="#eef2f8" />
+    <rect x="392" y="96" width="304" height="174" fill="#fffdf9" />
+    <rect x="88" y="270" width="304" height="174" fill="#faf7f1" />
+    <rect x="392" y="270" width="304" height="174" fill="#f6f2ea" />
+
+    <!-- Subtle plot frame & crosshair axes -->
+    <rect x="88" y="96" width="608" height="348" fill="none" stroke="#dcd5c9" stroke-width="1" />
+    <line x1="392" y1="96" x2="392" y2="444" stroke="#22201d" stroke-width="1.2" />
+    <line x1="88" y1="270" x2="696" y2="270" stroke="#22201d" stroke-width="1.2" />
+
+    <!-- Quadrant Corner Watermarks -->
+    <text x="104" y="118" font-size="10" font-weight="600" font-family="Consolas, Menlo, monospace" fill="#2b4c7e">QUICK WINS · 立刻推进</text>
+    <text x="680" y="118" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#5a554c">STRATEGIC · 分期攻坚</text>
+    <text x="104" y="432" font-size="10" font-family="Consolas, Menlo, monospace" fill="#5a554c">FILL-INS · 顺手补齐</text>
+    <text x="680" y="432" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#8c4a1c">DEFER · 暂缓评估</text>
+
+    <!-- Axis Labels -->
+    <text x="392" y="88" text-anchor="middle" font-size="11" font-weight="600" fill="#22201d">高团队收益 / 质量杠杆 ↑</text>
+    <text x="392" y="464" text-anchor="middle" font-size="11" fill="#5a554c">↓ 低团队收益</text>
+    <text x="88" y="464" font-size="11" font-weight="600" fill="#2b4c7e">← 低实施成本</text>
+    <text x="696" y="464" text-anchor="end" font-size="11" fill="#5a554c">高实施成本 →</text>
+
+    <!-- 7 Scatter Points (Focal 2 in accent #2b4c7e, others in ink/muted) -->
+    <!-- Focal 1 -->
+    <circle cx="176" cy="148" r="8" fill="#2b4c7e" stroke="#fffdf9" stroke-width="2" />
+    <text x="190" y="152" font-size="12" font-weight="600" fill="#2b4c7e">CDP 渲染门禁（V/DV）</text>
+
+    <!-- Focal 2 -->
+    <circle cx="248" cy="204" r="8" fill="#2b4c7e" stroke="#fffdf9" stroke-width="2" />
+    <text x="262" y="208" font-size="12" font-weight="600" fill="#2b4c7e">改写事实零损 Diff</text>
+
+    <!-- Normal points -->
+    <circle cx="148" cy="238" r="6" fill="#22201d" stroke="#fffdf9" stroke-width="1.5" />
+    <text x="160" y="242" font-size="12" fill="#22201d">色板防撞脸抽签</text>
+
+    <circle cx="484" cy="152" r="6" fill="#22201d" stroke="#fffdf9" stroke-width="1.5" />
+    <text x="496" y="156" font-size="12" fill="#22201d">FFmpeg 自动化剪辑流</text>
+
+    <circle cx="564" cy="216" r="6" fill="#22201d" stroke="#fffdf9" stroke-width="1.5" />
+    <text x="576" y="220" font-size="12" fill="#22201d">四源拓扑导入器</text>
+
+    <circle cx="204" cy="336" r="6" fill="#5a554c" stroke="#fffdf9" stroke-width="1.5" />
+    <text x="216" y="340" font-size="12" fill="#5a554c">SARIF 报告集成</text>
+
+    <circle cx="548" cy="364" r="6" fill="#8c4a1c" stroke="#fffdf9" stroke-width="1.5" />
+    <text x="560" y="368" font-size="12" fill="#8c4a1c">自建云端生视频集群</text>
+
+    <!-- Footer -->
+    <line x1="32" y1="484" x2="728" y2="484" stroke="#dcd5c9" stroke-width="1" />
+    <circle cx="40" cy="502" r="5" fill="#2b4c7e" />
+    <text x="52" y="506" font-size="10" fill="#5a554c">本季核心焦点（<=2）</text>
+    <circle cx="188" cy="502" r="4.5" fill="#8c4a1c" />
+    <text x="200" y="506" font-size="10" fill="#5a554c">明确不做 / 暂缓</text>
+    <text x="728" y="506" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#2b4c7e">Diagsmith Quadrant · 0 error</text>
+  </svg>
+</div>
+</body>
+</html>

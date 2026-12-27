@@ -2,6 +2,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { runMain } from './lib/cli.mjs';
+import { detectFfmpeg, execBin } from './lib/ffutil.mjs';
 
 function usage() {
   return [
@@ -15,6 +16,7 @@ function usage() {
     '  --limit <N>         每源最多返回条数（默认 4）',
     '  --out <dir>         下载与 provenance.json 输出目录',
     '  --download          下载匹配视频到本地 --out 目录并登记版权溯源',
+    '  --thumbs            下载后自动用 FFmpeg 抽取中帧缩略图至 <out>/thumbnails/ 供目视挑片',
     '  --json              输出结构化 JSON'
   ].join('\n');
 }
@@ -209,7 +211,17 @@ async function main() {
         if (!resp.ok) continue;
         const buf = Buffer.from(await resp.arrayBuffer());
         await fs.writeFile(localPath, buf);
-        downloaded.push({ ...item, localPath });
+        let thumbnailPath = null;
+        if (args.includes('--thumbs')) {
+          const ff = await detectFfmpeg();
+          if (ff.ffmpeg) {
+            const thumbDir = path.join(outDir, 'thumbnails');
+            await fs.mkdir(thumbDir, { recursive: true });
+            thumbnailPath = path.join(thumbDir, `${item.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.jpg`);
+            await execBin(ff.ffmpeg, ['-y', '-ss', '1', '-i', localPath, '-frames:v', '1', '-vf', 'scale=480:-1', thumbnailPath]).catch(() => { thumbnailPath = null; });
+          }
+        }
+        downloaded.push({ ...item, localPath, thumbnailPath });
       } catch (e) {
         res.notes.push(`下载 ${item.id} 失败：${e.message}`);
       }

@@ -32,13 +32,13 @@ description: 真实素材寻源与 FFmpeg 视频剪辑自检技能（零生图/�
 5. **Remember**：按 `references/memory.md` 将关键剪辑取舍、素材换源与审查报告写入 `.cutsmith/`。完成判据：记忆与版权溯源归档完毕。
 
 ## 脚本速查（均在 `cutsmith/` 目录内，零依赖 Node ESM）
-- `node scripts/contract.mjs profiles [--json]` / `rhythms [--json]`
-- `node scripts/contract.mjs init --dir <项目> --profile bilibili-16x9 --rhythm documentary [--force]`
-- `node scripts/contract.mjs validate .cutsmith/contract.json`
+- `node scripts/contract.mjs profiles [--json]` / `rhythms [--json]` / `init --dir <项目> --profile bilibili-16x9 --rhythm documentary` / `validate .cutsmith/contract.json`
 - `node scripts/probe.mjs <file-or-dir> [--sheet <out.png>] [--json]`
-- `node scripts/search.mjs "<query>" [--sources archive,nasa,wikimedia,pexels,pixabay] [--limit 6] [--out <dir>] [--download] [--json]`
+- `node scripts/analyze.mjs scene-detect|silence-detect|beat-detect|ref-brief <media> [--json]`
+- `node scripts/search.mjs "<query>" [--sources archive,nasa,wikimedia,pexels,pixabay] [--limit 6] [--out <dir>] [--download --thumbs] [--json]`
+- `node scripts/checkpoint.mjs save|approve|status --dir <项目> [--stage brief|source|edl|render|verify]`
 - `node scripts/checks.mjs <edl.json> [--contract .cutsmith/contract.json] [--json|--format sarif] [--strict]`
-- `node scripts/edit.mjs <edl.json> --out <final.mp4> [--contract .cutsmith/contract.json] [--dry-run] [--json]`
+- `node scripts/edit.mjs <edl.json> --out <final.mp4> [--contract .cutsmith/contract.json] [--dry-run]` / `edit.mjs --silence-cut <in.mp4> --out <tight.mp4>`
 - `node scripts/verify.mjs <final.mp4> [--edl <edl.json>] [--contract .cutsmith/contract.json] [--sheet <tmp.png>] [--json] [--strict]`
 
 ## 铁律

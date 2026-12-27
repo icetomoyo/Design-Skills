@@ -17,6 +17,7 @@ function usage() {
     '',
     '用法：',
     '  node scripts/contract.mjs palettes [--tone light|dark] [--json]',
+    '  node scripts/contract.mjs roll [--tone light|dark] [--dir <项目目录>] [--record] [--json]',
     '  node scripts/contract.mjs presets [--json]',
     '  node scripts/contract.mjs init --dir <项目目录> [--palette <id>] [--preset <id>] [--force]',
     '  node scripts/contract.mjs inherit --vismith <path/to/.vismith/contract.json> --dir <项目目录> [--preset <id>] [--force]',
@@ -170,6 +171,27 @@ async function main() {
     const list = tone ? palettes.filter((p) => p.tone === tone) : palettes;
     if (asJson) console.log(JSON.stringify(list, null, 2));
     else for (const p of list) console.log(`${p.id.padEnd(20)} [${p.tone.padEnd(5)}] ${p.name}  (paper=${p.paper} accent=${p.accent})`);
+    return 0;
+  }
+
+  if (cmd === 'roll') {
+    const tone = getOpt(args, '--tone');
+    const dir = getOpt(args, '--dir', process.cwd());
+    const record = args.includes('--record');
+    const recentPath = path.join(dir, '.diagsmith', 'recent.json');
+    let recent = [];
+    try { recent = JSON.parse(await fs.readFile(recentPath, 'utf8')); } catch {}
+    const pool = tone ? palettes.filter((p) => p.tone === tone) : palettes;
+    const fresh = pool.filter((p) => !recent.slice(-4).includes(p.id));
+    const candidates = fresh.length ? fresh : pool;
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    if (record) {
+      await fs.mkdir(path.dirname(recentPath), { recursive: true });
+      const next = [...recent.filter((x) => x !== picked.id), picked.id].slice(-8);
+      await fs.writeFile(recentPath, JSON.stringify(next, null, 2) + '\n', 'utf8');
+    }
+    if (asJson) console.log(JSON.stringify({ picked, avoided: recent.slice(-4) }, null, 2));
+    else console.log(`抽中色板：${picked.id} [${picked.tone}] ${picked.name}（paper=${picked.paper} accent=${picked.accent}）`);
     return 0;
   }
 

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root {
+    --ds-paper: #16181d;
+    --ds-paper2: #1f232b;
+    --ds-ink: #eef1f6;
+    --ds-muted: #a3adbd;
+    --ds-rule: #353c4a;
+    --ds-accent: #f28b50;
+    --ds-accent-tint: #2d221c;
+    --ds-link: #6db4f2;
+    --ds-font-title: "Noto Serif SC", "Songti SC", Georgia, serif;
+    --ds-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    --ds-font-mono: "SFMono-Regular", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 24px; background: var(--ds-paper); color: var(--ds-ink); font-family: var(--ds-font-sans); -webkit-font-smoothing: antialiased; }
+  .diagram-shell { max-width: {{MAX_WIDTH}}px; margin: 0 auto; }
+  .eyebrow { font-family: var(--ds-font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ds-muted); margin: 0 0 6px; }
+  h1 { font-family: var(--ds-font-title); font-size: 24px; font-weight: 600; line-height: 1.25; margin: 0 0 20px; }
+  .svg-frame { overflow-x: auto; border: 1px solid var(--ds-rule); border-radius: 6px; background: var(--ds-paper2); padding: 16px; }
+  .svg-frame svg { display: block; min-width: {{VIEWBOX_W}}px; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+  <main class="diagram-shell">
+    <p class="eyebrow">{{EYEBROW}}</p>
+    <h1>{{TITLE}}</h1>
+    <div class="svg-frame">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{VIEWBOX_W}} {{VIEWBOX_H}}" role="img" aria-labelledby="{{SLUG}}-title {{SLUG}}-desc">
+        <title id="{{SLUG}}-title">{{TITLE}}</title>
+        <desc id="{{SLUG}}-desc">{{DESC}}</desc>
+        <defs>
+          <marker id="{{SLUG}}-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#a3adbd" />
+          </marker>
+          <marker id="{{SLUG}}-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#f28b50" />
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="{{VIEWBOX_W}}" height="{{VIEWBOX_H}}" fill="#1f232b" />
+      </svg>
+    </div>
+  </main>
+</body>
+</html>

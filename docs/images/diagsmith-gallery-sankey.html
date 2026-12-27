@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>研发算力与 Token 预算流向桑基图</title>
+<style>
+  :root {
+    --ds-paper: #f7f6f2; --ds-paper2: #ffffff; --ds-ink: #1f2430;
+    --ds-muted: #525b6c; --ds-rule: #d5d8de; --ds-accent: #b83f1d;
+    --ds-accent-tint: #fbf0ec; --ds-link: #1f5b8f;
+    --ds-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    --ds-font-mono: "SFMono-Regular", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--ds-paper); color: var(--ds-ink); font-family: var(--ds-font-sans); }
+  .svg-frame { overflow-x: auto; max-width: 900px; margin: 0 auto; border: 1px solid var(--ds-rule); border-radius: 6px; background: var(--ds-paper2); padding: 12px; }
+  .svg-frame svg { display: block; min-width: 860px; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="svg-frame">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 440" role="img" aria-labelledby="sankey-flow-title sankey-flow-desc">
+    <title id="sankey-flow-title">Agent 会话上下文预算流向桑基图</title>
+    <desc id="sankey-flow-desc">以比例丝带展示 100k 上下文预算在系统规则、渐进披露技能与代码上下文之间的分配及实际有效产出。</desc>
+    <rect x="0" y="0" width="860" height="440" fill="#ffffff" />
+
+    <!-- Header -->
+    <text x="32" y="30" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c" letter-spacing="1">SANKEY FLOW  /  PALETTE: EDITORIAL-STONE  /  CONSERVED: 100K</text>
+    <text x="32" y="54" font-size="18" font-weight="600" fill="#1f2430">Agent 上下文 100k Token 预算流向与渐进披露分配</text>
+    <line x1="32" y1="68" x2="828" y2="68" stroke="#d5d8de" stroke-width="1" />
+
+    <!-- Column headers -->
+    <text x="148" y="94" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">INPUT BUDGET</text>
+    <text x="412" y="94" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">CONTEXT LAYER</text>
+    <text x="676" y="94" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">OUTCOME</text>
+
+    <!-- Ribbons Stage 1 -> Stage 2 (scale: 1k = 2.4px; total height = 240px from y=112..352) -->
+    <!-- 100k -> Code & Diff (62k = 148.8px): left 112..260.8 -> mid 108..256.8 -->
+    <path d="M 164 112 C 288 112 288 108 412 108 L 412 256.8 C 288 256.8 288 260.8 164 260.8 Z" fill="#1f5b8f" fill-opacity="0.18" />
+    <!-- 100k -> On-Demand Recipes (24k = 57.6px): left 260.8..318.4 -> mid 272..329.6 -->
+    <path d="M 164 260.8 C 288 260.8 288 272 412 272 L 412 329.6 C 288 329.6 288 318.4 164 318.4 Z" fill="#b83f1d" fill-opacity="0.24" />
+    <!-- 100k -> Always-On Pointers (14k = 33.6px): left 318.4..352 -> mid 346..379.6 -->
+    <path d="M 164 318.4 C 288 318.4 288 346 412 346 L 412 379.6 C 288 379.6 288 352 164 352 Z" fill="#525b6c" fill-opacity="0.18" />
+
+    <!-- Ribbons Stage 2 -> Stage 3 -->
+    <!-- Code (62k) -> Shipped Output (52k = 124.8px) + Rework (10k = 24px) -->
+    <path d="M 428 108 C 552 108 552 108 676 108 L 676 232.8 C 552 232.8 552 232.8 428 232.8 Z" fill="#1f5b8f" fill-opacity="0.18" />
+    <path d="M 428 232.8 C 552 232.8 552 332 676 332 L 676 356 C 552 356 552 256.8 428 256.8 Z" fill="#525b6c" fill-opacity="0.14" />
+    <!-- On-Demand Recipes (24k) -> Shipped Output (22k = 52.8px) + Overhead (2k = 4.8px) -->
+    <path d="M 428 272 C 552 272 552 232.8 676 232.8 L 676 285.6 C 552 285.6 552 324.8 428 324.8 Z" fill="#b83f1d" fill-opacity="0.26" />
+    <path d="M 428 324.8 C 552 324.8 552 356 676 356 L 676 360.8 C 552 360.8 552 329.6 428 329.6 Z" fill="#525b6c" fill-opacity="0.14" />
+    <!-- Always-On Pointers (14k) -> Routing & Gates (10k = 24px) + Unused Overhead (4k = 9.6px) -->
+    <path d="M 428 346 C 552 346 552 285.6 676 285.6 L 676 309.6 C 552 309.6 552 370 428 370 Z" fill="#1f2430" fill-opacity="0.16" />
+    <path d="M 428 370 C 552 370 552 360.8 676 360.8 L 676 370.4 C 552 370.4 552 379.6 428 379.6 Z" fill="#525b6c" fill-opacity="0.14" />
+
+    <!-- Column 1 Bar -->
+    <rect x="148" y="112" width="16" height="240" rx="2" fill="#1f2430" />
+    <text x="136" y="226" text-anchor="end" font-size="13" font-weight="600" fill="#1f2430">总会话窗口</text>
+    <text x="136" y="244" text-anchor="end" font-size="11" font-family="Consolas, Menlo, monospace" fill="#525b6c">100k tokens</text>
+
+    <!-- Column 2 Bars -->
+    <rect x="412" y="108" width="16" height="148.8" rx="2" fill="#1f5b8f" />
+    <text x="400" y="176" text-anchor="end" font-size="12" font-weight="600" fill="#1f2430">项目代码与产物</text>
+    <text x="400" y="194" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#1f5b8f">62k (62%)</text>
+
+    <rect x="412" y="272" width="16" height="57.6" rx="2" fill="#b83f1d" />
+    <text x="400" y="296" text-anchor="end" font-size="12" font-weight="600" fill="#b83f1d">按需加载图型配方</text>
+    <text x="400" y="314" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#b83f1d">24k (24% · Focal)</text>
+
+    <rect x="412" y="346" width="16" height="33.6" rx="2" fill="#525b6c" />
+    <text x="400" y="362" text-anchor="end" font-size="12" font-weight="600" fill="#1f2430">常驻路由指针</text>
+    <text x="400" y="378" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">14k (14%)</text>
+
+    <!-- Column 3 Bars -->
+    <rect x="676" y="108" width="16" height="201.6" rx="2" fill="#b83f1d" />
+    <text x="704" y="202" font-size="13" font-weight="600" fill="#1f2430">一次交付有效产出</text>
+    <text x="704" y="220" font-size="11" font-family="Consolas, Menlo, monospace" fill="#b83f1d">84k (84% 命中率)</text>
+
+    <rect x="676" y="332" width="16" height="38.4" rx="2" fill="#525b6c" />
+    <text x="704" y="348" font-size="12" font-weight="600" fill="#1f2430">返工与空载开销</text>
+    <text x="704" y="366" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">16k (16%)</text>
+
+    <!-- Footer -->
+    <line x1="32" y1="404" x2="828" y2="404" stroke="#d5d8de" stroke-width="1" />
+    <text x="32" y="424" font-size="10" fill="#525b6c">数值守恒：100k = 62k + 24k + 14k = 84k + 16k（脚本门禁零 token 消耗不占窗口）</text>
+    <text x="828" y="424" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#b83f1d">Diagsmith Sankey · 0 error</text>
+  </svg>
+</div>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}（交互拓扑探索）</title>
+<style>
+  :root {
+    --ds-paper: #f7f6f2; --ds-paper2: #ffffff; --ds-ink: #1f2430;
+    --ds-muted: #525b6c; --ds-rule: #d5d8de; --ds-accent: #16654e;
+    --ds-accent-tint: #e9f5f0; --ds-link: #1f5b8f;
+    --ds-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    --ds-font-mono: "SFMono-Regular", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 24px; background: var(--ds-paper); color: var(--ds-ink); font-family: var(--ds-font-sans); }
+  .shell { max-width: 1080px; margin: 0 auto; }
+  .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.chip { font-family: var(--ds-font-mono); font-size: 11px; padding: 5px 10px; border-radius: 4px; border: 1px solid var(--ds-rule); background: var(--ds-paper2); color: var(--ds-ink); cursor: pointer; }
+  button.chip[aria-pressed="true"] { background: var(--ds-accent-tint); border-color: var(--ds-accent); color: var(--ds-accent); font-weight: 600; }
+  .svg-frame { overflow-x: auto; border: 1px solid var(--ds-rule); border-radius: 6px; background: var(--ds-paper2); padding: 14px; }
+  .svg-frame svg { display: block; min-width: 960px; width: 100%; height: auto; }
+  [data-node] { cursor: pointer; transition: opacity 140ms ease; }
+  [data-edge] { transition: opacity 140ms ease; }
+  .is-dim { opacity: 0.18; }
+  .status { font-family: var(--ds-font-mono); font-size: 12px; color: var(--ds-muted); margin-top: 10px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="shell" data-explore-root>
+  <div class="bar">
+    <h1 style="font-size:20px;margin:0">{{TITLE}}</h1>
+    <div class="filters" role="group" aria-label="连线类型过滤">
+      <button class="chip" type="button" data-filter="all" aria-pressed="true">全部链路</button>
+      <button class="chip" type="button" data-filter="sync" aria-pressed="false">同步调用</button>
+      <button class="chip" type="button" data-filter="async" aria-pressed="false">异步事件</button>
+      <button class="chip" type="button" data-reset>重置 (Esc)</button>
+    </div>
+  </div>
+  <div class="svg-frame">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" role="img" aria-labelledby="{{SLUG}}-title {{SLUG}}-desc">
+      <title id="{{SLUG}}-title">{{TITLE}}</title>
+      <desc id="{{SLUG}}-desc">{{DESC}}</desc>
+      <rect x="0" y="0" width="960" height="360" fill="#ffffff" />
+      <!-- Add data-edge data-from="a" data-to="b" data-kind="sync|async" on edge groups, and data-node="a" tabindex="0" on node groups -->
+    </svg>
+  </div>
+  <p class="status" data-status>悬停或按 Tab 聚焦任意节点追踪上下游，点击或按 Enter 固定，按 Esc 清除。</p>
+</main>
+<script data-diagsmith-controller="explore">
+(() => {
+  const root = document.querySelector('[data-explore-root]');
+  if (!root) return;
+  const nodes = [...root.querySelectorAll('[data-node]')];
+  const edges = [...root.querySelectorAll('[data-edge]')];
+  const status = root.querySelector('[data-status]');
+  let pinned = null, kind = 'all';
+  const apply = (active) => {
+    const connected = new Set(active ? [active] : []);
+    edges.forEach((e) => {
+      const matchKind = kind === 'all' || e.dataset.kind === kind;
+      const matchNode = !active || e.dataset.from === active || e.dataset.to === active;
+      const on = matchKind && matchNode;
+      e.classList.toggle('is-dim', !on);
+      if (on && active) { connected.add(e.dataset.from); connected.add(e.dataset.to); }
+    });
+    nodes.forEach((n) => n.classList.toggle('is-dim', Boolean(active && !connected.has(n.dataset.node))));
+    if (status) status.textContent = active ? `已聚焦节点：${active}（按 Esc 清除）` : '悬停或按 Tab 聚焦任意节点追踪上下游，点击或按 Enter 固定，按 Esc 清除。';
+  };
+  nodes.forEach((n) => {
+    n.addEventListener('mouseenter', () => { if (!pinned) apply(n.dataset.node); });
+    n.addEventListener('mouseleave', () => { if (!pinned) apply(null); });
+    n.addEventListener('focus', () => { if (!pinned) apply(n.dataset.node); });
+    n.addEventListener('click', () => { pinned = pinned === n.dataset.node ? null : n.dataset.node; apply(pinned); });
+    n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pinned = pinned === n.dataset.node ? null : n.dataset.node; apply(pinned); } });
+  });
+  root.querySelectorAll('[data-filter]').forEach((btn) => btn.addEventListener('click', () => {
+    kind = btn.dataset.filter;
+    root.querySelectorAll('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    apply(pinned);
+  }));
+  const reset = () => { pinned = null; kind = 'all'; root.querySelectorAll('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === 'all'))); apply(null); };
+  root.querySelector('[data-reset]')?.addEventListener('click', reset);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') reset(); });
+})();
+</script>
+</body>
+</html>

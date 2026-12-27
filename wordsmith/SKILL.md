@@ -37,8 +37,8 @@ description: 中文+英文双语去 AI 味、文风契约与文本质量自检�
 - `node scripts/contract.mjs registers [--json]`
 - `node scripts/contract.mjs init --dir <项目> --lang bilingual --register tech-doc [--force]`
 - `node scripts/contract.mjs validate .wordsmith/contract.json`
-- `node scripts/checks.mjs <file.md|txt> [--contract .wordsmith/contract.json] [--json|--format sarif] [--strict]`
-- `node scripts/verify-diff.mjs <before.md> <after.md> [--contract .wordsmith/contract.json] [--json] [--strict]`
+- `node scripts/checks.mjs <file.md|txt> [--contract .wordsmith/contract.json] [--compare <before.md>] [--json|--format sarif] [--strict]`（`WS-01~WS-15`）
+- `node scripts/verify-diff.mjs <before.md> <after.md> [--contract .wordsmith/contract.json] [--json] [--strict]`（`WD-01~WD-05`）
 
 ## 铁律
 1. **原话与事实零损**：直接引语（`"..."` / `“...”` / `「...」`）逐字照抄，数字、日期、比例、因果/相关边界与作者结论强度寸步不改。

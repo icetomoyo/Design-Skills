@@ -7,10 +7,10 @@ import { decodeEntities, parseAttrs } from './lib/svg-parse.mjs';
 
 function usage() {
   return [
-    'Diagsmith 拓扑抽取器（Mermaid / draw.io -> 统一重绘摘要 Digest，零依赖）。',
+    'Diagsmith 拓扑抽取器（Mermaid / draw.io / Excalidraw / PlantUML -> 统一重绘摘要 Digest，零依赖）。',
     '',
     '用法：',
-    '  node scripts/extract.mjs <file.mmd|doc.md|arch.drawio> [--json]'
+    '  node scripts/extract.mjs <file.mmd|doc.md|arch.drawio|scene.excalidraw|seq.puml> [--json]'
   ].join('\n');
 }
 
@@ -132,6 +132,34 @@ export function extractMermaidBlock(code) {
     return finalizeDigest('mermaid', 'sankey', nodes, edges, groups);
   }
 
+  if (/^gitGraph\b/i.test(head)) {
+    let curBranch = 'main', idx = 0, prevId = null;
+    const branchHeads = new Map();
+    for (const line of lines.slice(1)) {
+      const bm = /^(?:branch|checkout)\s+([A-Za-z0-9_./-]+)/i.exec(line);
+      if (bm) { curBranch = bm[1]; prevId = branchHeads.get(curBranch) || prevId; continue; }
+      if (/^commit\b/i.test(line)) {
+        idx++;
+        const idm = /id:\s*"([^"]+)"/.exec(line);
+        const tagm = /tag:\s*"([^"]+)"/.exec(line);
+        const cid = idm ? idm[1] : `c${idx}`;
+        const label = tagm ? `${cid} [${tagm[1]}]` : cid;
+        ensureNode(cid, label, /HIGHLIGHT/i.test(line) ? 'focal' : 'commit', curBranch);
+        if (prevId) edges.push({ from: prevId, to: cid, label: curBranch, dashed: false });
+        prevId = cid; branchHeads.set(curBranch, cid);
+      } else if (/^merge\s+([A-Za-z0-9_./-]+)/i.test(line)) {
+        idx++;
+        const srcBranch = /^merge\s+([A-Za-z0-9_./-]+)/i.exec(line)[1];
+        const cid = `merge_${idx}`;
+        ensureNode(cid, `merge ${srcBranch}`, 'commit', curBranch);
+        if (prevId) edges.push({ from: prevId, to: cid, label: curBranch, dashed: false });
+        if (branchHeads.get(srcBranch)) edges.push({ from: branchHeads.get(srcBranch), to: cid, label: srcBranch, dashed: true });
+        prevId = cid; branchHeads.set(curBranch, cid);
+      }
+    }
+    return finalizeDigest('mermaid', 'git-graph', nodes, edges, groups);
+  }
+
   // Default: flowchart / graph
   const dirMatch = /^(?:flowchart|graph)\s+(TD|TB|LR|RL|BT)/i.exec(head);
   const direction = dirMatch ? dirMatch[1].toUpperCase() : 'LR';
@@ -239,17 +267,80 @@ export function extractDrawioXml(xmlRaw) {
   return finalizeDigest('drawio', groups.length ? 'architecture' : 'flowchart', nodes, edges, groups);
 }
 
+export function extractExcalidrawJson(jsonRaw) {
+  const scene = typeof jsonRaw === 'string' ? JSON.parse(jsonRaw.replace(/^\uFEFF/, '')) : jsonRaw;
+  const elements = (scene.elements || []).filter((e) => !e.isDeleted);
+  const textByContainer = new Map();
+  for (const el of elements) {
+    if (el.type === 'text' && el.containerId) {
+      textByContainer.set(el.containerId, String(el.text || '').replace(/\s+/g, ' ').trim());
+    }
+  }
+  const nodes = new Map();
+  const edges = [];
+  const groups = [];
+  for (const el of elements) {
+    if (el.type === 'frame') {
+      groups.push({ id: el.id, label: el.name || el.id, members: [] });
+    } else if (['rectangle', 'ellipse', 'diamond'].includes(el.type)) {
+      const shape = el.type === 'diamond' ? 'decision' : el.type === 'ellipse' ? 'rounded' : 'box';
+      const label = textByContainer.get(el.id) || el.id;
+      nodes.set(el.id, { id: el.id, label, shape, group: el.frameId || null });
+    } else if (el.type === 'arrow' || el.type === 'line') {
+      const from = el.startBinding?.elementId;
+      const to = el.endBinding?.elementId;
+      if (from && to) {
+        edges.push({ from, to, label: textByContainer.get(el.id) || '', dashed: el.strokeStyle === 'dashed' || el.strokeStyle === 'dotted' });
+      }
+    }
+  }
+  for (const n of nodes.values()) {
+    if (n.group) { const g = groups.find((x) => x.id === n.group); if (g) g.members.push(n.id); }
+  }
+  return finalizeDigest('excalidraw', groups.length ? 'architecture' : 'flowchart', nodes, edges, groups);
+}
+
+export function extractPlantUml(raw) {
+  const lines = raw.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("'") && !l.startsWith('@'));
+  const nodes = new Map();
+  const edges = [];
+  const groups = [];
+  const ensure = (id, label, shape) => { if (!nodes.has(id)) nodes.set(id, { id, label: label || id, shape, group: null }); };
+  let isClass = false;
+  for (const line of lines) {
+    const cm = /^(?:class|interface|abstract\s+class|enum)\s+([A-Za-z0-9_.$]+)/i.exec(line);
+    if (cm) { isClass = true; ensure(cm[1], cm[1], 'class'); continue; }
+    const pm = /^(?:participant|actor|database|boundary|control|entity|queue)\s+(?:"([^"]+)"\s+as\s+)?([A-Za-z0-9_.-]+)(?:\s+as\s+"([^"]+)")?/i.exec(line);
+    if (pm) { ensure(pm[2], pm[1] || pm[3] || pm[2], 'participant'); continue; }
+    const sm = /^([A-Za-z0-9_.-]+)\s*(-->>|->>|-->|->|<--|\.\.>|\.\|>|--\|>|\*--|o--)\s*([A-Za-z0-9_.-]+)(?:\s*:\s*(.*))?$/.exec(line);
+    if (sm) {
+      ensure(sm[1], sm[1], isClass ? 'class' : 'participant');
+      ensure(sm[3], sm[3], isClass ? 'class' : 'participant');
+      edges.push({ from: sm[1], to: sm[3], label: (sm[4] || '').trim(), dashed: sm[2].includes('--') || sm[2].includes('..') });
+    }
+  }
+  return finalizeDigest('plantuml', isClass ? 'er-schema' : 'sequence', nodes, edges, groups);
+}
+
 export function extractFromSource(content, filePath = '') {
   const ext = path.extname(filePath).toLowerCase();
+  if (ext === '.excalidraw' || (ext === '.json' && /"type"\s*:\s*"excalidraw"/.test(content))) {
+    return [extractExcalidrawJson(content)];
+  }
+  if (['.puml', '.plantuml', '.pu'].includes(ext) || /@startuml\b/i.test(content)) {
+    return [extractPlantUml(content)];
+  }
   if (ext === '.drawio' || ext === '.xml' || /<mxfile\b|<mxGraphModel\b/i.test(content)) {
     return [extractDrawioXml(content)];
   }
-  if (ext === '.md' || /```mermaid\b/i.test(content)) {
+  if (ext === '.md' || /```(?:mermaid|plantuml|puml)\b/i.test(content)) {
     const blocks = [];
-    const re = /```mermaid\s*\r?\n([\s\S]*?)```/gi;
+    const re = /```(mermaid|plantuml|puml)\s*\r?\n([\s\S]*?)```/gi;
     let m;
-    while ((m = re.exec(content)) !== null) blocks.push(extractMermaidBlock(m[1]));
-    if (!blocks.length) throw new Error('Markdown 中未找到 ```mermaid 代码块');
+    while ((m = re.exec(content)) !== null) {
+      blocks.push(m[1].toLowerCase() === 'mermaid' ? extractMermaidBlock(m[2]) : extractPlantUml(m[2]));
+    }
+    if (!blocks.length) throw new Error('Markdown 中未找到 ```mermaid 或 ```plantuml 代码块');
     return blocks;
   }
   return [extractMermaidBlock(content)];

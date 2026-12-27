@@ -6,13 +6,14 @@ import { analyzeDocument, lineOf } from './lib/prose-mask.mjs';
 
 function usage() {
   return [
-    'Wordsmith 中英双语 AI 味与文风检查器（WS-01 ~ WS-12，自动屏蔽代码块与直接引语，零依赖）。',
+    'Wordsmith v0.2 中英双语 AI 味与文风检查器（WS-01 ~ WS-15，自动屏蔽代码块与直接引语，零依赖）。',
     '',
     '用法：',
     '  node scripts/checks.mjs <file.md|file.txt> [options]',
     '',
     '选项：',
     '  --contract <path>   加载 .wordsmith/contract.json（自定义术语白名单/禁用词与分数阈值）',
+    '  --compare <before>  对比改写前原稿，输出 aiScore 降噪差值',
     '  --json              输出结构化 JSON（含 aiScore 0-100 与句长节奏指标）',
     '  --format sarif      输出 SARIF 2.1.0',
     '  --strict            存在 error 或 aiScore 超出契约阈值时以退出码 1 结束'
@@ -219,6 +220,44 @@ export async function checkProse(rawText, filePath, opts = {}) {
     }
   }
 
+  // WS-13: Heading repeated in the very next sentence ("## Uptime\n\nUptime is critical.")
+  for (let i = 0; i < lines.length - 1; i++) {
+    const hm = /^#{1,6}\s+(.+)$/.exec(lines[i].trim());
+    if (!hm) continue;
+    const headWord = hm[1].replace(/[^\u4e00-\u9fffA-Za-z0-9]/g, '').toLowerCase();
+    if (headWord.length < 2) continue;
+    let nextIdx = i + 1;
+    while (nextIdx < lines.length && !lines[nextIdx].trim()) nextIdx++;
+    if (nextIdx >= lines.length) continue;
+    const firstSent = lines[nextIdx].trim().split(/[。！？.!?]/)[0] || '';
+    const normSent = firstSent.replace(/[^\u4e00-\u9fffA-Za-z0-9]/g, '').toLowerCase();
+    if (normSent.startsWith(headWord) && /(?:非常重要|至关重要|很关键|is critical|is important|matters)/i.test(firstSent)) {
+      add('WS-13', 'warning', 'heuristic', nextIdx + 1,
+        `标题 "${hm[1].trim()}" 后的首句空洞复读标题："${firstSent.slice(0, 36)}"`,
+        '删去空泛首句，直接给出事实、数据或结论', 7);
+    }
+  }
+
+  // WS-14: Meta-narration about the document itself
+  const metaRe = /(?:下文(?:表格|内容)?(?:详细)?(?:展示|对比|介绍)了|本文旨在(?:探讨|介绍)|the table below (?:compares|shows|summarizes)|this section (?:outlines|explores|discusses))/gi;
+  let mm;
+  while ((mm = metaRe.exec(masked)) !== null) {
+    add('WS-14', 'warning', 'heuristic', lineOf(masked, mm.index),
+      `文档元叙述："${mm[0]}"`,
+      '去掉对文档自身结构的播报，直接切入主题内容', 6);
+  }
+
+  // WS-15: Half-width English punctuation sandwiched directly between Chinese characters
+  const zhPunctRe = /[\u4e00-\u9fff][,?!;][\u4e00-\u9fff]/g;
+  const punctHits = [];
+  let pm;
+  while ((pm = zhPunctRe.exec(masked)) !== null) punctHits.push({ text: pm[0], line: lineOf(masked, pm.index) });
+  if (punctHits.length >= 2) {
+    add('WS-15', 'warning', 'certain', punctHits[0].line,
+      `中文句内混用半角标点 ${punctHits.length} 处（如 "${punctHits[0].text}"）`,
+      '中文句子内部统一使用中文全角标点（，？！；）', 6);
+  }
+
   const aiScore = Math.min(100, findings.reduce((acc, f) => acc + f._w, 0));
   const cleanFindings = findings.map(({ _w, ...rest }) => rest);
   return {
@@ -260,10 +299,20 @@ async function main() {
   if (!target) throw new Error('请指定待检查的文本或 Markdown 文件');
   const getOpt = (n, fb = null) => { const i = args.indexOf(n); return i !== -1 && i + 1 < args.length ? args[i + 1] : fb; };
   const contractPath = getOpt('--contract');
+  const comparePath = getOpt('--compare');
   const contract = contractPath ? JSON.parse(await fs.readFile(contractPath, 'utf8')) : null;
 
   const raw = await fs.readFile(target, 'utf8');
   const res = await checkProse(raw, target, { contract });
+  if (comparePath) {
+    const beforeRaw = await fs.readFile(comparePath, 'utf8');
+    const beforeRes = await checkProse(beforeRaw, comparePath, { contract });
+    res.comparison = {
+      beforeScore: beforeRes.metrics.aiScore,
+      afterScore: res.metrics.aiScore,
+      delta: res.metrics.aiScore - beforeRes.metrics.aiScore
+    };
+  }
   const format = getOpt('--format');
 
   if (format === 'sarif') {
@@ -271,7 +320,8 @@ async function main() {
   } else if (args.includes('--json')) {
     console.log(JSON.stringify({ file: target, ...res }, null, 2));
   } else {
-    console.log(`wordsmith checks: ${target} | aiScore=${res.metrics.aiScore}/100 (阈值 <= ${res.metrics.maxAllowedScore}) -> ${res.summary.errors} error, ${res.summary.warnings} warning`);
+    const cmpStr = res.comparison ? ` | 对比原稿 ${res.comparison.beforeScore} -> ${res.comparison.afterScore} (${res.comparison.delta >= 0 ? '+' : ''}${res.comparison.delta})` : '';
+    console.log(`wordsmith checks: ${target} | aiScore=${res.metrics.aiScore}/100 (阈值 <= ${res.metrics.maxAllowedScore})${cmpStr} -> ${res.summary.errors} error, ${res.summary.warnings} warning`);
     for (const f of res.findings) {
       console.log(`  [${f.severity.toUpperCase()}/${f.confidence}] ${f.rule} L${f.line}: ${f.message}`);
       if (f.fix) console.log(`    -> ${f.fix}`);

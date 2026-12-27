@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Coding Agent 五层等轴测爆炸架构图</title>
+<style>
+  :root {
+    --ds-paper: #16181d; --ds-paper2: #1f232b; --ds-ink: #eef1f6;
+    --ds-muted: #a3adbd; --ds-rule: #353c4a; --ds-accent: #f28b50;
+    --ds-accent-tint: #2d221c; --ds-link: #6db4f2;
+    --ds-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    --ds-font-mono: "SFMono-Regular", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--ds-paper); color: var(--ds-ink); font-family: var(--ds-font-sans); }
+  .svg-frame { overflow-x: auto; max-width: 900px; margin: 0 auto; border: 1px solid var(--ds-rule); border-radius: 6px; background: var(--ds-paper2); padding: 12px; }
+  .svg-frame svg { display: block; min-width: 860px; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="svg-frame">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 540" role="img" aria-labelledby="iso-stack-title iso-stack-desc">
+    <title id="iso-stack-title">AI Coding Agent 五层等轴测爆炸架构</title>
+    <desc id="iso-stack-desc">以 2:1 等轴测投影逐层拆解从沙箱运行时、确定性检查器、契约记忆、技能路由到人类交互层的五层技术栈。</desc>
+    <rect x="0" y="0" width="860" height="540" fill="#1f232b" />
+
+    <!-- Header -->
+    <text x="32" y="30" font-size="10" font-family="Consolas, Menlo, monospace" fill="#a3adbd" letter-spacing="1">EXPLODED AXONOMETRIC (2:1)  /  PALETTE: GRAPHITE-STUDIO</text>
+    <text x="32" y="54" font-size="18" font-weight="600" fill="#eef1f6">自检型 Coding Agent 五层等轴测爆炸剖视</text>
+    <line x1="32" y1="68" x2="828" y2="68" stroke="#353c4a" stroke-width="1" />
+
+    <!-- Vertical center projection axis (behind slabs) -->
+    <line x1="270" y1="106" x2="270" y2="496" stroke="#353c4a" stroke-width="1" stroke-dasharray="3,4" />
+
+    <!-- Layer 0 (Bottom): Local Runtime & Sandbox -->
+    <polygon points="141.8,395.6 290.8,470.1 290.8,484.1 141.8,409.6" fill="#232934" stroke="#475266" stroke-width="1" />
+    <polygon points="398.2,416.4 290.8,470.1 290.8,484.1 398.2,430.4" fill="#191e27" stroke="#475266" stroke-width="1" />
+    <polygon points="249.2,341.9 398.2,416.4 290.8,470.1 141.8,395.6" fill="#28303e" stroke="#7d8ba3" stroke-width="1.2" />
+    <line x1="398" y1="423" x2="464" y2="423" stroke="#475266" stroke-width="1" stroke-dasharray="3,3" />
+    <circle cx="398" cy="423" r="3" fill="#a3adbd" />
+    <text x="476" y="418" font-size="13" font-weight="600" fill="#eef1f6">01  本地运行时与工具内核</text>
+    <text x="476" y="436" font-size="11" font-family="Consolas, Menlo, monospace" fill="#a3adbd">Node ESM · Chrome CDP · FFmpeg 9.1</text>
+
+    <!-- Layer 1: Deterministic Verification Gates (FOCAL ACCENT) -->
+    <polygon points="141.8,329.6 290.8,404.1 290.8,418.1 141.8,343.6" fill="#3a281e" stroke="#f28b50" stroke-width="1" />
+    <polygon points="398.2,350.4 290.8,404.1 290.8,418.1 398.2,364.4" fill="#291d16" stroke="#f28b50" stroke-width="1" />
+    <polygon points="249.2,275.9 398.2,350.4 290.8,404.1 141.8,329.6" fill="#3d291d" stroke="#f28b50" stroke-width="1.6" />
+    <line x1="398" y1="357" x2="464" y2="357" stroke="#f28b50" stroke-width="1.2" />
+    <circle cx="398" cy="357" r="3.5" fill="#f28b50" />
+    <text x="476" y="352" font-size="13" font-weight="600" fill="#f28b50">02  确定性静态与实测门禁（核心焦点）</text>
+    <text x="476" y="370" font-size="11" font-family="Consolas, Menlo, monospace" fill="#eef1f6">CHK / DG / VC / WS + getBBox / ebur128</text>
+
+    <!-- Layer 2: Machine-Readable Contracts & Memory -->
+    <polygon points="141.8,263.6 290.8,338.1 290.8,352.1 141.8,277.6" fill="#232934" stroke="#475266" stroke-width="1" />
+    <polygon points="398.2,284.4 290.8,338.1 290.8,352.1 398.2,298.4" fill="#191e27" stroke="#475266" stroke-width="1" />
+    <polygon points="249.2,209.9 398.2,284.4 290.8,338.1 141.8,263.6" fill="#262f3d" stroke="#6db4f2" stroke-width="1.2" />
+    <line x1="398" y1="291" x2="464" y2="291" stroke="#6db4f2" stroke-width="1" stroke-dasharray="3,3" />
+    <circle cx="398" cy="291" r="3" fill="#6db4f2" />
+    <text x="476" y="286" font-size="13" font-weight="600" fill="#eef1f6">03  机器可读契约与跨会话记忆</text>
+    <text x="476" y="304" font-size="11" font-family="Consolas, Menlo, monospace" fill="#a3adbd">contract.json · decisions.log · reviews/</text>
+
+    <!-- Layer 3: Progressive-Disclosure Skill Recipes -->
+    <polygon points="141.8,197.6 290.8,272.1 290.8,286.1 141.8,211.6" fill="#232934" stroke="#475266" stroke-width="1" />
+    <polygon points="398.2,218.4 290.8,272.1 290.8,286.1 398.2,232.4" fill="#191e27" stroke="#475266" stroke-width="1" />
+    <polygon points="249.2,143.9 398.2,218.4 290.8,272.1 141.8,197.6" fill="#28303e" stroke="#7d8ba3" stroke-width="1.2" />
+    <line x1="398" y1="225" x2="464" y2="225" stroke="#475266" stroke-width="1" stroke-dasharray="3,3" />
+    <circle cx="398" cy="225" r="3" fill="#a3adbd" />
+    <text x="476" y="220" font-size="13" font-weight="600" fill="#eef1f6">04  渐进披露领域知识与配方</text>
+    <text x="476" y="238" font-size="11" font-family="Consolas, Menlo, monospace" fill="#a3adbd">SKILL.md (<=8KB) + 按需 recipes &amp; icons</text>
+
+    <!-- Layer 4 (Top): Human Brief & Visual Approval -->
+    <polygon points="141.8,131.6 290.8,206.1 290.8,220.1 141.8,145.6" fill="#2a3240" stroke="#9aa7bd" stroke-width="1" />
+    <polygon points="398.2,152.4 290.8,206.1 290.8,220.1 398.2,166.4" fill="#1d232e" stroke="#9aa7bd" stroke-width="1" />
+    <polygon points="249.2,77.9 398.2,152.4 290.8,206.1 141.8,131.6" fill="#303949" stroke="#eef1f6" stroke-width="1.3" />
+    <line x1="398" y1="159" x2="464" y2="159" stroke="#9aa7bd" stroke-width="1" stroke-dasharray="3,3" />
+    <circle cx="398" cy="159" r="3" fill="#eef1f6" />
+    <text x="476" y="154" font-size="13" font-weight="600" fill="#eef1f6">05  人类意图与看图审批闭环</text>
+    <text x="476" y="172" font-size="11" font-family="Consolas, Menlo, monospace" fill="#a3adbd">自然语言需求 · 0 error != ship 看图签收</text>
+
+    <!-- Footer -->
+    <line x1="32" y1="504" x2="828" y2="504" stroke="#353c4a" stroke-width="1" />
+    <text x="32" y="524" font-size="10" font-family="Consolas, Menlo, monospace" fill="#a3adbd">Projection: recipe.mjs iso (2:1 dimetric, dz=66px)</text>
+    <text x="828" y="524" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#f28b50">Diagsmith Dark Mode · 0 error</text>
+  </svg>
+</div>
+</body>
+</html>

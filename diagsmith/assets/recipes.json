@@ -1,0 +1,228 @@
+{
+  "types": [
+    {
+      "id": "architecture", "family": "systems", "name": "系统架构图",
+      "useWhen": "展示组件、服务、存储与调用边界",
+      "geometry": "左→右 3–4 栏正交排列，VPC/信任边界用 rx=4 虚线框包裹，1–2 个焦点节点用 accentTint+accent。",
+      "budget": { "maxNodes": 9, "maxEdges": 12 },
+      "snippet": "<rect x='40' y='96' width='160' height='64' rx='6' fill='{{PAPER2}}' stroke='{{INK}}' stroke-width='1'/>"
+    },
+    {
+      "id": "architecture-delta", "family": "systems", "name": "架构演进对比图（Before / Changes / After）",
+      "useWhen": "重构前后拓扑增删改迁对比",
+      "geometry": "左右双拓扑快照 + 中间窄变更账本条（+ 新增 accent / - 移除虚线删除线 / ~ 改连线），未变组件锚定相同相对坐标。",
+      "budget": { "maxNodes": 12, "maxEdges": 16 },
+      "snippet": "<rect x='40' y='84' width='360' height='260' rx='4' fill='{{PAPER}}' stroke='{{RULE}}' stroke-dasharray='4,3'/>"
+    },
+    {
+      "id": "data-flow", "family": "systems", "name": "数据流与队列瓶颈图",
+      "useWhen": "采集/转换/缓冲队列/消费端或扇入背压分析",
+      "geometry": "严格单向左→右；队列画 4–6 个显式等分槽位小格标容量，瓶颈处理器用 accent 高亮。",
+      "budget": { "maxNodes": 9, "maxEdges": 12 },
+      "snippet": "<g><rect x='280' y='120' width='96' height='48' rx='4' fill='{{PAPER2}}' stroke='{{INK}}'/><path d='M304 120v48M328 120v48M352 120v48' stroke='{{RULE}}'/></g>"
+    },
+    {
+      "id": "deployment", "family": "systems", "name": "部署拓扑图",
+      "useWhen": "云区域、可用区、宿主机集群、容器与持久化卷",
+      "geometry": "最多 3 层嵌套容器，每层左上角等宽眉题，跨区连线走外走廊不穿框。",
+      "budget": { "maxNodes": 10, "maxEdges": 12 },
+      "snippet": "<rect x='32' y='64' width='380' height='240' rx='4' fill='none' stroke='{{MUTED}}' stroke-dasharray='4,3'/>"
+    },
+    {
+      "id": "layers", "family": "systems", "name": "分层抽象 / 补偿安全层",
+      "useWhen": "技术栈层级、治理目录、纵深防御残余风险",
+      "geometry": "3–6 条等宽水平叠层（间距 12–16px），横切能力放右侧独立竖条，防御层右侧配逐层收窄残余风险条。",
+      "budget": { "maxNodes": 8, "maxEdges": 6 },
+      "snippet": "<rect x='48' y='80' width='560' height='52' rx='6' fill='{{PAPER2}}' stroke='{{INK}}'/>"
+    },
+    {
+      "id": "nested", "family": "systems", "name": "嵌套包含图",
+      "useWhen": "权限域、多租户隔离、概念集合隶属",
+      "geometry": "同心或分格矩形深度 <= 3 层，层间留 >= 16px 内边距，零多余箭头。",
+      "budget": { "maxNodes": 8, "maxEdges": 0 },
+      "snippet": "<rect x='40' y='64' width='480' height='280' rx='8' fill='{{PAPER}}' stroke='{{INK}}'/>"
+    },
+    {
+      "id": "tree", "family": "systems", "name": "树形与可追溯分解图",
+      "useWhen": "模块拆解、目录分类、带 ID 的需求分解",
+      "geometry": "共享总线直角分叉（绝不从父节点辐射多条斜线），中文长标签优先左→右水平树。",
+      "budget": { "maxNodes": 12, "maxEdges": 11 },
+      "snippet": "<path d='M200 160 H240 V96 H280 M240 160 V224 H280' fill='none' stroke='{{MUTED}}'/>"
+    },
+    {
+      "id": "er-schema", "family": "systems", "name": "实体关系与物理数据表",
+      "useWhen": "领域模型、主外键与基数关系（1:1 / 1:N / N:M）",
+      "geometry": "顶栏表名 + 分隔线 + 核心字段（<=6 行，等宽 PK/FK 标记），连线两端标基数。",
+      "budget": { "maxNodes": 7, "maxEdges": 10 },
+      "snippet": "<g><rect x='48' y='80' width='184' height='128' rx='6' fill='{{PAPER2}}' stroke='{{INK}}'/><line x1='48' y1='112' x2='232' y2='112' stroke='{{RULE}}'/></g>"
+    },
+    {
+      "id": "dependency", "family": "systems", "name": "依赖关系与环路图",
+      "useWhen": "包依赖、高扇入核心与循环依赖暴露",
+      "geometry": "拓扑分列左→右排列，循环回边走顶部/底部外回廊并用 accent 警示高亮。",
+      "budget": { "maxNodes": 10, "maxEdges": 14 },
+      "snippet": "<path d='M620 120 V64 Q620 56 612 56 H148 Q140 56 140 64 V92' fill='none' stroke='{{ACCENT}}' stroke-dasharray='5,4'/>"
+    },
+    {
+      "id": "git-graph", "family": "systems", "name": "Git 分支与合并图",
+      "useWhen": "发布流、特性分支、rebase/merge 与 tag",
+      "geometry": "2–4 条平行水平轨道，圆点提交节点 r=7，分支与合并采用柔和三次贝塞尔或 r=12 圆角折线，焦点提交/tag 用 accent。",
+      "budget": { "maxNodes": 16, "maxEdges": 18 },
+      "snippet": "<circle cx='180' cy='120' r='7' fill='{{ACCENT}}' stroke='{{PAPER2}}' stroke-width='2'/>"
+    },
+    {
+      "id": "flowchart", "family": "behavior", "name": "流程图与策略双轨对比",
+      "useWhen": "条件判定、异常回退、双规则评估首次分叉",
+      "geometry": "主成功脊柱笔直贯通，异常分支统一偏置同一侧；判定框用切角/胶囊矩形替代易挤字瘦菱形。",
+      "budget": { "maxNodes": 9, "maxEdges": 12 },
+      "snippet": "<rect x='220' y='120' width='168' height='48' rx='24' fill='{{ACCENT_TINT}}' stroke='{{ACCENT}}' stroke-width='1.5'/>"
+    },
+    {
+      "id": "sequence", "family": "behavior", "name": "时序交互图（含 ALT/OPT/LOOP）",
+      "useWhen": "API 握手、鉴权刷新、分布式消息顺序",
+      "geometry": "ALT/OPT/LOOP 片段框置于生命线底层，保持垂直虚线生命线全程贯通并配窄激活条，标签带遮罩隔离中间生命线。",
+      "budget": { "maxNodes": 5, "maxEdges": 10 },
+      "snippet": "<line x1='140' y1='132' x2='140' y2='460' stroke='{{MUTED}}' stroke-dasharray='4,4'/>"
+    },
+    {
+      "id": "state-machine", "family": "behavior", "name": "状态机与生命周期图",
+      "useWhen": "状态流转、守卫条件、重试与终态",
+      "geometry": "实心起点圆 + 双圈终态圆 + rx=8 状态盒；正向主链水平排布，失败/重试走下方回廊，标 事件 [守卫]。",
+      "budget": { "maxNodes": 8, "maxEdges": 12 },
+      "snippet": "<g><circle cx='780' cy='160' r='12' fill='none' stroke='{{INK}}' stroke-width='1.5'/><circle cx='780' cy='160' r='7' fill='{{INK}}'/></g>"
+    },
+    {
+      "id": "swimlane", "family": "behavior", "name": "跨角色泳道图",
+      "useWhen": "跨团队/跨服务交接流程与固定阶段槽位",
+      "geometry": "2–4 条水平泳道，左侧固定角色栏，时间从左向右，跨道交接竖直正交折线。",
+      "budget": { "maxNodes": 10, "maxEdges": 12 },
+      "snippet": "<rect x='32' y='72' width='816' height='108' fill='{{PAPER}}' stroke='{{RULE}}'/>"
+    },
+    {
+      "id": "service-blueprint", "family": "behavior", "name": "服务蓝图（前台/后台/支撑）",
+      "useWhen": "用户触点、可见线、后台动作与底层支撑系统",
+      "geometry": "列为旅程阶段，行为 4 条带（用户行为 → 交互线 → 前台 → 可见线虚线 → 后台 → 支撑系统）。",
+      "budget": { "maxNodes": 12, "maxEdges": 10 },
+      "snippet": "<line x1='32' y1='220' x2='848' y2='220' stroke='{{ACCENT}}' stroke-dasharray='6,4'/>"
+    },
+    {
+      "id": "event-modeling", "family": "behavior", "name": "事件建模（Command → Event → Read Model）",
+      "useWhen": "CQRS/事件溯源时间轴切片",
+      "geometry": "上行 UI/视图线、中行 Command（link）与 Read Model（ink）、下行不可变 Event 存储带（accentTint）。",
+      "budget": { "maxNodes": 12, "maxEdges": 12 },
+      "snippet": "<rect x='120' y='260' width='136' height='44' rx='4' fill='{{ACCENT_TINT}}' stroke='{{ACCENT}}'/>"
+    },
+    {
+      "id": "procedure-flow", "family": "behavior", "name": "多方审批与单据流转图",
+      "useWhen": "带归档、复核、单据流转的操作规程",
+      "geometry": "按角色分栏，步骤配编号圆标（01/02/03），审批归档点用双边底框标示。",
+      "budget": { "maxNodes": 10, "maxEdges": 12 },
+      "snippet": "<circle cx='80' cy='120' r='12' fill='{{ACCENT}}'/><text x='80' y='124' text-anchor='middle' fill='{{PAPER2}}'>1</text>"
+    },
+    {
+      "id": "loop-flywheel", "family": "spatial", "name": "环形飞轮 / 正反馈闭环图",
+      "useWhen": "增长飞轮、迭代闭环、反馈回路与中心枢纽",
+      "geometry": "中心圆形枢纽（r=64）+ 外环 4–6 个沿圆周均布节点（极坐标 cx+R*cos(a), cy+R*sin(a)），顺时针圆弧箭头连接（非直角方框！）。",
+      "budget": { "maxNodes": 6, "maxEdges": 6 },
+      "snippet": "<path d='M 480 96 A 160 160 0 0 1 620 220' fill='none' stroke='{{ACCENT}}' stroke-width='2' marker-end='url(#arr)'/>"
+    },
+    {
+      "id": "exploded-axonometric", "family": "spatial", "name": "2:1 等轴测爆炸分层图",
+      "useWhen": "技术栈拆解、硬件/系统逐层剖视、Agent 架构分层",
+      "geometry": "统一 2:1 等轴测投影：px = cx + (u - v)*0.866, py = cy + (u + v)*0.433 - z。每块薄板由顶面菱形 + 左右两立面构成，层间沿 Z 轴等距拉开（dz=68~84px），右侧水平引出标注线对齐说明（可用 recipe.mjs iso 自动算点！）。",
+      "budget": { "maxNodes": 6, "maxEdges": 6 },
+      "snippet": "<polygon points='340,120 500,200 340,280 180,200' fill='{{ACCENT_TINT}}' stroke='{{ACCENT}}' stroke-width='1.5'/>"
+    },
+    {
+      "id": "axonometric-plan", "family": "spatial", "name": "2:1 等轴测空间平面图",
+      "useWhen": "园区/楼层/仓库/工作区空间分区规划",
+      "geometry": "同一 2:1 等轴测投影，墙体切至齐腰高度（dz=28px），分色块标识功能区或分期建设阶段。",
+      "budget": { "maxNodes": 8, "maxEdges": 4 },
+      "snippet": "<polygon points='260,220 420,300 260,380 100,300' fill='{{PAPER}}' stroke='{{INK}}'/>"
+    },
+    {
+      "id": "venn", "family": "spatial", "name": "集合维恩图",
+      "useWhen": "2–3 个集合的交集与唯一核心区",
+      "geometry": "2–3 个大圆（r=110~130，低透明 fill-opacity=0.14 + 清晰 1.5px 描边），交集核心点用 accent 醒目标注。",
+      "budget": { "maxNodes": 3, "maxEdges": 0 },
+      "snippet": "<circle cx='340' cy='210' r='116' fill='{{ACCENT}}' fill-opacity='0.12' stroke='{{ACCENT}}' stroke-width='1.5'/>"
+    },
+    {
+      "id": "pyramid-funnel", "family": "spatial", "name": "金字塔 / 转化漏斗图",
+      "useWhen": "分层优先级、测试金字塔、漏斗转化衰减",
+      "geometry": "4–5 层等高梯形（polygon 精确居中对称），层间 6px 缝隙，右侧水平引线标具体百分比与人数。",
+      "budget": { "maxNodes": 5, "maxEdges": 0 },
+      "snippet": "<polygon points='360,72 440,72 476,128 324,128' fill='{{ACCENT_TINT}}' stroke='{{ACCENT}}'/>"
+    },
+    {
+      "id": "timeline", "family": "time", "name": "时间线与里程碑演进图",
+      "useWhen": "版本演进、项目复盘、历史节点",
+      "geometry": "单条水平主轴 + 节点圆点 + 上下交替事件卡片，关键里程碑用 accent 实心圆标出。",
+      "budget": { "maxNodes": 7, "maxEdges": 0 },
+      "snippet": "<line x1='56' y1='220' x2='824' y2='220' stroke='{{INK}}' stroke-width='1.5'/>"
+    },
+    {
+      "id": "gantt", "family": "time", "name": "甘特排期与关键路径图",
+      "useWhen": "多轨道并行排期、依赖与里程碑",
+      "geometry": "左任务名栏 + 右等距时间网格，rx=4 水平条高 18px，关键路径用 accent，里程碑用菱形点。",
+      "budget": { "maxNodes": 10, "maxEdges": 6 },
+      "snippet": "<rect x='260' y='112' width='180' height='20' rx='4' fill='{{ACCENT}}'/>"
+    },
+    {
+      "id": "story-map", "family": "time", "name": "用户故事地图（骨架 × 发布切片）",
+      "useWhen": "产品活动主干与 MVP / v1 / v2 发布切割线",
+      "geometry": "顶行深色主干活动，下方按水平虚线切割发布版本，每个版本切片内放卡片。",
+      "budget": { "maxNodes": 14, "maxEdges": 0 },
+      "snippet": "<line x1='40' y1='240' x2='840' y2='240' stroke='{{ACCENT}}' stroke-dasharray='6,4'/>"
+    },
+    {
+      "id": "quadrant", "family": "analytical", "name": "二维四象限定位图",
+      "useWhen": "影响 vs 成本、紧急 vs 重要、技术矩阵定位",
+      "geometry": "十字中轴 + 象限淡底角标 + 实心散点（r=7）+ 避让标签；优先象限 1–2 个焦点用 accent。",
+      "budget": { "maxNodes": 10, "maxEdges": 0 },
+      "snippet": "<circle cx='580' cy='148' r='8' fill='{{ACCENT}}' stroke='{{PAPER2}}' stroke-width='2'/>"
+    },
+    {
+      "id": "radar-polar", "family": "analytical", "name": "雷达 / 极坐标多维对比图",
+      "useWhen": "5–8 个维度的双方案能力剖面对比",
+      "geometry": "同心多边形网格（4 圈 25/50/75/100%）+ 放射轴线（class='spoke'，免斜线误报）+ 最多 2 条叠加多边形轮廓（可用 recipe.mjs polar 算点！）。",
+      "budget": { "maxNodes": 8, "maxEdges": 0 },
+      "snippet": "<line class='spoke' x1='320' y1='220' x2='320' y2='80' stroke='{{RULE}}'/>"
+    },
+    {
+      "id": "sankey", "family": "analytical", "name": "桑基流量分配图",
+      "useWhen": "预算/流量/耗时分流与汇流（数值守恒）",
+      "geometry": "3 列比例竖条（柱高严格正比于数值）+ 三次贝塞尔丝带（C xmid,y1 xmid,y2 x2,y2，fill-opacity=0.22），节点外侧标名称与原始值。",
+      "budget": { "maxNodes": 12, "maxEdges": 14 },
+      "snippet": "<path d='M 180 120 C 300 120 300 160 420 160 L 420 200 C 300 200 300 160 180 160 Z' fill='{{ACCENT}}' fill-opacity='0.22'/>"
+    },
+    {
+      "id": "waterfall", "family": "analytical", "name": "正负桥接瀑布图",
+      "useWhen": "收入拆解、延迟归因、预算增减累积",
+      "geometry": "起点/终值柱用 ink，正向增量柱用 accent，负向缩减柱用 link/muted，相邻柱顶用水平虚线桥接。",
+      "budget": { "maxNodes": 8, "maxEdges": 7 },
+      "snippet": "<line x1='212' y1='140' x2='252' y2='140' stroke='{{MUTED}}' stroke-dasharray='3,3'/>"
+    },
+    {
+      "id": "heatmap", "family": "analytical", "name": "矩阵热力图",
+      "useWhen": "二维矩阵强度分布（时段×负载、模块×覆盖率）",
+      "geometry": "规整网格单元（rx=3，gap=4px），单色相 5 阶明度梯度填充，格内直接居中标数值并保证深格白字/浅格墨字对比度 >= 4.5:1。",
+      "budget": { "maxNodes": 36, "maxEdges": 0 },
+      "snippet": "<rect x='160' y='100' width='64' height='36' rx='3' fill='{{ACCENT}}' fill-opacity='0.85'/>"
+    },
+    {
+      "id": "bar-dumbbell", "family": "analytical", "name": "水平对比条 / 前后哑铃图",
+      "useWhen": "分类指标排序对比或优化前后（Before→After）差值展示",
+      "geometry": "左对齐水平标签 + 水平条或两圆点哑铃连线，直接末梢标数值与 delta（-35%），加一条虚线基准线。",
+      "budget": { "maxNodes": 8, "maxEdges": 0 },
+      "snippet": "<g><line x1='240' y1='120' x2='520' y2='120' stroke='{{RULE}}' stroke-width='3'/><circle cx='240' cy='120' r='6' fill='{{MUTED}}'/><circle cx='520' cy='120' r='7' fill='{{ACCENT}}'/></g>"
+    },
+    {
+      "id": "fishbone", "family": "analytical", "name": "因果鱼骨图（Ishikawa）",
+      "useWhen": "故障根因分析：4–6 类原因汇聚到单一结果",
+      "geometry": "中央粗水平主脊指向右侧结果框，上下对称斜肋（加 class='spoke'）带水平细支标注具体子因。",
+      "budget": { "maxNodes": 7, "maxEdges": 6 },
+      "snippet": "<line class='spoke' x1='260' y1='220' x2='200' y2='112' stroke='{{MUTED}}' stroke-width='1.5'/>"
+    }
+  ]
+}

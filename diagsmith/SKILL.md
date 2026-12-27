@@ -1,6 +1,6 @@
 ---
 name: diagsmith
-description: 编辑级图表与示意图设计与自检技能。维护机器可读 Diagram Contract（.diagsmith/contract.json，可一键继承 .vismith/contract.json），按 Generate/Refine/Redraw/Review/Contract 模式与语义模式路由绘制 18 类自包含 HTML+SVG 图表，从 Mermaid/draw.io 抽取拓扑并重绘，运行 14 条静态/几何检查（DG-01~DG-14）与 8 条本地 Chrome CDP 真实 getBBox() 渲染门禁（DV-01~DV-08），并支持 PNG/SVG 导出与跨会话设计记忆。适用于架构图、流程图、时序图、数据流、ER、状态机等技术与叙事图表的设计、重绘、精修与质量审查；不适用于整站前端 UI 开发（用 vismith）或视频剪辑（用 cutsmith）。
+description: 编辑级图表与示意图设计与自检技能。维护机器可读 Diagram Contract（.diagsmith/contract.json，可一键继承 .vismith/contract.json，支持色板防撞脸抽签），按 Generate/Refine/Redraw/Review/Contract 模式与语义模式路由绘制 32 类自包含 HTML+SVG 图表（含等轴测爆炸分层、环形飞轮、桑基、雷达、热力图、鱼骨、架构、时序等，按需加载 SVG 几何配方与 32 枚矢量图标），支持 Mermaid/draw.io/Excalidraw/PlantUML 四大导入重绘，运行 14 条静态/几何检查（DG-01~DG-14）与 8 条本地 Chrome CDP 真实 getBBox() 渲染门禁（DV-01~DV-08），并支持 PNG/SVG/PDF 导出与跨会话设计记忆。适用于技术与叙事图表的设计、重绘、精修与审查；不适用于整站前端 UI（用 vismith）或视频剪辑（用 cutsmith）。
 ---
 
 # Diagsmith — Editorial, Self-Verifying Diagram Skill
@@ -34,14 +34,14 @@ description: 编辑级图表与示意图设计与自检技能。维护机器可�
 5. **Remember**：按 `references/memory.md` 将关键取舍写入 `.diagsmith/decisions.log.md`，`review` 结论落盘至 `.diagsmith/reviews/`。完成判据：记忆文件已同步。
 
 ## 脚本速查（均在 `diagsmith/` 目录内，零依赖 Node ESM）
-- `node scripts/contract.mjs palettes [--tone light|dark] [--json]`
-- `node scripts/contract.mjs presets [--json]`
+- `node scripts/recipe.mjs list [--family systems|behavior|spatial|time|analytical]` / `show <type>` / `icons [--query <词>]` / `iso --layers N` / `polar --sides N`
+- `node scripts/contract.mjs palettes [--tone light|dark]` / `roll [--tone light|dark] [--dir <项目>] [--record]` / `presets`
 - `node scripts/contract.mjs init --dir <项目> --palette <id> [--preset doc-inline] [--force]`
 - `node scripts/contract.mjs inherit --vismith .vismith/contract.json --dir <项目> [--force]`
 - `node scripts/contract.mjs validate .diagsmith/contract.json`
-- `node scripts/extract.mjs <input.mmd|doc.md|arch.drawio> [--json]`
+- `node scripts/extract.mjs <input.mmd|doc.md|arch.drawio|scene.excalidraw|seq.puml> [--json]`
 - `node scripts/checks.mjs <file.html|file.svg> [--contract .diagsmith/contract.json] [--json|--format sarif] [--detail balanced|faithful] [--strict]`
-- `node scripts/render.mjs <file.html> [--preview <tmp.png>] [--export-png <out.png>] [--export-svg <out.svg>] [--scale 1|2] [--full-page] [--json] [--strict]`
+- `node scripts/render.mjs <file.html> [--preview <tmp.png>] [--export-png <out.png>] [--export-svg <out.svg>] [--export-pdf <out.pdf>] [--scale 1|2] [--full-page] [--json] [--strict]`
 
 ## 铁律
 1. **删除优先**：能合并的节点合并，布局已表达的关系去掉连线；默认目标密度 4/10（≤ 9 节点、≤ 12 条连线、≤ 2 个焦点强调元素）。

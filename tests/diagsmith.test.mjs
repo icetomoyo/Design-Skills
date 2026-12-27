@@ -9,8 +9,9 @@ import { promisify } from 'node:util';
 
 import { validateContractObject, buildInheritedContract } from '../diagsmith/scripts/contract.mjs';
 import { checkDiagramSource } from '../diagsmith/scripts/checks.mjs';
-import { extractMermaidBlock, extractDrawioXml, extractFromSource } from '../diagsmith/scripts/extract.mjs';
+import { extractMermaidBlock, extractDrawioXml, extractExcalidrawJson, extractPlantUml, extractFromSource } from '../diagsmith/scripts/extract.mjs';
 import { extractStandaloneSvg, runRenderAudit, findBrowser } from '../diagsmith/scripts/render.mjs';
+import { projectIsoSlab, projectPolarRing } from '../diagsmith/scripts/recipe.mjs';
 
 const execFileAsync = promisify(execFile);
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
@@ -236,6 +237,44 @@ describe('diagsmith suite', () => {
     await fs.writeFile(badPath, overflowHtml, 'utf8');
     const badRes = await runRenderAudit(badPath, {});
     assert.ok(badRes.findings.some((f) => f.rule === 'DV-01'), JSON.stringify(badRes.findings, null, 2));
+  });
+
+  it('v0.2: recipe.mjs (32 types + 32 icons + iso/polar), Excalidraw/PlantUML/gitGraph extractors, and contract roll', async () => {
+    const { stdout: listOut } = await execFileAsync('node', [path.join(DIAG_SCRIPTS, 'recipe.mjs'), 'list', '--json']);
+    assert.equal(JSON.parse(listOut).length, 32);
+    const { stdout: iconOut } = await execFileAsync('node', [path.join(DIAG_SCRIPTS, 'recipe.mjs'), 'icons', '--json']);
+    assert.equal(JSON.parse(iconOut).length, 32);
+    const slab = projectIsoSlab({ cx: 300, cy: 400, w: 160, d: 120, thick: 12, z: 60 });
+    assert.ok(slab.topPolygon.split(' ').length === 4);
+    const ring = projectPolarRing({ sides: 6, r: 100 });
+    assert.equal(ring.vertices.length, 6);
+
+    const ex = extractExcalidrawJson({
+      type: 'excalidraw',
+      elements: [
+        { id: 'r1', type: 'rectangle' }, { id: 't1', type: 'text', containerId: 'r1', text: 'API Gateway' },
+        { id: 'r2', type: 'rectangle' }, { id: 't2', type: 'text', containerId: 'r2', text: 'Orders DB' },
+        { id: 'a1', type: 'arrow', startBinding: { elementId: 'r1' }, endBinding: { elementId: 'r2' }, strokeStyle: 'dashed' }
+      ]
+    });
+    assert.equal(ex.sourceFormat, 'excalidraw');
+    assert.equal(ex.stats.nodeCount, 2);
+    assert.equal(ex.edges[0].dashed, true);
+
+    const puml = extractPlantUml('@startuml\nparticipant "Client" as C\nparticipant "Auth" as A\nC -> A : POST /token\nA --> C : 200 OK\n@enduml');
+    assert.equal(puml.sourceFormat, 'plantuml');
+    assert.equal(puml.diagramTypeHint, 'sequence');
+    assert.equal(puml.stats.edgeCount, 2);
+
+    const gg = extractMermaidBlock('gitGraph\ncommit id:"init"\nbranch feat\ncommit id:"c2" type: HIGHLIGHT\ncheckout main\nmerge feat');
+    assert.equal(gg.diagramTypeHint, 'git-graph');
+    assert.ok(gg.stats.nodeCount >= 3);
+
+    const tmp = await makeTmp();
+    const { stdout: roll1 } = await execFileAsync('node', [path.join(DIAG_SCRIPTS, 'contract.mjs'), 'roll', '--tone', 'dark', '--dir', tmp, '--record', '--json']);
+    const firstId = JSON.parse(roll1).picked.id;
+    const { stdout: roll2 } = await execFileAsync('node', [path.join(DIAG_SCRIPTS, 'contract.mjs'), 'roll', '--tone', 'dark', '--dir', tmp, '--record', '--json']);
+    assert.notEqual(JSON.parse(roll2).picked.id, firstId, 'consecutive palette roll should avoid repeating recent pick');
   });
 
   it('diagsmith budget.mjs passes', async () => {
