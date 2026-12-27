@@ -1,0 +1,44 @@
+{
+  "doc-inline": {
+    "label": "文档内嵌（默认）",
+    "width": 880,
+    "height": 480,
+    "typeRamp": { "eyebrow": 10, "title": 22, "nodeName": 13, "sublabel": 11, "arrowLabel": 10, "legend": 10 }
+  },
+  "doc-wide": {
+    "label": "文档宽幅",
+    "width": 1120,
+    "height": 560,
+    "typeRamp": { "eyebrow": 11, "title": 24, "nodeName": 13, "sublabel": 11, "arrowLabel": 10, "legend": 10 }
+  },
+  "slide-16x9": {
+    "label": "幻灯片 16:9",
+    "width": 1280,
+    "height": 720,
+    "typeRamp": { "eyebrow": 12, "title": 28, "nodeName": 16, "sublabel": 13, "arrowLabel": 12, "legend": 12 }
+  },
+  "slide-4x3": {
+    "label": "幻灯片 4:3",
+    "width": 1024,
+    "height": 768,
+    "typeRamp": { "eyebrow": 12, "title": 26, "nodeName": 15, "sublabel": 12, "arrowLabel": 11, "legend": 11 }
+  },
+  "social-og": {
+    "label": "社交卡片 1200x630",
+    "width": 1200,
+    "height": 630,
+    "typeRamp": { "eyebrow": 12, "title": 28, "nodeName": 15, "sublabel": 12, "arrowLabel": 11, "legend": 11 }
+  },
+  "social-square": {
+    "label": "方形卡片 1080x1080",
+    "width": 1080,
+    "height": 1080,
+    "typeRamp": { "eyebrow": 13, "title": 30, "nodeName": 16, "sublabel": 13, "arrowLabel": 12, "legend": 12 }
+  },
+  "print-a4": {
+    "label": "A4 横向打印",
+    "width": 1120,
+    "height": 792,
+    "typeRamp": { "eyebrow": 10, "title": 22, "nodeName": 12, "sublabel": 10, "arrowLabel": 10, "legend": 10 }
+  }
+}

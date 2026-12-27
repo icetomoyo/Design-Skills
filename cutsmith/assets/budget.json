@@ -1,0 +1,5 @@
+{
+  "//": "cutsmith 面向模型文件的字节预算，与 vismith/diagsmith 保持一致。",
+  "SKILL.md": 8192,
+  "references/*.md": 8192
+}

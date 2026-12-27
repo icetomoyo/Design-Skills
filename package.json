@@ -2,10 +2,13 @@
   "name": "design-skills",
   "private": true,
   "version": "0.5.0",
-  "description": "Vismith - design-aware, self-verifying frontend skill for coding agents",
+  "description": "Design-Skills - contract-driven, self-verifying agent skills suite (vismith, diagsmith, cutsmith, wordsmith)",
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
-    "test": "node --test tests/lib.test.mjs tests/cli.test.mjs tests/audit.test.mjs tests/direction.test.mjs tests/v03.test.mjs tests/v04-coupling.test.mjs tests/v04-surfaces.test.mjs tests/v04-trackc.test.mjs tests/v05.test.mjs",
-    "budget": "node vismith/scripts/budget.mjs"
+    "test": "node --test tests/lib.test.mjs tests/cli.test.mjs tests/audit.test.mjs tests/direction.test.mjs tests/v03.test.mjs tests/v04-coupling.test.mjs tests/v04-surfaces.test.mjs tests/v04-trackc.test.mjs tests/v05.test.mjs tests/diagsmith.test.mjs tests/cutsmith.test.mjs tests/wordsmith.test.mjs",
+    "test:diagsmith": "node --test tests/diagsmith.test.mjs",
+    "test:cutsmith": "node --test tests/cutsmith.test.mjs",
+    "test:wordsmith": "node --test tests/wordsmith.test.mjs",
+    "budget": "node vismith/scripts/budget.mjs && node diagsmith/scripts/budget.mjs && node cutsmith/scripts/budget.mjs && node wordsmith/scripts/budget.mjs"
   }
 }

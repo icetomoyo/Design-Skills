@@ -1,0 +1,52 @@
+{
+  "zhStockWords": [
+    "赋能", "抓手", "底层逻辑", "颗粒度", "范式转移", "无缝衔接", "深度融合",
+    "显著提升", "至关重要", "毋庸置疑", "不可否认", "由此可见", "总而言之",
+    "综上所述", "值得关注的是", "值得一提的是", "核心痛点", "里程碑式",
+    "颠覆性", "全方位", "全链路", "生态闭环", "降本增效", "强力驱动", "重塑格局"
+  ],
+  "zhStagedPatterns": [
+    "不仅(?:仅)?是.{2,30}更是",
+    "不是.{2,24}而是",
+    "与其说.{2,24}不如说",
+    "在当今(?:这个)?[\\u4e00-\\u9fff]{2,12}的时代",
+    "随着[\\u4e00-\\u9fff]{2,14}的(?:快速|飞速|不断)发展",
+    "扮演着?(?:举足轻重|至关重要|不可或缺)的角色",
+    "这(?:正是|才是).{2,20}的真正(?:意义|价值|赢家|魅力)",
+    "让我们拭目以待",
+    "未来可期"
+  ],
+  "enStockWords": [
+    "delve", "tapestry", "testament", "underscores", "underscoring", "pivotal",
+    "landscape", "robust", "seamless", "seamlessly", "crucial", "additionally",
+    "enduring", "intricate", "transformative", "groundbreaking", "game-changing",
+    "breathtaking", "foster", "leverage", "holistic", "synergy", "realm"
+  ],
+  "enStagedPatterns": [
+    "\\bnot just\\b.{2,60}\\bbut\\b",
+    "\\b(?:it's|it is) not about\\b.{2,60}\\bit's about\\b",
+    "\\bhere(?:'s| is) the thing\\b",
+    "\\blet(?:'s| us) dive in\\b",
+    "\\bat its core\\b",
+    "\\bthat(?:'s| is) the real win\\b",
+    "\\blet that sink in\\b",
+    "\\bthe part nobody tells you\\b",
+    "\\bcould potentially\\b",
+    "\\bmight arguably\\b"
+  ],
+  "chatbotResidue": [
+    "好问题[！!]",
+    "您说得(?:非常|完全)?正确",
+    "希望这(?:些|段|份)?(?:内容)?对您有帮助",
+    "如果(?:您|你)(?:还)?想(?:进一步|深入)了解",
+    "以下是为您整理的",
+    "\\bgreat question!?",
+    "\\byou(?:'re| are) absolutely right\\b",
+    "\\bi hope this helps\\b",
+    "\\bwant me to (?:go deeper|expand)\\b",
+    "\\bcertainly!\\s+here(?:'s| is)\\b"
+  ],
+  "enShallowIng": [
+    ",\\s+(?:highlighting|underscoring|reflecting|symbolizing|showcasing|demonstrating|emphasizing)\\s+"
+  ]
+}

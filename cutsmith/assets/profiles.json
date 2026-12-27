@@ -1,0 +1,10 @@
+{
+  "bilibili-16x9": { "label": "B站 / YouTube 横屏 1080p", "width": 1920, "height": 1080, "fps": 30, "aspect": "16:9" },
+  "youtube-16x9": { "label": "YouTube 横屏 1080p", "width": 1920, "height": 1080, "fps": 30, "aspect": "16:9" },
+  "douyin-9x16": { "label": "抖音 / 视频号 / Shorts 竖屏", "width": 1080, "height": 1920, "fps": 30, "aspect": "9:16" },
+  "shorts-9x16": { "label": "YouTube Shorts / Reels 竖屏", "width": 1080, "height": 1920, "fps": 30, "aspect": "9:16" },
+  "xiaohongshu-3x4": { "label": "小红书 3:4 竖图视频", "width": 1080, "height": 1440, "fps": 30, "aspect": "3:4" },
+  "square-1x1": { "label": "方形社媒 1:1", "width": 1080, "height": 1080, "fps": 30, "aspect": "1:1" },
+  "cinema-21x9": { "label": "宽银幕 21:9", "width": 2560, "height": 1080, "fps": 24, "aspect": "21:9" },
+  "4k-16x9": { "label": "4K 横屏 2160p", "width": 3840, "height": 2160, "fps": 30, "aspect": "16:9" }
+}

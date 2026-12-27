@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Diagsmith Diagram Contract",
+  "type": "object",
+  "required": ["version", "project", "palette", "typography", "layout", "invariants"],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "project": { "type": "string", "minLength": 1 },
+    "source": {
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["palette", "vismith", "custom"] },
+        "ref": { "type": "string" }
+      }
+    },
+    "palette": {
+      "type": "object",
+      "required": ["id", "tone", "paper", "paper2", "ink", "muted", "rule", "accent", "accentTint", "link"],
+      "properties": {
+        "id": { "type": "string" },
+        "tone": { "enum": ["light", "dark"] },
+        "paper": { "type": "string" },
+        "paper2": { "type": "string" },
+        "ink": { "type": "string" },
+        "muted": { "type": "string" },
+        "soft": { "type": "string" },
+        "rule": { "type": "string" },
+        "accent": { "type": "string" },
+        "accentTint": { "type": "string" },
+        "link": { "type": "string" }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "required": ["title", "sans", "mono"],
+      "properties": {
+        "title": { "type": "string" },
+        "sans": { "type": "string" },
+        "mono": { "type": "string" },
+        "fontSource": { "enum": ["system", "custom"] }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "required": ["grid", "maxNodes", "maxFocal", "defaultPreset"],
+      "properties": {
+        "grid": { "type": "integer", "enum": [4, 8] },
+        "maxNodes": { "type": "integer", "minimum": 4, "maximum": 24 },
+        "maxArrows": { "type": "integer", "minimum": 4, "maximum": 36 },
+        "maxFocal": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "defaultPreset": { "type": "string" }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

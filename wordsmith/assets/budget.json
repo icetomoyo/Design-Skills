@@ -1,0 +1,5 @@
+{
+  "//": "wordsmith 面向模型文件的字节预算，与 vismith/diagsmith/cutsmith 保持同一纪律。",
+  "SKILL.md": 8192,
+  "references/*.md": 8192
+}

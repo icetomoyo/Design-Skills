@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design-Skills 四技能架构与闭环门禁</title>
+<style>
+  :root {
+    --ds-paper: #f7f6f2;
+    --ds-paper2: #ffffff;
+    --ds-ink: #1f2430;
+    --ds-muted: #525b6c;
+    --ds-rule: #d5d8de;
+    --ds-accent: #16654e;
+    --ds-accent-tint: #e9f5f0;
+    --ds-link: #1f5b8f;
+    --ds-font-title: "Noto Serif SC", "Songti SC", Georgia, serif;
+    --ds-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    --ds-font-mono: "SFMono-Regular", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--ds-paper); color: var(--ds-ink); font-family: var(--ds-font-sans); }
+  .svg-frame { overflow-x: auto; max-width: 1120px; margin: 0 auto; border: 1px solid var(--ds-rule); border-radius: 6px; background: var(--ds-paper2); padding: 12px; }
+  .svg-frame svg { display: block; min-width: 1080px; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="svg-frame">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 500" role="img" aria-labelledby="suite-arch-title suite-arch-desc">
+    <title id="suite-arch-title">Design-Skills 四技能架构与双层门禁总览</title>
+    <desc id="suite-arch-desc">展示 Vismith、Diagsmith、Cutsmith、Wordsmith 共享的契约、静态门禁、实测门禁与跨技能协作链路。</desc>
+    <defs>
+      <marker id="suite-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#525b6c" />
+      </marker>
+      <marker id="suite-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#16654e" />
+      </marker>
+      <marker id="suite-arrow-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f5b8f" />
+      </marker>
+    </defs>
+
+    <!-- Background -->
+    <rect x="0" y="0" width="1080" height="500" fill="#ffffff" />
+
+    <!-- Header -->
+    <text x="36" y="34" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c" letter-spacing="1.2">DESIGN-SKILLS SUITE  /  ZERO-DEP NODE ESM</text>
+    <text x="36" y="60" font-size="20" font-weight="600" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" fill="#1f2430">四技能协同架构：契约驱动 · 双层门禁 · 跨会话记忆</text>
+    <line x1="36" y1="76" x2="1044" y2="76" stroke="#d5d8de" stroke-width="1" />
+
+    <!-- Layer 1: Zones -->
+    <rect x="36" y="96" width="1008" height="172" rx="4" fill="#f7f6f2" stroke="#d5d8de" stroke-width="1" stroke-dasharray="4,3" />
+    <text x="52" y="116" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">FOUR DOMAIN SKILLS  (SELF-CONTAINED PACKAGES)</text>
+
+    <rect x="36" y="316" width="1008" height="116" rx="4" fill="#f7f6f2" stroke="#d5d8de" stroke-width="1" stroke-dasharray="4,3" />
+    <text x="52" y="336" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">SHARED ENGINEERING BACKBONE  (EVERY SKILL RUNS THE SAME 4-STAGE CLOSED LOOP)</text>
+
+    <!-- Layer 2: Connectors (strictly orthogonal, drawn before nodes) -->
+    <!-- Synergy 1: Vismith -> Diagsmith -->
+    <path d="M 276 188 H 316" fill="none" stroke="#16654e" stroke-width="1.5" marker-end="url(#suite-arrow-accent)" />
+    <!-- Synergy 2: Diagsmith -> Cutsmith -->
+    <path d="M 524 188 H 564" fill="none" stroke="#1f5b8f" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#suite-arrow-link)" />
+    <!-- Synergy 3: Wordsmith -> Cutsmith subtitles/copy -->
+    <path d="M 812 188 H 772" fill="none" stroke="#1f5b8f" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#suite-arrow-link)" />
+
+    <!-- Clean bus dropping from all 4 skills onto the top edge of Shared Backbone (y=316, zero text crossing!) -->
+    <line x1="172" y1="248" x2="172" y2="292" stroke="#525b6c" stroke-width="1.2" />
+    <line x1="420" y1="248" x2="420" y2="292" stroke="#525b6c" stroke-width="1.2" />
+    <line x1="668" y1="248" x2="668" y2="292" stroke="#525b6c" stroke-width="1.2" />
+    <line x1="916" y1="248" x2="916" y2="292" stroke="#525b6c" stroke-width="1.2" />
+    <line x1="172" y1="292" x2="916" y2="292" stroke="#525b6c" stroke-width="1.2" />
+    <path d="M 540 292 V 316" fill="none" stroke="#16654e" stroke-width="1.5" marker-end="url(#suite-arrow-accent)" />
+
+    <!-- Spine flow inside backbone -->
+    <path d="M 272 384 H 312" fill="none" stroke="#16654e" stroke-width="1.5" marker-end="url(#suite-arrow-accent)" />
+    <path d="M 520 384 H 560" fill="none" stroke="#16654e" stroke-width="1.5" marker-end="url(#suite-arrow-accent)" />
+    <path d="M 768 384 H 808" fill="none" stroke="#525b6c" stroke-width="1.5" marker-end="url(#suite-arrow)" />
+
+    <!-- Layer 3: Arrow Label Masks & Labels -->
+    <rect x="280" y="160" width="32" height="16" fill="#f7f6f2" />
+    <text x="296" y="172" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#16654e">继承</text>
+
+    <rect x="528" y="160" width="32" height="16" fill="#f7f6f2" />
+    <text x="544" y="172" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#1f5b8f">插卡</text>
+
+    <rect x="776" y="160" width="32" height="16" fill="#f7f6f2" />
+    <text x="792" y="172" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#1f5b8f">润色</text>
+
+    <!-- Layer 4: Skill Nodes (Row 1) -->
+    <rect x="68" y="132" width="208" height="116" rx="6" fill="#e9f5f0" stroke="#16654e" stroke-width="1.5" />
+    <text x="84" y="156" font-size="10" font-family="Consolas, Menlo, monospace" fill="#16654e">UI DESIGN  /  v0.5</text>
+    <text x="84" y="180" font-size="15" font-weight="600" fill="#1f2430">Vismith 前端设计</text>
+    <text x="84" y="204" font-size="11" fill="#525b6c">30 色板 × 12 材质 × 12 字体</text>
+    <text x="84" y="226" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">CHK-01~15  |  CDP V-01~12</text>
+
+    <rect x="316" y="132" width="208" height="116" rx="6" fill="#e9f5f0" stroke="#16654e" stroke-width="1.5" />
+    <text x="332" y="156" font-size="10" font-family="Consolas, Menlo, monospace" fill="#16654e">DIAGRAMS  /  NEW</text>
+    <text x="332" y="180" font-size="15" font-weight="600" fill="#1f2430">Diagsmith 图表审查</text>
+    <text x="332" y="204" font-size="11" fill="#525b6c">18 图型 + Mermaid/draw.io 重绘</text>
+    <text x="332" y="226" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">DG-01~14   |  getBBox DV-01~08</text>
+
+    <rect x="564" y="132" width="208" height="116" rx="6" fill="#ffffff" stroke="#1f2430" stroke-width="1" />
+    <text x="580" y="156" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">VIDEO EDIT  /  NO GEN-API</text>
+    <text x="580" y="180" font-size="15" font-weight="600" fill="#1f2430">Cutsmith 素材剪辑</text>
+    <text x="580" y="204" font-size="11" fill="#525b6c">5 免费源寻源 + FFmpeg 混音字幕</text>
+    <text x="580" y="226" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">VC-01~12   |  FFmpeg VR-01~08</text>
+
+    <rect x="812" y="132" width="208" height="116" rx="6" fill="#ffffff" stroke="#1f2430" stroke-width="1" />
+    <text x="828" y="156" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">ZH+EN PROSE  /  NEW</text>
+    <text x="828" y="180" font-size="15" font-weight="600" fill="#1f2430">Wordsmith 双语文风</text>
+    <text x="828" y="204" font-size="11" fill="#525b6c">中英双语去 AI 味 + 事实零损校验</text>
+    <text x="828" y="226" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">WS-01~12   |  Diff WD-01~05</text>
+
+    <!-- Layer 4: Backbone Nodes (Row 2) -->
+    <rect x="64" y="352" width="208" height="64" rx="6" fill="#ffffff" stroke="#1f2430" stroke-width="1" />
+    <text x="168" y="378" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2430">1. 机器可读契约</text>
+    <text x="168" y="400" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">.*.json + Schema + 优先级</text>
+
+    <rect x="312" y="352" width="208" height="64" rx="6" fill="#ffffff" stroke="#1f2430" stroke-width="1" />
+    <text x="416" y="378" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2430">2. 静态确定性门禁</text>
+    <text x="416" y="400" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">certain/heuristic + SARIF</text>
+
+    <rect x="560" y="352" width="208" height="64" rx="6" fill="#ffffff" stroke="#1f2430" stroke-width="1" />
+    <text x="664" y="378" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2430">3. 实测与视觉巡检</text>
+    <text x="664" y="400" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">CDP / FFmpeg / Diff + 0!=ship</text>
+
+    <rect x="808" y="352" width="208" height="64" rx="6" fill="#ffffff" stroke="#1f2430" stroke-width="1" />
+    <text x="912" y="378" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2430">4. 跨会话项目记忆</text>
+    <text x="912" y="400" text-anchor="middle" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">decisions + reviews + budget</text>
+
+    <!-- Layer 5: Legend Strip -->
+    <line x1="36" y1="456" x2="1044" y2="456" stroke="#d5d8de" stroke-width="1" />
+    <rect x="36" y="470" width="16" height="12" rx="2" fill="#e9f5f0" stroke="#16654e" stroke-width="1.5" />
+    <text x="60" y="480" font-size="10" fill="#525b6c">视觉契约互通核心</text>
+    <line x1="184" y1="476" x2="216" y2="476" stroke="#16654e" stroke-width="1.5" marker-end="url(#suite-arrow-accent)" />
+    <text x="224" y="480" font-size="10" fill="#525b6c">契约继承 / 主流程</text>
+    <line x1="348" y1="476" x2="380" y2="476" stroke="#1f5b8f" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#suite-arrow-link)" />
+    <text x="388" y="480" font-size="10" fill="#525b6c">跨技能产物复用</text>
+    <text x="1044" y="480" text-anchor="end" font-size="10" font-family="Consolas, Menlo, monospace" fill="#525b6c">Generated &amp; verified by Diagsmith (0 error / 0 warning)</text>
+  </svg>
+</div>
+</body>
+</html>

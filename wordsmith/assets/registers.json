@@ -1,0 +1,32 @@
+{
+  "tech-doc": {
+    "label": "技术文档 / README / RFC",
+    "tone": "平实、直接、结论前置、动词精准、不煽情",
+    "maxScore": 20,
+    "allowEmojiInHeadings": false
+  },
+  "editorial": {
+    "label": "专栏 / 博客 / 深度文章",
+    "tone": "有个人视角与呼吸感，用具体事实替代空洞拔高，保留作者幽默或克制停顿",
+    "maxScore": 25,
+    "allowEmojiInHeadings": false
+  },
+  "social": {
+    "label": "公众号 / 社媒短文 / 产品发布",
+    "tone": "口语自然、开篇见事、允许适度情绪和短句，拒绝营销套话与段末强行升华",
+    "maxScore": 30,
+    "allowEmojiInHeadings": true
+  },
+  "work-msg": {
+    "label": "工作消息 / 邮件 / 汇报",
+    "tone": "先说结论与下一步行动，删掉寒暄铺垫与已知背景复述",
+    "maxScore": 15,
+    "allowEmojiInHeadings": false
+  },
+  "academic": {
+    "label": "研究笔记 / 论文 / 评测报告",
+    "tone": "严谨克制，区分因果与相关，保留合理限定语但去除堆叠套话",
+    "maxScore": 20,
+    "allowEmojiInHeadings": false
+  }
+}

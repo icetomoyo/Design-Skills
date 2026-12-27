@@ -1,0 +1,6 @@
+{
+  "//": "diagsmith 面向模型文件的字节预算，与 vismith 保持同一纪律；超限即失败。",
+  "SKILL.md": 8192,
+  "references/*.md": 8192,
+  "assets/knowledge/*.md": 3072
+}

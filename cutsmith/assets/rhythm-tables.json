@@ -1,0 +1,10 @@
+{
+  "rhythms": {
+    "elegiac": { "label": "抒情/沉静纪实", "minHoldSec": 2.5, "baseHoldSec": 4.2, "maxHoldSec": 7.5 },
+    "documentary": { "label": "标准纪实叙事", "minHoldSec": 1.8, "baseHoldSec": 3.2, "maxHoldSec": 6.0 },
+    "explainer": { "label": "知识讲解/案例拆解", "minHoldSec": 1.5, "baseHoldSec": 2.8, "maxHoldSec": 5.5 },
+    "crisp-demo": { "label": "产品录屏/效率演示", "minHoldSec": 1.2, "baseHoldSec": 2.4, "maxHoldSec": 4.8 },
+    "energetic": { "label": "快节奏混剪/高光拆条", "minHoldSec": 0.7, "baseHoldSec": 1.6, "maxHoldSec": 3.2 }
+  },
+  "allowedTransitions": ["cut", "dissolve", "fade_black", "fade_in", "fade_out"]
+}

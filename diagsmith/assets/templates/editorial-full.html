@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root {
+    --ds-paper: {{PAPER}};
+    --ds-paper2: {{PAPER2}};
+    --ds-ink: {{INK}};
+    --ds-muted: {{MUTED}};
+    --ds-rule: {{RULE}};
+    --ds-accent: {{ACCENT}};
+    --ds-accent-tint: {{ACCENT_TINT}};
+    --ds-link: {{LINK}};
+    --ds-font-title: {{FONT_TITLE}};
+    --ds-font-sans: {{FONT_SANS}};
+    --ds-font-mono: {{FONT_MONO}};
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 36px 24px;
+    background: var(--ds-paper);
+    color: var(--ds-ink);
+    font-family: var(--ds-font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .diagram-shell { max-width: {{MAX_WIDTH}}px; margin: 0 auto; }
+  .eyebrow {
+    font-family: var(--ds-font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ds-muted);
+    margin: 0 0 6px;
+  }
+  h1 {
+    font-family: var(--ds-font-title);
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.25;
+    margin: 0 0 8px;
+  }
+  .lead {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--ds-muted);
+    margin: 0 0 20px;
+    max-width: 68ch;
+  }
+  .svg-frame {
+    overflow-x: auto;
+    border: 1px solid var(--ds-rule);
+    border-radius: 6px;
+    background: var(--ds-paper2);
+    padding: 16px;
+  }
+  .svg-frame svg {
+    display: block;
+    min-width: {{VIEWBOX_W}}px;
+    width: 100%;
+    height: auto;
+  }
+  .summary-strip {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 0.85fr;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  @media (max-width: 720px) {
+    .summary-strip { grid-template-columns: 1fr; }
+  }
+  .summary-card {
+    background: var(--ds-paper2);
+    border: 1px solid var(--ds-rule);
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+  .summary-card h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 6px;
+    color: var(--ds-ink);
+  }
+  .summary-card p {
+    font-size: 12px;
+    line-height: 1.55;
+    margin: 0;
+    color: var(--ds-muted);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <main class="diagram-shell">
+    <p class="eyebrow">{{EYEBROW}}</p>
+    <h1>{{TITLE}}</h1>
+    <p class="lead">{{LEAD}}</p>
+    <div class="svg-frame">
+      <svg xmlns="http://www.w3.org/2000/svg"
+           viewBox="0 0 {{VIEWBOX_W}} {{VIEWBOX_H}}"
+           role="img"
+           aria-labelledby="{{SLUG}}-title {{SLUG}}-desc">
+        <title id="{{SLUG}}-title">{{TITLE}}</title>
+        <desc id="{{SLUG}}-desc">{{DESC}}</desc>
+        <defs>
+          <marker id="{{SLUG}}-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="{{MUTED}}" />
+          </marker>
+          <marker id="{{SLUG}}-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="{{ACCENT}}" />
+          </marker>
+          <marker id="{{SLUG}}-arrow-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="{{LINK}}" />
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="{{VIEWBOX_W}}" height="{{VIEWBOX_H}}" fill="{{PAPER2}}" />
+      </svg>
+    </div>
+    <section class="summary-strip" aria-label="要点说明">
+      <article class="summary-card"><h2>核心机制</h2><p>{{CARD_1}}</p></article>
+      <article class="summary-card"><h2>边界约束</h2><p>{{CARD_2}}</p></article>
+      <article class="summary-card"><h2>权衡取舍</h2><p>{{CARD_3}}</p></article>
+    </section>
+  </main>
+</body>
+</html>

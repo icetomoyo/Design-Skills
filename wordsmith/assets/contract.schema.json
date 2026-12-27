@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wordsmith Voice Contract",
+  "type": "object",
+  "required": ["version", "project", "language", "register", "voice", "protect", "thresholds", "invariants"],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "project": { "type": "string", "minLength": 1 },
+    "language": { "enum": ["zh", "en", "bilingual"] },
+    "register": { "enum": ["tech-doc", "editorial", "social", "work-msg", "academic"] },
+    "voice": {
+      "type": "object",
+      "properties": {
+        "audience": { "type": "string" },
+        "tone": { "type": "string" },
+        "firstPerson": { "enum": ["auto", "I", "we", "none"] },
+        "sampleNotes": { "type": "string" }
+      }
+    },
+    "protect": {
+      "type": "object",
+      "properties": {
+        "glossary": { "type": "array", "items": { "type": "string" } },
+        "allowWords": { "type": "array", "items": { "type": "string" } },
+        "banWords": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "properties": {
+        "maxScore": { "type": "integer", "minimum": 5, "maximum": 80 },
+        "maxDashPer500Chars": { "type": "number" }
+      }
+    },
+    "invariants": { "type": "array", "items": { "type": "string" } }
+  }
+}
