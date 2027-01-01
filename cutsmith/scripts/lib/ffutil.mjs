@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Wei Zhang (张伟) / KodaX-AI
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // Cutsmith - FFmpeg/FFprobe auto-discovery (PATH + standard OS install dirs) and safe execution helpers. Zero dependencies.
 import path from 'node:path';
 import fs from 'node:fs/promises';

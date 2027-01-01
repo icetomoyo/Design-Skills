@@ -296,7 +296,7 @@ npm run budget    # 校验全部 4 套技能 89 个面向模型文件的字节�
 
 ### 许可与致谢
 
-源码公开，但不是开源软件。本仓库采用 [KodaX-AI Fair Core License (KAI-FCL) 1.1](LICENSE)：个人学习、非商业使用免费，商业或组织内使用需要 KodaX-AI 书面授权；此前随 Apache-2.0 文本分发的副本仍按 Apache-2.0 使用。
+本仓库采用 **[Mozilla Public License 2.0（`MPL-2.0`）](LICENSE)** 开源协议 —— 文件级弱传染协议：对本仓库现有源码文件的修改若向外分发，须继续按 `MPL-2.0` 开源；商业产品或闭源项目可合法集成与分发本套件，仅需保留 [`LICENSE`](LICENSE) 与 [`NOTICE`](NOTICE) 署名（同时支持 **KodaX-AI** 商业双授权，贡献须知见 [`CONTRIBUTING.md`](CONTRIBUTING.md)）。此前随 Apache-2.0 或 KAI-FCL 1.1 文本分发的副本仍按各自随附协议执行。
 
 - `vismith` 知识库中改写条目按各自原许可登记于 [vismith/assets/knowledge/SOURCES.md](vismith/assets/knowledge/SOURCES.md)（原文见 [NOTICE](NOTICE)）：[unslop](https://github.com/heydamir/unslop)（CC BY 4.0）、[ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)（MIT）、[hallmark](https://github.com/Nutlope/hallmark)（MIT）。
 - 机制研究致谢（仅学习架构与思路，均为 Clean-Room 独立重写，未复制任何上游代码或文案，详见 [docs/research/](docs/research/)）：[impeccable](https://github.com/pbakaus/impeccable)（Apache-2.0）、[diagram-design](https://github.com/cathrynlavery/diagram-design)（MIT）、[OpenMontage](https://github.com/OpenMontageInc/OpenMontage)（GNU AGPLv3）、[humanizer](https://github.com/blader/humanizer)（MIT）。

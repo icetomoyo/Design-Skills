@@ -183,7 +183,7 @@ npm run budget    # enforce model-facing byte budgets across all 4 skills (89 fi
 
 Docs & references: `vismith/`, `diagsmith/`, `cutsmith/`, `wordsmith/`, `tests/`, [docs/research/](docs/research/), and [eval/README.md](eval/README.md).
 
-Source-available, not open source. Licensed under [KodaX-AI Fair Core License (KAI-FCL) 1.1](LICENSE): free for personal learning and non-commercial use; commercial or organizational use requires written permission from KodaX-AI.
+Licensed under **[Mozilla Public License 2.0 (`MPL-2.0`)](LICENSE)** — file-level weak copyleft: modifications to existing Design-Skills source files that are distributed must be shared under `MPL-2.0`, while combining and distributing Design-Skills inside proprietary or closed-source commercial software is permitted with standard attribution ([`NOTICE`](NOTICE)). Commercial dual-licensing is also available from **KodaX-AI** (see [`CONTRIBUTING.md`](CONTRIBUTING.md) for contributor terms). Earlier copies distributed under Apache-2.0 or KAI-FCL 1.1 remain governed by the license distributed with those copies.
 
 - Adapted entries in `vismith/assets/knowledge/` remain under their original licenses ([SOURCES.md](vismith/assets/knowledge/SOURCES.md), [NOTICE](NOTICE)): `unslop` (CC BY 4.0), `ui-ux-pro-max-skill` (MIT), `hallmark` (MIT).
 - Clean-room mechanism studies ([docs/research/](docs/research/); no upstream code or prose copied): [impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0), [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT), [OpenMontage](https://github.com/OpenMontageInc/OpenMontage) (GNU AGPLv3), and [humanizer](https://github.com/blader/humanizer) (MIT).

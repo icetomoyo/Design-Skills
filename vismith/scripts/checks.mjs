@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Wei Zhang (张伟) / KodaX-AI
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // Vismith - deterministic UI checks (M4, HLD 3.4). Lexical/regex level only.
 // Usage: node scripts/checks.mjs <paths...> [--contract F] [--json|--format sarif] [--rules a,b] [--config F] [--strict]
 import path from 'node:path';

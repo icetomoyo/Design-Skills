@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Wei Zhang (张伟) / KodaX-AI
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // Vismith - 方向抽签（direction draw）。零依赖、确定性、可复现、可审计。
 // 协议：模型列 5-6 个候选方向并按自己的偏好排序，脚本随机指派一个；指派序号恒 >= 3
 //（模型最偏爱的前两个永不被默认选用），用户看示意图后回复序号即可改向。

@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Wei Zhang (张伟) / KodaX-AI
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // Vismith - Tailwind 主题文本解析（纯文本启发式，绝不 eval 用户代码）
 // v0.3 抽取为共享库：contract.mjs（extract）与 checks.mjs（CHK-01 交叉验证）共用
 

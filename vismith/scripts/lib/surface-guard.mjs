@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Wei Zhang (张伟) / KodaX-AI
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // Vismith - 高密度后台材质软护栏与产品类别校验共享模块（零依赖 Node ESM）。
 // 统一基于 assets/contract.schema.json 与 assets/surfaces.json 动态判定，避免在多脚本间重复硬编码。
 import fsSync from 'node:fs';

@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Wei Zhang (张伟) / KodaX-AI
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // Vismith - zero-dependency headless browser capture & rendered-DOM visual gates (M4/M5, HLD §7).
 // Usage: node scripts/capture.mjs <file.html|url> [--out dir] [--viewports 1280x800,390x844] [--slices] [--wait 450] [--emulate-dark] [--browser path] [--config rules.json] [--json] [--strict]
 import path from 'node:path';

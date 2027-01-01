@@ -1,16 +1,45 @@
 Design-Skills
-Copyright 2026 Wei Zhang (张伟), also known as icetomoyo
+Copyright (c) 2026 Wei Zhang (张伟), also known as icetomoyo / KodaX-AI
 <icetomoyo@gmail.com> <icetomoyo@163.com>
+Repository: https://github.com/icetomoyo/Design-Skills
 
-This product includes software developed by Wei Zhang (icetomoyo).
-Licensed under the KodaX-AI Fair Core License (KAI-FCL) 1.1; see the LICENSE
-file. Copies already distributed with Apache-2.0 license text remain Apache-2.0
-for those copies.
+1. Source Code License (MPL-2.0)
+
+Except where explicitly noted otherwise, the original source code, skills,
+knowledge entries, and documentation in this repository are licensed under
+the Mozilla Public License, Version 2.0 (MPL-2.0). See the LICENSE file in
+the repository root for the complete license text.
+
+Under MPL-2.0:
+- Modifications to MPL-2.0 covered source files that are distributed must be
+  made available under MPL-2.0.
+- Larger works (including proprietary and closed-source commercial software
+  and internal agent platforms) may combine and distribute Design-Skills
+  without becoming subject to MPL-2.0, provided MPL-2.0 file-level notice and
+  source-availability obligations are satisfied for any MPL-2.0 covered files.
+
+Historical copies of Design-Skills that were previously distributed with
+Apache-2.0 or KAI-FCL 1.1 license text remain governed by the license
+distributed with those specific copies.
+
+2. Commercial / Dual Licensing
+
+Wei Zhang (张伟), publishing as icetomoyo and KodaX-AI ("KodaX-AI"), retains
+copyright ownership over its original and contributed work in Design-Skills.
+KodaX-AI reserves the right to use, modify, integrate, and commercially
+license KodaX-AI-owned work (and contributions covered by the Design-Skills
+Contributor License Agreement) under separate proprietary or commercial
+license terms without MPL-2.0 copyleft restrictions.
+
+For commercial licensing inquiries, contact:
+Wei Zhang (张伟) / KodaX-AI <icetomoyo@gmail.com> <icetomoyo@163.com>
+
+3. Third-Party Components & Adapted Knowledge Base
 
 The knowledge base includes adapted material from the projects below. Each
 adapted entry is registered in vismith/assets/knowledge/SOURCES.md with its
-source commit, and remains under its original license; KAI-FCL covers only the
-original work in this repository.
+source commit, and remains under its original license; MPL-2.0 covers only
+the original work in this repository.
 
 - ui-ux-pro-max-skill
   (https://github.com/nextlevelbuilder/ui-ux-pro-max-skill): Copyright (c) 2024

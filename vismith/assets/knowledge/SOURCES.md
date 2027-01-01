@@ -43,8 +43,8 @@
 | hm-label-tells | url=https://github.com/Nutlope/hallmark | commit=04977e1 | MIT | Hallmark contributors | adapted-scope: gates.md 54（眉题）/67（字距大写）/64（等宽标签）提炼改写 | 2026-11-17 |
 | hm-copy-punctuation | url=https://github.com/Nutlope/hallmark | commit=04977e1 | MIT | Hallmark contributors | adapted-scope: gates.md 63（模板标点）/66（装饰文字）/69（复读）与 19 部分症状提炼改写 | 2026-11-17 |
 | hm-imagery-honesty | url=https://github.com/Nutlope/hallmark | commit=04977e1 | MIT | Hallmark contributors | adapted-scope: gates.md 80-84/47a/47b/68/F9（真实素材纪律）提炼改写 | 2026-11-17 |
-| spent-looks | original（机制参考 impeccable / hallmark / unslop，见 NOTICE「机制参考」） | — | KAI-FCL-1.1（原创文本；上游机制各自许可证不变） | Wei Zhang (icetomoyo) | 无文本复制：依据 docs/research 四份深研笔记用自己的话写的默认长相清单 | 2026-11-29 |
-| craft-floor-visual | original（原则综合自 hallmark craft.md/gates.md MIT + impeccable craft-floor.md/mode-operate.md fb9c4bb Apache-2.0） | — | KAI-FCL-1.1（原创中文归纳，无上游文本复制） | Wei Zhang (icetomoyo) | 视觉工艺底线与表面阶梯：综合上游视觉门禁、Operate 分轨、浏览器原生表面主题化与事实性文案纪律重写 | 2026-12-15 |
-| archetypes-modern-ui | original（数值校准参照 styles.refero.design 与 open-design Apache-2.0 公开设计系统） | — | KAI-FCL-1.1（原创中文原型，无上游文本复制） | Wei Zhang (icetomoyo) | 6 套现代产品视觉语法数值原型（表面阶梯/边线透明度/WCAG 墨阶/信号色占比） | 2026-12-05 |
-| surface-grammars | original | — | KAI-FCL-1.1（原创中文条目） | Wei Zhang (icetomoyo) | 12 套正交表面材质语法、supported_tones 极性护栏与 direction/checks 联动 | 2026-12-05 |
-| visual-check-gate | original | — | KAI-FCL-1.1（原创中文条目） | Wei Zhang (icetomoyo) | 零依赖 CDP 渲染层视觉检查门禁（V-01~V-11）、APCA 暗底可读性与 --emulate-dark 规范 | 2026-12-05 |
+| spent-looks | original（机制参考 impeccable / hallmark / unslop，见 NOTICE「机制参考」） | — | MPL-2.0（原创文本；上游机制各自许可证不变） | Wei Zhang (icetomoyo) | 无文本复制：依据 docs/research 四份深研笔记用自己的话写的默认长相清单 | 2026-11-29 |
+| craft-floor-visual | original（原则综合自 hallmark craft.md/gates.md MIT + impeccable craft-floor.md/mode-operate.md fb9c4bb Apache-2.0） | — | MPL-2.0（原创中文归纳，无上游文本复制） | Wei Zhang (icetomoyo) | 视觉工艺底线与表面阶梯：综合上游视觉门禁、Operate 分轨、浏览器原生表面主题化与事实性文案纪律重写 | 2026-12-15 |
+| archetypes-modern-ui | original（数值校准参照 styles.refero.design 与 open-design Apache-2.0 公开设计系统） | — | MPL-2.0（原创中文原型，无上游文本复制） | Wei Zhang (icetomoyo) | 6 套现代产品视觉语法数值原型（表面阶梯/边线透明度/WCAG 墨阶/信号色占比） | 2026-12-05 |
+| surface-grammars | original | — | MPL-2.0（原创中文条目） | Wei Zhang (icetomoyo) | 12 套正交表面材质语法、supported_tones 极性护栏与 direction/checks 联动 | 2026-12-05 |
+| visual-check-gate | original | — | MPL-2.0（原创中文条目） | Wei Zhang (icetomoyo) | 零依赖 CDP 渲染层视觉检查门禁（V-01~V-11）、APCA 暗底可读性与 --emulate-dark 规范 | 2026-12-05 |
